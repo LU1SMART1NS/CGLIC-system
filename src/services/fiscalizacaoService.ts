@@ -407,6 +407,30 @@ export async function repartirEntregaEntreBeneficiarios(input: { id: string; par
   if (error) throw mapPostgresErrorToAppError(error);
 }
 
+/**
+ * Incluir itens que não são de emenda (migration 327): item da ata do contrato, programa e, por beneficiário, a
+ * quantidade. Cada parte vira um item em "Aguardando informações"; a soma não passa do que o contrato ainda não tem
+ * na Fiscalização. Motivo e SEI no histórico de cada item.
+ */
+export async function incluirEntregasContrato(input: {
+  contractKey: string;
+  itemKey: string;
+  programaId: string;
+  partes: { beneficiarioId: string; quantidade: number }[];
+  motivo: string;
+  documentoSei: string;
+}): Promise<void> {
+  const { error } = await cliente().rpc('incluir_entregas_contrato', {
+    p_contrato: input.contractKey,
+    p_item_key: input.itemKey,
+    p_programa: input.programaId,
+    p_partes: input.partes.map((p) => ({ beneficiario_id: p.beneficiarioId, quantidade: p.quantidade })),
+    p_motivo: input.motivo.trim(),
+    p_documento_sei: input.documentoSei.replace(/\D/g, '')
+  });
+  if (error) throw mapPostgresErrorToAppError(error);
+}
+
 export async function dividirEntrega(input: { id: string; quantidade: number }): Promise<void> {
   const { error } = await cliente().rpc('dividir_entrega', { p_id: input.id, p_quantidade: input.quantidade });
   if (error) throw mapPostgresErrorToAppError(error);
