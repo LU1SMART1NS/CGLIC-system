@@ -17,6 +17,7 @@ import {
   voltarEtapaEntrega,
   trocarBeneficiarioEntrega,
   repartirEntregaEntreBeneficiarios,
+  incluirEntregasContrato,
   type EntregaDaLinha,
   type EntregaFiscalizacao,
   type MovimentoEntrega,
@@ -150,6 +151,7 @@ export const useVoltarEtapaEntrega = () => useMutacaoDeEntregas(voltarEtapaEntre
 export const useTrocarBeneficiarioEntrega = () => useMutacaoDeEntregas(trocarBeneficiarioEntrega);
 export const useRepartirEntregaEntreBeneficiarios = () => useMutacaoDeEntregas(repartirEntregaEntreBeneficiarios);
 export const useDividirEntrega = () => useMutacaoDeEntregas(dividirEntrega);
+export const useIncluirEntregasContrato = () => useMutacaoDeEntregas(incluirEntregasContrato);
 export const useDefinirResponsavelEntregas = () => useMutacaoDeEntregas(definirResponsavelEntregas);
 export const useEncerrarEntregas = () => useMutacaoDeEntregas(encerrarEntregas);
 export const useRegistrarRecebimentoOrdem = () => useMutacaoDeEntregas(registrarRecebimentoOrdem);
