@@ -204,6 +204,7 @@ async function rodarPerfil(browser, perfil, vpNome, rotas) {
   };
 
   for (const [nome, rota] of rotas) {
+    await page.waitForTimeout(1500); // folga ao banco entre uma tela e outra
     rede = [];
     const inicio = Date.now();
     try {
