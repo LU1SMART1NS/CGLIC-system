@@ -18,7 +18,7 @@ import { fetchDecisoesRegistradoAcima } from './registradoAcimaDecisaoService';
 import { formatContractNumber, formatContractKey } from '../utils/contractNumber';
 import { fetchResumoReajusteAtas, type ResumoReajusteAta } from './reajusteAtasService';
 import { avisosDoReajusteDasAtas } from './reajusteAtasAvisos';
-import { fetchDocumentosPendentes, type DocumentoPendente } from './ataDocumentosService';
+import { fetchAjustesComAviso, fetchDocumentosPendentes, type AjusteDoAditivo, type DocumentoPendente } from './ataDocumentosService';
 import { avisosDosAditivosDasAtas } from './ataDocumentosAvisos';
 import { fetchRegistrosFornecedorPncp, type RegistroFornecedorPncp } from './fornecedorAtaPncpService';
 import { fetchPrazosAConfirmar, type PrazoDaAta } from './ataPrazoEntregaService';
@@ -338,6 +338,8 @@ export function calculateAttentionSummary(params: {
   reajustesAtas?: ResumoReajusteAta[];
   /** Documentos novos das atas no PNCP a classificar ou sem o efeito lançado (migration 327). */
   aditivosAtas?: DocumentoPendente[];
+  /** Preço, quantidade e descrição informados por aditivo em que a fonte alcançou o valor ou trouxe outro (migration 328). */
+  ajustesAditivosAtas?: AjusteDoAditivo[];
   contracts?: ContractDashboardRecord[];
   arps?: ArpRecord[];
   managers?: Record<string, ContractManager>;
@@ -384,6 +386,7 @@ export function calculateAttentionSummary(params: {
     empenhadoAcima = [],
     reajustesAtas = [],
     aditivosAtas = [],
+    ajustesAditivosAtas = [],
     contratosExecutados,
     currentDate
   } = params;
@@ -1015,7 +1018,7 @@ export function calculateAttentionSummary(params: {
   // Reajuste dos preços registrados das atas (migrations 158 e 159): só as atas que estão no painel (escopo do perfil).
   items.push(...avisosDoReajusteDasAtas(reajustesAtas, arps, currentDate));
   // Aditivos das atas no PNCP (migration 327): vale para gerenciadora, participante e adesão.
-  items.push(...avisosDosAditivosDasAtas(aditivosAtas, arps));
+  items.push(...avisosDosAditivosDasAtas(aditivosAtas, arps, ajustesAditivosAtas));
 
   // 6. Tarefas do plano de gestão das Atas — mesma regra das tarefas de contrato
   // (vencida = crítica, vence hoje ou em até 7 dias = urgente). Sem isso, o que a
@@ -1529,6 +1532,8 @@ export function buildManagementDashboardReadModel(params: {
   empenhadoAcima?: EmpenhadoAcima[];
   reajustesAtas?: ResumoReajusteAta[];
   aditivosAtas?: DocumentoPendente[];
+  /** Preço, quantidade e descrição informados por aditivo em que a fonte alcançou o valor ou trouxe outro (migration 328). */
+  ajustesAditivosAtas?: AjusteDoAditivo[];
   atasComProrrogacaoSoSaldo?: ReadonlySet<string>;
   registradoAcimaDecididos?: ReadonlySet<string>;
   /** Contratos com escopo cumprido confirmado (migration 314). */
@@ -1796,6 +1801,7 @@ export function buildManagementDashboardReadModel(params: {
     empenhadoAcima: params.empenhadoAcima,
     reajustesAtas: params.reajustesAtas,
     aditivosAtas: params.aditivosAtas,
+    ajustesAditivosAtas: params.ajustesAditivosAtas,
     atasComProrrogacaoSoSaldo: params.atasComProrrogacaoSoSaldo,
     registradoAcimaDecididos: params.registradoAcimaDecididos,
     contratosExecutados: params.contratosExecutados,
@@ -1886,6 +1892,7 @@ export async function fetchManagementDashboardData(
     empenhadoAcima,
     reajustesAtas,
     aditivosAtas,
+    ajustesAditivosAtas,
     atasComProrrogacaoSoSaldo,
     registradoAcimaDecididos,
     contratosExecutados
@@ -1907,6 +1914,7 @@ export async function fetchManagementDashboardData(
     lerSemUasg('empenhadoAcima', 'empenhado acima do contratado', fetchEmpenhadoAcima, [] as EmpenhadoAcima[]),
     lerSemUasg('reajusteAtas', 'reajuste das atas', fetchResumoReajusteAtas, [] as ResumoReajusteAta[]),
     lerSemUasg('aditivosAtas', 'aditivos das atas', fetchDocumentosPendentes, [] as DocumentoPendente[]),
+    lerSemUasg('ajustesAditivosAtas', 'ajustes dos aditivos das atas', fetchAjustesComAviso, [] as AjusteDoAditivo[]),
     lerSemUasg('termosProrrogacao', 'termos de prorrogação das atas', fetchAtasComProrrogacaoSoSaldo, new Set<string>()),
     lerSemUasg('decisoesRegistradoAcima', 'decisões do registrado acima do homologado', () => fetchDecisoesRegistradoAcima().then((l) => new Set(l.map((d) => d.chave))), new Set<string>()),
     lerSemUasg('contratosExecutados', 'contratos com escopo cumprido', fetchContratosExecutados, new Set<string>())
@@ -1934,6 +1942,7 @@ export async function fetchManagementDashboardData(
     empenhadoAcima,
     reajustesAtas,
     aditivosAtas,
+    ajustesAditivosAtas,
     atasComProrrogacaoSoSaldo,
     registradoAcimaDecididos,
     contratosExecutados,

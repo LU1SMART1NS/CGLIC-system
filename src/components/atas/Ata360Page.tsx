@@ -45,7 +45,7 @@ import { AtaReajusteTab } from './reajuste/AtaReajusteTab';
 import { contarComAcao, quadroDoCartao, type SaldoDoItem } from './reajuste/reajusteRotulos';
 import { ROTULO_REAJUSTE_ATAS, useReajusteDaAta } from '../../hooks/useReajusteAtas';
 import { FileText, TrendingUp } from 'lucide-react';
-import { ROTULO_DOCUMENTOS_ATA, useDocumentosDaAta } from '../../hooks/useAtaDocumentos';
+import { ROTULO_DOCUMENTOS_ATA, useAjustesDaAta, useDocumentosDaAta } from '../../hooks/useAtaDocumentos';
 import { AtaAditivosTab } from './aditivos/AtaAditivosTab';
 import { contarPendencias } from '../../services/ataDocumentosService';
 import { usePrazoDaAta } from '../../hooks/useAtaPrazoEntrega';
@@ -123,6 +123,7 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
   const reajusteQuery = useReajusteDaAta(arp?.numeroAtaRegistroPreco, arp?.codigoUnidadeGerenciadora, { enabled: comReajuste });
   // Aditivos da ata no PNCP (migration 327): vale para gerenciadora, participante e adesão, fora do gestor de saldo.
   const documentosQuery = useDocumentosDaAta(arp?.numeroAtaRegistroPreco, arp?.codigoUnidadeGerenciadora, { enabled: Boolean(arp) && !saldosOnly });
+  const ajustesQuery = useAjustesDaAta(arp?.numeroAtaRegistroPreco, arp?.codigoUnidadeGerenciadora, { enabled: Boolean(arp) && !saldosOnly });
   const pendenciasDosAditivos = contarPendencias(documentosQuery.data);
   const saldosDoReajuste: SaldoDoItem[] = React.useMemo(
     () => (saldos as any[]).map((s) => ({ numeroItem: String(s.numero_item ?? s.numeroItem ?? ''), saldo: Number(s.saldo_disponivel) || 0 })),
@@ -157,7 +158,8 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
           { rotulo: ROTULO_AVISOS_RESOLVIDOS, query: avisosResolvidosQuery },
           { rotulo: 'vínculos a conferir', query: vinculosAConferirQuery },
           ...(comReajuste ? [{ rotulo: ROTULO_REAJUSTE_ATAS, query: reajusteQuery.consulta }] : []),
-          { rotulo: ROTULO_DOCUMENTOS_ATA, query: documentosQuery.consulta }
+          { rotulo: ROTULO_DOCUMENTOS_ATA, query: documentosQuery.consulta },
+          { rotulo: 'ajustes dos aditivos', query: ajustesQuery.consulta }
         ])
   ];
   const leituras = useLeiturasComFalha(leiturasDaTela);
@@ -306,7 +308,7 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
     ...(comReajuste && reajusteQuery.data.parametros
       ? [{ id: 'reajuste' as const, label: contarComAcao(reajusteQuery.data.itens) > 0 ? `Reajuste (${contarComAcao(reajusteQuery.data.itens)})` : 'Reajuste' }]
       : []),
-    ...(documentosQuery.data.length > 0 ? [{ id: 'aditivos' as const, label: pendenciasDosAditivos > 0 ? `Aditivos (${pendenciasDosAditivos})` : 'Aditivos' }] : [])
+    ...(documentosQuery.data.length > 0 || ajustesQuery.data.length > 0 ? [{ id: 'aditivos' as const, label: pendenciasDosAditivos > 0 ? `Aditivos (${pendenciasDosAditivos})` : 'Aditivos' }] : [])
   ];
   const tabs = saldosOnly ? allTabs.filter((t) => abasDoPerfil.includes(t.id)) : allTabs;
 
@@ -468,7 +470,12 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
               numeroAta={arp.numeroAtaRegistroPreco}
               uasg={arp.codigoUnidadeGerenciadora}
               numeroControlePncpAta={arp.numeroControlePncpAta}
-              itens={itens.map((i) => ({ numeroItem: i.numeroItem, descricao: i.descricaoItem, precoAtual: Number(i.valorUnitario) || 0 }))}
+              itens={itens.map((i) => {
+                const saldo = (saldos as any[]).find((s) => String(s.numero_item ?? s.numeroItem ?? '') === String(i.numeroItem));
+                const registrada = saldo?.quantidade_registrada_senasp ?? saldo?.quantidade_senasp;
+                return { numeroItem: i.numeroItem, descricao: i.descricaoItem, precoAtual: Number(i.valorUnitario) || 0, quantidadeAtual: registrada == null ? null : Number(registrada) };
+              })}
+              ajustes={ajustesQuery.data}
               podeEditar={role === 'admin' || (role === 'gestor' && isOwnAta)}
             />
           </InstrumentSection>

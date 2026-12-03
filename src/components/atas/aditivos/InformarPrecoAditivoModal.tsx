@@ -11,6 +11,8 @@ export interface ItemParaPreco {
   numeroItem: string;
   descricao: string;
   precoAtual: number;
+  /** Quantidade registrada da SENASP no item (nulo quando o saldo ainda não a trouxe). */
+  quantidadeAtual: number | null;
 }
 
 interface Props {

@@ -109,6 +109,82 @@ export async function fetchDocumentosPendentes(): Promise<DocumentoPendente[]> {
     .filter(temPendencia);
 }
 
+/**
+ * Preço, quantidade ou descrição informados por um aditivo (v_ata_aditivo_ajustes, migration 328). Valem no lugar do que
+ * a fonte manda. Quando a fonte passa a trazer o valor, `fonteAlcancouEm` marca e o gestor encerra o ajuste; quando traz
+ * outro valor, `fonteDiferente` pede conferência (o informado segue valendo).
+ */
+export interface AjusteDoAditivo {
+  ataId: string;
+  numeroAta: string;
+  codigoUasg: string;
+  itemKey: string;
+  numeroItem: string;
+  campo: EfeitoDoAditivo;
+  valorNumero: number | null;
+  valorTexto: string | null;
+  antesNumero: number | null;
+  antesTexto: string | null;
+  fonteNumero: number | null;
+  fonteTexto: string | null;
+  documentoSequencial: number;
+  informadoPorNome: string | null;
+  informadoEm: string;
+  fonteAlcancouEm: string | null;
+  fonteDiferente: boolean;
+}
+
+const numeroOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
+
+export function paraAjuste(r: any): AjusteDoAditivo {
+  return {
+    ataId: r.ata_id,
+    numeroAta: String(r.numero_ata ?? ''),
+    codigoUasg: String(r.codigo_uasg ?? ''),
+    itemKey: String(r.item_key ?? ''),
+    numeroItem: String(r.numero_item ?? ''),
+    campo: r.campo,
+    valorNumero: numeroOuNulo(r.valor_numero),
+    valorTexto: r.valor_texto ?? null,
+    antesNumero: numeroOuNulo(r.antes_numero),
+    antesTexto: r.antes_texto ?? null,
+    fonteNumero: numeroOuNulo(r.fonte_numero),
+    fonteTexto: r.fonte_texto ?? null,
+    documentoSequencial: Number(r.documento_pncp_sequencial),
+    informadoPorNome: r.informado_por_nome ?? null,
+    informadoEm: String(r.informado_em ?? ''),
+    fonteAlcancouEm: r.fonte_alcancou_em ?? null,
+    fonteDiferente: Boolean(r.fonte_diferente)
+  };
+}
+
+/** Situação do ajuste em vigor: aguardando a fonte, a fonte alcançou o valor, ou a fonte trouxe um valor diferente. */
+export type SituacaoDoAjuste = 'AGUARDANDO' | 'ALCANCOU' | 'DIFERENTE';
+export const situacaoDoAjuste = (a: Pick<AjusteDoAditivo, 'fonteAlcancouEm' | 'fonteDiferente'>): SituacaoDoAjuste =>
+  a.fonteAlcancouEm ? 'ALCANCOU' : a.fonteDiferente ? 'DIFERENTE' : 'AGUARDANDO';
+
+/** Os ajustes em vigor de uma ata (qualquer papel da SENASP). */
+export async function fetchAjustesDaAta(numeroAta: string, uasg: string): Promise<AjusteDoAditivo[]> {
+  if (!isSupabaseConfigured || !supabase || !numeroAta || !uasg) return [];
+  const { data, error } = await supabase.from('v_ata_aditivo_ajustes').select('*').eq('numero_ata', numeroAta).eq('codigo_uasg', uasg).order('numero_item');
+  if (error) {
+    if (tabelaAusente(error)) return [];
+    throw new Error(error.message);
+  }
+  return (data ?? []).map(paraAjuste);
+}
+
+/** O que pede ação em todas as atas (Início): a fonte alcançou o valor (encerrar) ou trouxe um valor diferente (conferir). */
+export async function fetchAjustesComAviso(): Promise<AjusteDoAditivo[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase.from('v_ata_aditivo_ajustes').select('*').or('fonte_alcancou_em.not.is.null,fonte_diferente.eq.true');
+  if (error) {
+    if (tabelaAusente(error)) return [];
+    throw new Error(error.message);
+  }
+  return (data ?? []).map(paraAjuste);
+}
+
 function erroDaGravacao(error: any): Error {
   if (erroDeConflito(error)) return new ConflitoEdicaoError();
   const msg = String(error?.message ?? 'Não foi possível gravar.');
@@ -136,5 +212,23 @@ export async function marcarEfeitoTratado(p: { ataId: string; sequencial: number
 /** Preço unitário de cada item que o aditivo mudou (número do item → R$). */
 export async function informarPrecoAditivo(p: { ataId: string; sequencial: number; precos: Record<string, number> }): Promise<void> {
   const { error } = await requireSupabase().rpc('informar_preco_aditivo', { p_ata_id: p.ataId, p_sequencial: p.sequencial, p_precos: p.precos });
+  if (error) throw erroDaGravacao(error);
+}
+
+/** Quantidade registrada da SENASP em cada item que o aditivo alterou (número do item → quantidade). */
+export async function informarQuantidadeAditivo(p: { ataId: string; sequencial: number; quantidades: Record<string, number> }): Promise<void> {
+  const { error } = await requireSupabase().rpc('informar_quantidade_aditivo', { p_ata_id: p.ataId, p_sequencial: p.sequencial, p_quantidades: p.quantidades });
+  if (error) throw erroDaGravacao(error);
+}
+
+/** Descrição de cada item que o aditivo alterou (número do item → texto como está no aditivo). */
+export async function informarDescricaoAditivo(p: { ataId: string; sequencial: number; descricoes: Record<string, string> }): Promise<void> {
+  const { error } = await requireSupabase().rpc('informar_descricao_aditivo', { p_ata_id: p.ataId, p_sequencial: p.sequencial, p_descricoes: p.descricoes });
+  if (error) throw erroDaGravacao(error);
+}
+
+/** Devolve ao item o último valor da fonte e apaga o ajuste (a auditoria guarda a linha). */
+export async function encerrarAjusteAditivo(p: { ataId: string; numeroItem: string; campo: EfeitoDoAditivo }): Promise<void> {
+  const { error } = await requireSupabase().rpc('encerrar_ajuste_aditivo', { p_ata_id: p.ataId, p_numero_item: p.numeroItem, p_campo: p.campo });
   if (error) throw erroDaGravacao(error);
 }

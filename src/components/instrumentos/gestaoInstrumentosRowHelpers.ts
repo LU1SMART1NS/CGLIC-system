@@ -216,7 +216,12 @@ function acaoDoItem(item: DashboardAttentionItem & { uasg?: string }): AcaoInfo 
       };
     case 'ADITIVO_ATA':
       return {
-        label: item.motivoDetalhe?.chave === 'a-classificar' ? 'Classificar aditivo' : item.motivoDetalhe?.chave === 'preco-a-informar' ? 'Informar preço' : 'Lançar efeito',
+        label:
+          item.motivoDetalhe?.chave === 'a-classificar' ? 'Classificar aditivo'
+          : item.motivoDetalhe?.chave === 'preco-a-informar' ? 'Informar preço'
+          : item.motivoDetalhe?.chave === 'fonte-alcancou' ? 'Encerrar ajuste'
+          : item.motivoDetalhe?.chave === 'fonte-diferente-aditivo' ? 'Conferir ajuste'
+          : 'Lançar efeito',
         targetUrl: item.targetUrl || ataItemUrl(item)
       };
     case 'FORNECEDOR_PNCP':

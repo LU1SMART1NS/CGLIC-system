@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ArpRecord } from '../../types';
-import { efeitosPendentes, paraDocumento, pedeClassificacao, temPendencia, type DocumentoDaAta, type DocumentoPendente } from '../ataDocumentosService';
+import { efeitosPendentes, paraAjuste, paraDocumento, pedeClassificacao, situacaoDoAjuste, temPendencia, type AjusteDoAditivo, type DocumentoDaAta, type DocumentoPendente } from '../ataDocumentosService';
 import { avisosDosAditivosDasAtas, chaveAvisoAditivoAta } from '../ataDocumentosAvisos';
 import { formatPncpAtaDocumentoUrl } from '../../utils/pncpUtils';
 
@@ -98,6 +98,67 @@ describe('avisosDosAditivosDasAtas', () => {
 
   it('sem documento pendente, nenhum aviso', () => {
     expect(avisosDosAditivosDasAtas([], arps)).toEqual([]);
+  });
+});
+
+const ajuste = (p: Partial<AjusteDoAditivo>): AjusteDoAditivo => ({
+  ataId: 'ata-5', numeroAta: '00005/2025', codigoUasg: '200342', itemKey: '00005/2025-200342-00001', numeroItem: '00001', campo: 'PRECO',
+  valorNumero: 7312.82, valorTexto: null, antesNumero: 4257, antesTexto: null, fonteNumero: 4257, fonteTexto: null, documentoSequencial: 2,
+  informadoPorNome: 'Maria', informadoEm: '2026-12-03T16:00:00Z', fonteAlcancouEm: null, fonteDiferente: false, ...p
+});
+
+describe('ajustes informados pelo aditivo (migration 328)', () => {
+  it('paraAjuste lê a linha da view v_ata_aditivo_ajustes', () => {
+    expect(paraAjuste({ ata_id: 'a', numero_ata: '00005/2025', codigo_uasg: '200342', item_key: '00005/2025-200342-00001', numero_item: '00001', campo: 'QUANTIDADE', valor_numero: '6000.0000', valor_texto: null, antes_numero: '4117.0000', fonte_numero: null, documento_pncp_sequencial: 2, informado_em: '2026-12-03T16:00:00Z', fonte_alcancou_em: null, fonte_diferente: false })).toMatchObject({
+      campo: 'QUANTIDADE', valorNumero: 6000, antesNumero: 4117, fonteNumero: null, documentoSequencial: 2, fonteDiferente: false
+    });
+  });
+
+  it('a situação do ajuste: aguardando a fonte, a fonte alcançou ou a fonte com outro valor', () => {
+    expect(situacaoDoAjuste(ajuste({}))).toBe('AGUARDANDO');
+    expect(situacaoDoAjuste(ajuste({ fonteAlcancouEm: '2026-12-04T10:00:00Z' }))).toBe('ALCANCOU');
+    expect(situacaoDoAjuste(ajuste({ fonteDiferente: true }))).toBe('DIFERENTE');
+  });
+});
+
+describe('avisos dos ajustes do aditivo', () => {
+  const arps = [arp('00005/2025', '200342')];
+
+  it('a fonte alcançou o valor: aviso informativo para encerrar o ajuste, citando os campos', () => {
+    const avisos = avisosDosAditivosDasAtas([], arps, [
+      ajuste({ numeroItem: '00001', fonteAlcancouEm: '2026-12-04T10:00:00Z' }),
+      ajuste({ numeroItem: '00004', campo: 'QUANTIDADE', fonteAlcancouEm: '2026-12-05T10:00:00Z' })
+    ]);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ category: 'ADITIVO_ATA', severity: 'INFO', title: 'A fonte já traz o valor do aditivo', badgeLabel: '2 itens', motivoDetalhe: { chave: 'fonte-alcancou' } });
+    expect(avisos[0].description).toMatch(/já traz preço e quantitativo informados pelo aditivo \(2 itens\); encerre o ajuste manual/);
+    expect(avisos[0].targetUrl).toBe('/atas/detalhe/00005%2F2025-200342?aba=aditivos');
+  });
+
+  it('a fonte trouxe outro valor: aviso de atenção para conferir, o informado segue valendo', () => {
+    const [aviso] = avisosDosAditivosDasAtas([], arps, [ajuste({ campo: 'DESCRICAO', valorTexto: 'novo', fonteDiferente: true })]);
+    expect(aviso).toMatchObject({ severity: 'ATENCAO', title: 'Conferir o ajuste do aditivo', motivoDetalhe: { chave: 'fonte-diferente-aditivo' } });
+    expect(aviso.description).toMatch(/trouxe descrição diferente do informado/);
+  });
+
+  it('ajuste aguardando a fonte não gera aviso', () => {
+    expect(avisosDosAditivosDasAtas([], arps, [ajuste({})])).toEqual([]);
+  });
+
+  it('documento a classificar e ajuste da mesma ata saem como avisos separados, cada um com a sua chave', () => {
+    const avisos = avisosDosAditivosDasAtas([pendente({ sequencial: 6 })], arps, [ajuste({ fonteAlcancouEm: '2026-12-04T10:00:00Z' })]);
+    expect(avisos.map((a) => a.motivoDetalhe?.chave).sort()).toEqual(['a-classificar', 'fonte-alcancou']);
+    expect(new Set(avisos.map((a) => a.avisoChave)).size).toBe(2);
+  });
+
+  it('ajuste de ata fora do painel do perfil não aparece', () => {
+    expect(avisosDosAditivosDasAtas([], arps, [ajuste({ numeroAta: '00099/2025', fonteAlcancouEm: '2026-12-04T10:00:00Z' })])).toEqual([]);
+  });
+
+  it('o aviso "a fonte alcançou" volta quando outro item alcança depois (a chave muda)', () => {
+    const antes = avisosDosAditivosDasAtas([], arps, [ajuste({ fonteAlcancouEm: '2026-12-04T10:00:00Z' })])[0].avisoChave;
+    const depois = avisosDosAditivosDasAtas([], arps, [ajuste({ fonteAlcancouEm: '2026-12-04T10:00:00Z' }), ajuste({ numeroItem: '00004', fonteAlcancouEm: '2026-12-09T10:00:00Z' })])[0].avisoChave;
+    expect(depois).not.toBe(antes);
   });
 });
 
