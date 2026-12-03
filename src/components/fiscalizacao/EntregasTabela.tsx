@@ -208,7 +208,7 @@ export const HistoricoDaEntrega: React.FC<{ entregaId: string }> = ({ entregaId 
           {m.tipo === 'VOLTA' && m.etapa ? (
             <b style={{ color: 'var(--color-danger-text)' }}>Voltou para {etapaDef(m.etapa).nome}</b>
           ) : m.tipo === 'DESFEITO' && m.etapa ? (
-            <b style={{ textDecoration: 'line-through', color: '#94a3b8' }}>{etapaDef(m.etapa).nome}</b>
+            <b style={{ textDecoration: 'line-through', color: 'var(--text-muted)' }}>{etapaDef(m.etapa).nome}</b>
           ) : <b>{m.etapa ? etapaDef(m.etapa).nome : m.tipo === 'DIVISAO' ? 'Divisão' : m.tipo === 'PREVISTA' ? `Data prevista: ${dataBR(m.data)}` : m.tipo === 'RECEBIMENTO' ? `Ordem recebida pelo fornecedor em ${dataBR(m.data)}` : m.tipo === 'PRORROGACAO' ? `Prazo prorrogado para ${dataBR(m.data)}` : m.tipo === 'SUSPENSAO' ? 'Prazo suspenso no Exército' : m.tipo === 'RESPONSAVEL' ? 'Quem fiscaliza' : m.tipo === 'BENEFICIARIO' ? 'Beneficiário' : m.tipo === 'ITEM' ? 'Item da ata' : m.tipo === 'PROGRAMA' ? 'Programa' : m.tipo === 'OCORRENCIA' ? (m.observacao ?? 'Ocorrência').split(': ')[0] : 'Registro'}</b>}
           {m.tipo === 'DESFEITO' && <span style={carteiraDetalhe}> (desfeito)</span>}
           {m.tipo === 'CORRECAO' && <span style={carteiraDetalhe}> (correção do coordenador)</span>}

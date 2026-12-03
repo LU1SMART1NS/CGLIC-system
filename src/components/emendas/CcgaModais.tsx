@@ -23,7 +23,7 @@ interface Props {
   onClose: () => void;
 }
 
-const caixa: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.5rem 0.65rem', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 6 };
+const caixa: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.5rem 0.65rem', border: '1px solid var(--border)', borderRadius: 6 };
 const legenda: React.CSSProperties = { fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.4rem' };
 const fieldset: React.CSSProperties = { border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' };
 const sub: React.CSSProperties = { display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)' };

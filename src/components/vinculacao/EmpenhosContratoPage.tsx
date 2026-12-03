@@ -291,7 +291,7 @@ export const EmpenhosContratoPage: React.FC<{ alternador?: React.ReactNode }> = 
                             data-testid={`vinc-ne-contrato-row-${l.chave}`}
                             className="carteira-row-link"
                             onClick={abrirAoClicarNaLinha(() => abrirFatura(l))}
-                            style={aberta ? { background: 'var(--primary-soft, #e0e7f5)' } : undefined}
+                            style={aberta ? { background: 'var(--primary-light)' } : undefined}
                           >
                             <td data-role="id" style={{ ...carteiraTd, minWidth: '150px' }}>
                               <CarteiraIdLink onClick={() => abrirFatura(l)} label={`Ver a fatura que cita ${l.numeroEmpenho}`} title="Abrir a fatura no contrato">
@@ -392,7 +392,7 @@ export const EmpenhosContratoPage: React.FC<{ alternador?: React.ReactNode }> = 
                           </tr>
                           {aberta && (
                             <tr data-testid={`vinc-ne-contrato-detalhe-${l.chave}`}>
-                              <td colSpan={colunasDaTabela} style={{ padding: '0 0.6rem 1rem', background: 'var(--primary-soft, #e0e7f5)', borderBottom: '1px solid var(--border)' }}>
+                              <td colSpan={colunasDaTabela} style={{ padding: '0 0.6rem 1rem', background: 'var(--primary-light)', borderBottom: '1px solid var(--border)' }}>
                                 <PainelDaConferencia
                                   linha={l}
                                   contrato={c}

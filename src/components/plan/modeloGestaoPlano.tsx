@@ -382,7 +382,7 @@ export const ModuloDados: React.FC<{
     <div data-testid="plan-modulo-dados" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.78rem', color: '#475569', padding: '0 0.85rem' }}>
       <span>
         {modulo.processoTipo ?? 'Processo SEI'}:{' '}
-        {modulo.processoSei ? <NumeroSeiEtiqueta numero={modulo.processoSei} /> : <em style={{ color: '#94a3b8' }}>não informado</em>}
+        {modulo.processoSei ? <NumeroSeiEtiqueta numero={modulo.processoSei} /> : <em style={{ color: 'var(--text-muted)' }}>não informado</em>}
       </span>
       {modulo.ancoraData && <span>Partida: {formatDateBR(modulo.ancoraData)}</span>}
       {!somenteLeitura && (

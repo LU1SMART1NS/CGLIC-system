@@ -65,8 +65,8 @@ function formularioDe(b: BeneficiarioEmenda | null): Formulario {
   };
 }
 
-const secao: React.CSSProperties = { border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 8, padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' };
-const rotulo: React.CSSProperties = { fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted, #64748b)' };
+const secao: React.CSSProperties = { border: '1px solid var(--border)', borderRadius: 8, padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' };
+const rotulo: React.CSSProperties = { fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' };
 const grade = (colunas: string): React.CSSProperties => ({ display: 'grid', gridTemplateColumns: colunas, gap: '0.75rem' });
 const aviso = (tom: 'erro' | 'info'): React.CSSProperties => ({
   fontSize: '0.8rem',
@@ -74,7 +74,7 @@ const aviso = (tom: 'erro' | 'info'): React.CSSProperties => ({
   padding: '0.5rem 0.7rem',
   borderRadius: 6,
   background: tom === 'erro' ? 'var(--color-danger-bg, #fdecea)' : 'var(--color-info-bg, #e6eefb)',
-  color: tom === 'erro' ? 'var(--color-danger, #b11b05)' : 'var(--color-info-text, #155bcb)'
+  color: tom === 'erro' ? 'var(--color-danger-text)' : 'var(--color-info-text, #155bcb)'
 });
 
 interface Props {
@@ -96,8 +96,8 @@ const sugestao: React.CSSProperties = {
   alignItems: 'center',
   gap: '0.6rem',
   flexWrap: 'wrap',
-  background: 'var(--color-surface, #fff)',
-  color: 'var(--color-text, #0f172a)',
+  background: 'var(--surface)',
+  color: 'var(--text-main)',
   borderRadius: 6,
   padding: '0.4rem 0.6rem',
   fontWeight: 500
@@ -316,19 +316,19 @@ export const BeneficiarioModal: React.FC<Props> = ({ beneficiario, lista, onAbri
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }} data-testid="emendas-beneficiario-receita">
               <span style={rotulo}>Da Receita · só leitura{receitaLidaAgora ? ' · lido agora' : beneficiario?.receitaLidaEm ? ` · lido em ${new Date(beneficiario.receitaLidaEm).toLocaleDateString('pt-BR')}` : ''}</span>
               <dl style={{ ...grade('auto 1fr'), margin: 0, gap: '0.3rem 0.9rem', fontSize: '0.84rem' }}>
-                <dt style={{ color: 'var(--color-text-muted)' }}>Nome do beneficiário</dt>
+                <dt style={{ color: 'var(--text-muted)' }}>Nome do beneficiário</dt>
                 <dd style={{ margin: 0, fontWeight: 700 }}>{receita.razaoSocial || '—'}</dd>
-                <dt style={{ color: 'var(--color-text-muted)' }}>Natureza</dt>
+                <dt style={{ color: 'var(--text-muted)' }}>Natureza</dt>
                 <dd style={{ margin: 0 }}>{receita.naturezaJuridica ?? '—'}</dd>
-                <dt style={{ color: 'var(--color-text-muted)' }}>Ente</dt>
+                <dt style={{ color: 'var(--text-muted)' }}>Ente</dt>
                 <dd style={{ margin: 0 }}>{receita.enteFederativo ?? '—'}</dd>
-                <dt style={{ color: 'var(--color-text-muted)' }}>Situação</dt>
+                <dt style={{ color: 'var(--text-muted)' }}>Situação</dt>
                 <dd style={{ margin: 0 }}>{receita.situacaoCadastral ?? '—'}</dd>
-                <dt style={{ color: 'var(--color-text-muted)' }}>Sede</dt>
+                <dt style={{ color: 'var(--text-muted)' }}>Sede</dt>
                 <dd style={{ margin: 0 }}>
                   {[receita.sedeEndereco, receita.sedeMunicipio && `${receita.sedeMunicipio}/${receita.sedeUf ?? ''}`, receita.sedeCep && `CEP ${formatarCep(receita.sedeCep)}`].filter(Boolean).join(' · ') || '—'}
                 </dd>
-                <dt style={{ color: 'var(--color-text-muted)' }}>Contato</dt>
+                <dt style={{ color: 'var(--text-muted)' }}>Contato</dt>
                 <dd style={{ margin: 0 }}>{[receita.sedeTelefone, receita.sedeEmail].filter(Boolean).join(' · ') || '—'}</dd>
               </dl>
             </div>
@@ -447,7 +447,7 @@ export const BeneficiarioModal: React.FC<Props> = ({ beneficiario, lista, onAbri
               {ORDEM_UFS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
             </AppSelect>
           </div>
-          <span style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)' }}>O CEP preenche logradouro, bairro e município; tudo pode ser corrigido antes de salvar.</span>
+          <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>O CEP preenche logradouro, bairro e município; tudo pode ser corrigido antes de salvar.</span>
         </div>
 
         <div style={secao}>
@@ -473,7 +473,7 @@ export const BeneficiarioModal: React.FC<Props> = ({ beneficiario, lista, onAbri
               hint={emailPessoal ? 'Parece e-mail pessoal. Use o e-mail institucional do órgão.' : undefined}
             />
           </div>
-          <span style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)' }}>
+          <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
             Pessoa do órgão com quem a CAEP fala. O responsável pelo recebimento é a comissão, definida depois. Cada alteração fica no histórico.
           </span>
         </div>

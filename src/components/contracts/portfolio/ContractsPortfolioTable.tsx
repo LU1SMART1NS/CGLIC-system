@@ -266,7 +266,7 @@ export const ContractsPortfolioTable: React.FC<ContractsPortfolioTableProps> = (
                               ? 'Chegou fatura, nota ou aditivo depois da última decisão: confira de novo'
                               : 'Faturas pagas somam o valor do contrato: confirme o escopo cumprido'
                           }
-                          style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--color-purple-text, #6b21a8)', background: 'var(--color-purple-bg, #f3e8ff)', padding: '0.2rem 0.55rem', minHeight: 0, borderRadius: '4px', whiteSpace: 'nowrap', border: 'none', opacity: 1, cursor: onConfirmarExecucao ? 'pointer' : 'default' }}
+                          style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--color-purple-text)', background: 'var(--color-purple-bg)', padding: '0.2rem 0.55rem', minHeight: 0, borderRadius: '4px', whiteSpace: 'nowrap', border: 'none', opacity: 1, cursor: onConfirmarExecucao ? 'pointer' : 'default' }}
                         >
                           {onConfirmarExecucao ? 'Escopo cumprido? Confirmar' : 'Escopo cumprido a confirmar'}
                         </AppButton>

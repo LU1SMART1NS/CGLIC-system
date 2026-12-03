@@ -93,7 +93,7 @@ export const ExportarCarteiraItensModal: React.FC<Props> = ({ isOpen, onClose, n
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <fieldset style={{ border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 8, padding: '0.75rem 0.9rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+        <fieldset style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '0.75rem 0.9rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
           <legend style={{ fontWeight: 700, fontSize: '0.9rem', padding: '0 0.3rem' }}>Itens</legend>
           {opcao('tela', filtrada ? 'Os itens da tela' : 'Todos os itens', filtrada ? `${itensTexto(naTela.length)}, com os filtros escolhidos` : itensTexto(naTela.length))}
           {filtrada && opcao('todos', 'Todos os itens da carteira', `${itensTexto(todos.length)}, sem os filtros`)}

@@ -18,7 +18,7 @@ describe('HeaderRefreshAction — Design System', () => {
     expect(html).toContain('Atualizar');
     expect(html).toContain('test-refresh-action');
     // Indicador verde quando ocioso
-    expect(html).toContain('background-color:#22c55e');
+    expect(html).toContain('background-color:var(--color-success-solid)');
   });
 
   it('sem onRefresh (perfis que não atualizam), mostra só a data, sem o botão', () => {
@@ -47,7 +47,7 @@ describe('HeaderRefreshAction — Design System', () => {
     );
 
     expect(html).toContain('Atualizando...');
-    expect(html).toContain('background-color:#eab308');
+    expect(html).toContain('background-color:var(--color-warning-solid)');
   });
 
   it('deve exibir percentual de sincronização se fornecido em syncProgress', () => {

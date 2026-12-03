@@ -60,6 +60,8 @@ export const AppShell: React.FC<AppShellProps> = ({ onOpenDepartmentsModal }) =>
 
   return (
     <div style={{ display: 'flex', minHeight: '100dvh', background: '#f8fafc' }}>
+      {/* eMAG: primeiro item do Tab leva direto ao conteúdo, pulando menu e cabeçalho. */}
+      <a href="#conteudo" className="skip-link">Ir para o conteúdo</a>
       {!isMobile && <Sidebar mode="rail" />}
 
       <div className="app-content" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
@@ -77,7 +79,7 @@ export const AppShell: React.FC<AppShellProps> = ({ onOpenDepartmentsModal }) =>
           <BarraCarregamento />
         </div>
 
-        <main className="app-main" style={{ flex: 1 }}>
+        <main id="conteudo" tabIndex={-1} className="app-main" style={{ flex: 1 }}>
           <AreaTabs />
           {/* As telas são pacotes separados: o menu e o cabeçalho ficam na tela enquanto a página carrega. */}
           {/* Se a tela falhar, o aviso aparece no lugar dela e o menu continua de pé; trocar de tela limpa o aviso. */}

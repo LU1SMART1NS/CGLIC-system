@@ -17,7 +17,7 @@ interface Props {
   onClose: () => void;
 }
 
-const caixa: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.5rem 0.65rem', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 6, cursor: 'pointer' };
+const caixa: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.5rem 0.65rem', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' };
 
 /**
  * O gestor da ata (ou o coordenador) devolve à CAEP os itens da sua ata, com motivo e explicação (D3, D4). Os itens

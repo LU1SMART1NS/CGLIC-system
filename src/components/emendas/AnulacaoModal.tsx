@@ -96,7 +96,7 @@ export const AnulacaoModal: React.FC<Props> = ({ pedido, itens, notas, nomeDoAut
           {ativas.map((l) => {
             const nota = notas.get(l.id);
             return (
-              <label key={l.id} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 6, cursor: 'pointer' }}>
+              <label key={l.id} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={marcadas.has(l.id)}
@@ -158,7 +158,7 @@ export const AnulacaoModal: React.FC<Props> = ({ pedido, itens, notas, nomeDoAut
               ['CANCELAR', 'Só cancelar os itens', 'A compra foi refeita em outra nota ou não vai acontecer. A quantidade volta ao saldo da CAEP.']
             ] as const
           ).map(([valor, titulo, texto]) => (
-            <label key={valor} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 6, cursor: 'pointer' }}>
+            <label key={valor} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}>
               <input type="radio" name="emendas-anulacao-destino" checked={destino === valor} onChange={() => setDestino(valor)} style={{ marginTop: 3 }} data-testid={`emendas-anulacao-destino-${valor}`} />
               <span>
                 <b>{titulo}</b>

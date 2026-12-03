@@ -20,8 +20,8 @@ const botao = (cor: string): React.CSSProperties => ({
   width: 26,
   height: 26,
   borderRadius: 6,
-  border: '1px solid var(--color-border, #e2e8f0)',
-  background: 'var(--color-surface, #ffffff)',
+  border: '1px solid var(--border)',
+  background: 'var(--surface)',
   color: cor
 });
 

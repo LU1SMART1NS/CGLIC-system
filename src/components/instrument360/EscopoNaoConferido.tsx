@@ -30,7 +30,7 @@ export const EscopoNaoConferido: React.FC<{
     <Instrument360Page>
       <div data-testid="instrument-state-escopo-nao-conferido" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <FontesComFalhaAviso falhas={falhas} onTentar={() => void tentarDeNovo()} tentando={tentando} onde="da tela" testIdPrefix="escopo-fontes" />
-        <p style={{ margin: 0, color: 'var(--color-text-muted, #64748b)', fontSize: '0.9rem' }}>
+        <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
           Sem essas leituras não dá para conferir se {oQueConferir}. Tente de novo em instantes.
         </p>
         {onBack && (

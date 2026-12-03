@@ -21,8 +21,8 @@ interface Props {
 }
 
 const emendaEmTexto = (ano: number | null, numero: string): string => `${ano ? `${ano} · ` : ''}${numeroDaEmendaEmTexto(numero)}`;
-const caixa: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 6, cursor: 'pointer' };
-const celula: React.CSSProperties = { padding: '0.35rem 0.5rem', borderTop: '1px solid var(--color-border, #e2e8f0)', verticalAlign: 'top' };
+const caixa: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' };
+const celula: React.CSSProperties = { padding: '0.35rem 0.5rem', borderTop: '1px solid var(--border)', verticalAlign: 'top' };
 const numero: React.CSSProperties = { ...celula, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 
 /** Como a nota confere com os itens do fornecedor ainda sem nota no pedido. */
@@ -191,7 +191,7 @@ export const LigarEmendaModal: React.FC<Props> = ({ emenda, pedido: pedidoFixo, 
         )}
 
         {pedido && notas.length > 0 && (
-          <div style={{ overflowX: 'auto', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 6 }}>
+          <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 6 }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', minWidth: 560 }} data-testid="emendas-ligar-emenda-notas">
               <thead>
                 <tr style={{ textAlign: 'left', fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>

@@ -712,7 +712,7 @@ export const ContratosSemVinculoFila: React.FC<ContratosSemVinculoFilaProps> = (
                               Pista parcial: {nomeAta(l, ata, 'ata')} <span style={{ color: '#64748b' }}>({ROTULO_MOTIVO[ata.motivo]})</span>
                             </span>
                           )}
-                          {l.grupo === 'SEM_PISTA' && <span style={{ color: '#94a3b8' }}>Nenhuma ata provável</span>}
+                          {l.grupo === 'SEM_PISTA' && <span style={{ color: 'var(--text-muted)' }}>Nenhuma ata provável</span>}
                           {l.grupo === 'NAO_PERTENCE' && (
                             <span style={{ color: '#64748b' }}>
                               Não pertence a ata
