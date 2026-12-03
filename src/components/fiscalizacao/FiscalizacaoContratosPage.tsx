@@ -59,7 +59,7 @@ const CelulaAgora: React.FC<{ l: LinhaContrato }> = ({ l }) => {
           {x.titulo}
         </span>
         {etiqueta && <StatusBadge label={etiqueta.texto} variant={etiqueta.tom} size="sm" dot={false} />}
-        {l.mais > 0 && <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>+{l.mais} {l.mais === 1 ? 'passo' : 'passos'}</span>}
+        {l.mais > 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>+{l.mais} {l.mais === 1 ? 'passo' : 'passos'}</span>}
       </div>
     </div>
   );

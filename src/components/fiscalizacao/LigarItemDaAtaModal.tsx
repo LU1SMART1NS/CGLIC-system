@@ -21,7 +21,7 @@ const quemRecebe = (g: GrupoALigar) => {
 const OpcaoDoItem: React.FC<{ i: ItemDaAtaDoContrato; nome: string; marcado: boolean; sugerido: boolean; onEscolher: () => void; testId: string }> = ({ i, nome, marcado, sugerido, onEscolher, testId }) => {
   const descricao = i.descricao ?? '';
   return (
-    <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', padding: '0.55rem 0.7rem', border: `1px solid ${marcado ? 'var(--primary)' : 'var(--border)'}`, borderRadius: 8, background: marcado ? 'var(--primary-soft, #eef4ff)' : 'var(--bg-card)', cursor: 'pointer' }}>
+    <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', padding: '0.55rem 0.7rem', border: `1px solid ${marcado ? 'var(--primary)' : 'var(--border)'}`, borderRadius: 8, background: marcado ? 'var(--primary-light)' : 'var(--bg-card)', cursor: 'pointer' }}>
       <input type="radio" name={nome} checked={marcado} onChange={onEscolher} style={{ accentColor: 'var(--primary)', marginTop: 3, width: 16, height: 16 }} data-testid={testId} />
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: '0.35rem', flexWrap: 'wrap' }}>

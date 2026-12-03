@@ -185,7 +185,7 @@ const MacrotaskEditor: React.FC<{ templateId: string; macro: TaskTemplateMacrota
       {open && (
         <div style={{ padding: '0.75rem 1rem' }}>
           {macro.tarefas.length === 0 ? (
-            <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: '0.35rem 0 0.65rem 0', fontStyle: 'italic' }}>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.35rem 0 0.65rem 0', fontStyle: 'italic' }}>
               Nenhuma tarefa nesta macrotarefa ainda.
             </p>
           ) : (
@@ -600,7 +600,7 @@ const TemplateCard: React.FC<{ template: TaskTemplate; inicialAberto?: boolean }
       {expanded && (
         <div style={{ marginTop: '1.25rem', paddingTop: '1.25rem', borderTop: '1px solid #f1f5f9' }}>
           {template.macrotarefas.length === 0 ? (
-            <p style={{ fontSize: '0.82rem', color: '#94a3b8', fontStyle: 'italic', marginBottom: '1rem' }}>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic', marginBottom: '1rem' }}>
               {copy.emptyMacrotasks}
             </p>
           ) : (

@@ -19,7 +19,7 @@ const erroDe = (err: unknown) => (err as { message?: string } | null)?.message |
 const rotulo: React.CSSProperties = { fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' };
 
 const Opcao: React.FC<{ b: BeneficiarioEmenda; marcado: boolean; onEscolher: () => void; testId: string }> = ({ b, marcado, onEscolher, testId }) => (
-  <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', padding: '0.55rem 0.7rem', border: `1px solid ${marcado ? 'var(--primary)' : 'var(--border)'}`, borderRadius: 8, background: marcado ? 'var(--primary-soft, #eef4ff)' : 'var(--bg-card)', cursor: 'pointer' }}>
+  <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', padding: '0.55rem 0.7rem', border: `1px solid ${marcado ? 'var(--primary)' : 'var(--border)'}`, borderRadius: 8, background: marcado ? 'var(--primary-light)' : 'var(--bg-card)', cursor: 'pointer' }}>
     <input type="radio" name="fisc-trocar-benef" checked={marcado} onChange={onEscolher} style={{ accentColor: 'var(--primary)', marginTop: 3, width: 16, height: 16 }} data-testid={testId} />
     <span style={{ minWidth: 0, flex: 1 }}>
       <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{b.nome}</span>
@@ -89,7 +89,7 @@ export const TrocarBeneficiarioModal: React.FC<{ entrega: EntregaFiscalizacao; o
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-        <div style={{ padding: '0.65rem 0.8rem', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg-subtle, #f8fafc)' }} data-testid="fisc-trocar-benef-atual">
+        <div style={{ padding: '0.65rem 0.8rem', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg-page)' }} data-testid="fisc-trocar-benef-atual">
           <div style={rotulo}>Hoje</div>
           <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
             {e.beneficiarioNome ?? atual.principal}

@@ -111,7 +111,7 @@ const aviso = (tom: 'erro' | 'info' | 'atencao'): React.CSSProperties => ({
   padding: '0.5rem 0.7rem',
   borderRadius: 6,
   background: tom === 'erro' ? 'var(--color-danger-bg, #fdecea)' : tom === 'atencao' ? 'var(--color-warning-bg)' : 'var(--color-info-bg, #e6eefb)',
-  color: tom === 'erro' ? 'var(--color-danger, #b11b05)' : tom === 'atencao' ? 'var(--color-warning-text)' : 'var(--color-info-text, #155bcb)'
+  color: tom === 'erro' ? 'var(--color-danger-text)' : tom === 'atencao' ? 'var(--color-warning-text)' : 'var(--color-info-text, #155bcb)'
 });
 
 const rotuloDaAta = (a: AtaDoPedido): string =>
@@ -389,7 +389,7 @@ export const EtapaPedidoModal: React.FC<Props> = ({ pedido, acao, contexto, iten
                   const outra = solicitacaoDaLinha(pedido, l);
                   const deOutra = outra && outra.numero !== contexto?.numero ? outra.numero : null;
                   return (
-                    <label key={l.id} style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', fontSize: '0.85rem', fontWeight: 600, padding: '0.35rem 0.6rem', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 6, cursor: 'pointer' }}>
+                    <label key={l.id} style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', fontSize: '0.85rem', fontWeight: 600, padding: '0.35rem 0.6rem', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}>
                       <input
                         type="checkbox"
                         checked={marcadas.has(l.id)}
@@ -452,7 +452,7 @@ export const EtapaPedidoModal: React.FC<Props> = ({ pedido, acao, contexto, iten
               // As linhas da solicitação: as ligadas a ela e, sem ligação gravada, as da sua ata (solicitacaoDaLinha).
               const doDocumento = linhasAtivas(pedido).filter((l) => solicitacaoDaLinha(pedido, l)?.id === d.id);
               return (
-                <label key={d.id} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 6, cursor: 'pointer' }}>
+                <label key={d.id} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={paraEnviar.has(d.id)}

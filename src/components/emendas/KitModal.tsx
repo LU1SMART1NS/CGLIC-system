@@ -33,7 +33,7 @@ const aviso = (tom: 'erro' | 'info' | 'atencao'): React.CSSProperties => ({
   padding: '0.5rem 0.7rem',
   borderRadius: 6,
   background: tom === 'erro' ? 'var(--color-danger-bg, #fdecea)' : tom === 'atencao' ? 'var(--color-warning-bg, #fff8db)' : 'var(--color-info-bg, #e6eefb)',
-  color: tom === 'erro' ? 'var(--color-danger, #b11b05)' : tom === 'atencao' ? 'var(--color-warning-text-strong, #854d0e)' : 'var(--color-info-text, #155bcb)'
+  color: tom === 'erro' ? 'var(--color-danger-text)' : tom === 'atencao' ? 'var(--color-warning-text-strong, #854d0e)' : 'var(--color-info-text, #155bcb)'
 });
 
 const ataItem = (i: ItemCaep) => rotuloItemDaAta(i);
@@ -122,14 +122,14 @@ export const KitModal: React.FC<Props> = ({ kit, itens, nomesExistentes, hoje, s
             )}
           </div>
           {linhas.length === 0 ? (
-            <div style={{ ...pequeno, padding: '0.8rem', border: '1px dashed var(--color-border, #cbd5e1)', borderRadius: 8 }}>Nenhum item ainda. Busque abaixo e adicione.</div>
+            <div style={{ ...pequeno, padding: '0.8rem', border: '1px dashed var(--border-strong)', borderRadius: 8 }}>Nenhum item ainda. Busque abaixo e adicione.</div>
           ) : (
             linhas.map((l) => {
               const item = porChave.get(l.itemKey) ?? null;
               const c = calculo.componentes.find((x) => x.itemKey === l.itemKey);
               const trocas = item?.ataEncerrada ? sugestoesDeTroca(item, itens).filter((t) => !noKit.has(t.itemKey)) : [];
               return (
-                <div key={l.itemKey} style={{ border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 8, padding: '0.6rem 0.75rem', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 96px minmax(110px, auto) auto', gap: '0.6rem', alignItems: 'center' }} data-testid={`emendas-kit-linha-${l.itemKey}`}>
+                <div key={l.itemKey} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '0.6rem 0.75rem', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 96px minmax(110px, auto) auto', gap: '0.6rem', alignItems: 'center' }} data-testid={`emendas-kit-linha-${l.itemKey}`}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600 }}>{item ? descricaoItemEmFrase(item.descricao) : 'Item sem alocação da CAEP'}</div>
                     <div style={pequeno}>
@@ -211,9 +211,9 @@ export const KitModal: React.FC<Props> = ({ kit, itens, nomesExistentes, hoje, s
               : `${encontrados.length} ${encontrados.length === 1 ? 'item' : 'itens'} com alocação para a CAEP em ata vigente${encontrados.length > MAX_RESULTADOS ? `; mostrando ${MAX_RESULTADOS}, refine a busca` : ''}.`}
           </span>
           {encontrados.length > 0 && (
-            <div style={{ border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 8, maxHeight: 280, overflowY: 'auto' }} data-testid="emendas-kit-resultados">
+            <div style={{ border: '1px solid var(--border)', borderRadius: 8, maxHeight: 280, overflowY: 'auto' }} data-testid="emendas-kit-resultados">
               {encontrados.slice(0, MAX_RESULTADOS).map((i, idx) => (
-                <div key={i.itemKey} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 0.75rem', borderTop: idx ? '1px solid var(--color-border, #f1f5f9)' : undefined }}>
+                <div key={i.itemKey} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 0.75rem', borderTop: idx ? '1px solid var(--border-subtle)' : undefined }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{descricaoItemEmFrase(i.descricao)}</div>
                     <div style={pequeno}>

@@ -64,6 +64,10 @@
   --color-info-text-strong: #10479e;
 
   --color-focus: #c2850c;
+
+  /* Roxo da conferência (COR_DA_SITUACAO.CONFERENCIA) */
+  --color-purple-text: #6b21a8;
+  --color-purple-bg: #f3e8ff;
   
   --success: var(--color-success);
   --success-bg: var(--color-success-bg-strong);
@@ -87,6 +91,8 @@
 
   --border: #e2e8f0;
   --border-color: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --border-subtle: #f1f5f9;
   --border-color-hover: #1351b4;
 
   --text-main: #0f172a;
@@ -103,7 +109,7 @@
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.07), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
   
-  --font-family: 'Inter', 'Rawline', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-family: 'Rawline', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --transition: all 0.2s ease-in-out;
   --transition-smooth: all 0.2s ease-in-out;
 }
@@ -1076,7 +1082,7 @@ html, body { overflow-anchor: none; } /* o encolhimento muda a altura do que est
 .i360-dr dt { font-weight: 600; color: #64748b; white-space: nowrap; }
 .i360-dr dd { margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .i360-dr--emphasis dd { font-weight: 700; color: var(--primary); }
-.i360-dr-missing { font-weight: 400; font-style: italic; color: #94a3b8; }
+.i360-dr-missing { font-weight: 400; font-style: italic; color: var(--text-muted); }
 .i360-dr-risk { margin-left: 0.5rem; font-weight: 700; color: var(--color-danger-text); }
 @container (max-width: 700px) {
   .i360-side-fold { flex: 1 1 100%; width: auto; max-height: none; display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--i360-t) var(--i360-ease), opacity calc(var(--i360-t) * 0.6) var(--i360-ease), visibility 0s; }
@@ -1296,6 +1302,8 @@ html, body { overflow-anchor: none; } /* o encolhimento muda a altura do que est
 }
 @media (hover: hover) {
   .ds-btn:hover:not(:disabled) { background-color: var(--btn-hover); }
+  /* Padrão gov.br: o botão principal clareia com uma camada branca de 16% em vez de escurecer. */
+  .ds-btn--primary:hover:not(:disabled) { background-color: var(--primary); background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.16)); }
   .ds-btn--link:hover:not(:disabled) { text-decoration-thickness: 2px; }
 }
 /* Em telas de toque a área clicável chega a 44x44 sem mudar o visual compacto */
@@ -1893,14 +1901,14 @@ textarea.ds-field__control { resize: vertical; line-height: 1.4; }
 .emendas-fase__conta { margin-left: auto; display: inline-flex; align-items: center; gap: 0.2rem; font-variant-numeric: tabular-nums; }
 .emendas-fase__conta--completa { color: var(--color-success-text); font-weight: 600; }
 .emendas-fase__etapas { list-style: none; margin: 0.15rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-.emendas-etapa { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.3rem 0.4rem; margin: 0 -0.4rem; font-size: 0.82rem; color: #94a3b8; }
+.emendas-etapa { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.3rem 0.4rem; margin: 0 -0.4rem; font-size: 0.82rem; color: var(--text-muted); }
 .emendas-etapa__icone { display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; }
 .emendas-etapa--feita { color: #1e293b; }
 .emendas-etapa--feita .emendas-etapa__icone { color: var(--primary); }
 .emendas-etapa--atual { background: var(--primary-light); box-shadow: inset 3px 0 0 var(--primary); }
 .emendas-etapa--atual .emendas-etapa__nome { font-weight: 700; color: #0f172a; }
 .emendas-etapa--voltou { color: var(--color-warning-text); background: var(--color-warning-bg); box-shadow: inset 3px 0 0 var(--color-warning-text); }
-.emendas-etapa--cancelada, .emendas-etapa--cancelada .emendas-etapa__icone { color: #94a3b8; }
+.emendas-etapa--cancelada, .emendas-etapa--cancelada .emendas-etapa__icone { color: var(--text-muted); }
 .emendas-etapa__rodada { margin-left: 0.4rem; font-size: 0.68rem; font-weight: 700; border-radius: 99px; padding: 0.05rem 0.45rem; color: var(--color-warning-text); background: var(--color-warning-bg); }
 .emendas-etapa__data { font-size: 0.75rem; color: #64748b; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .emendas-etapa__nota { margin: 0.05rem 0 0.1rem 1.6rem; font-size: 0.75rem; color: #64748b; }
@@ -2065,8 +2073,8 @@ textarea.ds-field__control { resize: vertical; line-height: 1.4; }
 .reserva-modal { height: min(92vh, 92dvh); max-height: min(92vh, 92dvh); }
 .reserva-modal .ds-modal__body { padding: 0; overflow: hidden; display: flex; flex-direction: column; position: relative; }
 .reserva-colunas { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
-.reserva-catalogo { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg-page, #f8fafc); border-right: 1px solid var(--color-border, #e2e8f0); }
-.reserva-catalogo__topo { padding: 0.9rem 1rem 0.6rem; display: flex; flex-direction: column; gap: 0.55rem; border-bottom: 1px solid var(--color-border, #e2e8f0); }
+.reserva-catalogo { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg-page, #f8fafc); border-right: 1px solid var(--border); }
+.reserva-catalogo__topo { padding: 0.9rem 1rem 0.6rem; display: flex; flex-direction: column; gap: 0.55rem; border-bottom: 1px solid var(--border); }
 .reserva-resultados { container-type: inline-size; flex: 1; overflow-y: auto; padding: 0.6rem 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; overscroll-behavior: contain; }
 .reserva-pedido { min-height: 0; min-width: 0; overflow-y: auto; padding: 1rem 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 1.1rem; overscroll-behavior: contain; }
 .reserva-rotulo { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
@@ -2078,19 +2086,19 @@ textarea.ds-field__control { resize: vertical; line-height: 1.4; }
 .reserva-ok { font-size: 0.78rem; color: var(--color-success-text); }
 .reserva-espaco { flex: 1; }
 .reserva-secao { display: flex; flex-direction: column; gap: 0.5rem; }
-.reserva-campo { width: 100%; box-sizing: border-box; padding: 0.55rem 0.75rem; border: 1px solid var(--color-border, #cbd5e1); border-radius: 8px; background: var(--surface, #fff); font: inherit; font-size: 0.85rem; }
+.reserva-campo { width: 100%; box-sizing: border-box; padding: 0.55rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface, #fff); font: inherit; font-size: 0.85rem; }
 .reserva-campo:focus { outline: 2px solid var(--primary-light); border-color: var(--primary); }
 .reserva-erro { border-color: var(--color-danger) !important; }
 .reserva-busca { position: relative; }
 .reserva-busca svg { position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
 .reserva-busca .reserva-campo { padding-left: 2.1rem; padding-right: 2.4rem; }
 .reserva-busca .reserva-tecla { position: absolute; right: 0.6rem; top: 50%; transform: translateY(-50%); }
-.reserva-tecla { font: inherit; font-size: 0.7rem; font-weight: 700; color: var(--text-muted); border: 1px solid var(--color-border, #cbd5e1); border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3rem; background: var(--surface, #fff); }
+.reserva-tecla { font: inherit; font-size: 0.7rem; font-weight: 700; color: var(--text-muted); border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3rem; background: var(--surface, #fff); }
 .reserva-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .reserva-filtros__conta { margin-left: auto; }
-.reserva-chip { border: 1px solid var(--color-border, #cbd5e1); background: var(--surface, #fff); border-radius: 999px; padding: 0.2rem 0.75rem; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.reserva-chip { border: 1px solid var(--border-strong); background: var(--surface, #fff); border-radius: 999px; padding: 0.2rem 0.75rem; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
 .reserva-chip[aria-pressed='true'] { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
-.reserva-resultado { background: var(--surface, #fff); border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; padding: 0.65rem 0.8rem;
+.reserva-resultado { background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 10px; padding: 0.65rem 0.8rem;
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "nome preco acao" "meta preco acao" "saldo saldo saldo"; column-gap: 1rem; row-gap: 0.15rem; align-items: center; }
 .reserva-resultado--off .reserva-resultado__titulo, .reserva-resultado--off .reserva-resultado__meta, .reserva-resultado--off .reserva-resultado__preco { opacity: 0.65; }
 .reserva-resultado--no-pedido { border-color: var(--primary); box-shadow: inset 3px 0 0 var(--primary); }
@@ -2102,40 +2110,40 @@ textarea.ds-field__control { resize: vertical; line-height: 1.4; }
 .reserva-resultado__valor { font-size: 0.92rem; font-weight: 700; color: var(--text-primary, #1e293b); white-space: nowrap; }
 .reserva-resultado__acao { grid-area: acao; }
 .reserva-sem-nome-curto { color: var(--color-warning-text); font-weight: 600; white-space: nowrap; }
-.reserva-resultado__saldo { grid-area: saldo; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.35rem; padding-top: 0.4rem; border-top: 1px dashed var(--color-border, #e2e8f0); }
+.reserva-resultado__saldo { grid-area: saldo; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.35rem; padding-top: 0.4rem; border-top: 1px dashed var(--border); }
 @container (max-width: 440px) {
   .reserva-resultado { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nome nome" "meta meta" "preco acao" "saldo saldo"; }
   .reserva-resultado__preco { align-items: flex-start; margin-top: 0.3rem; }
 }
 .reserva-kit { display: inline-block; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.06em; background: var(--primary-light); color: var(--primary); border-radius: 4px; padding: 0 0.35rem; margin-right: 0.4rem; vertical-align: 1px; }
-.reserva-medidor__barra { flex: 0 0 110px; height: 5px; background: var(--color-border, #e2e8f0); border-radius: 999px; overflow: hidden; }
+.reserva-medidor__barra { flex: 0 0 110px; height: 5px; background: var(--border); border-radius: 999px; overflow: hidden; }
 .reserva-medidor__barra i { display: block; height: 100%; background: var(--color-success); border-radius: 999px; }
 .reserva-medidor__barra i.reserva-pouco { background: var(--color-warning-solid); }
-.reserva-vazio { border: 1.5px dashed var(--color-border, #cbd5e1); border-radius: 10px; padding: 1rem; text-align: center; font-size: 0.82rem; color: var(--text-muted); }
-.reserva-segmentos { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; background: var(--bg-page, #f8fafc); }
+.reserva-vazio { border: 1.5px dashed var(--border-strong); border-radius: 10px; padding: 1rem; text-align: center; font-size: 0.82rem; color: var(--text-muted); }
+.reserva-segmentos { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-page, #f8fafc); }
 .reserva-segmentos button { border: 0; border-radius: 8px; padding: 0.5rem; background: none; font: inherit; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); cursor: pointer; }
 .reserva-segmentos button[aria-pressed='true'] { background: var(--surface, #fff); color: var(--text-primary, #1e293b); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15); }
-.reserva-autor { display: flex; align-items: center; gap: 0.75rem; border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; padding: 0.55rem 0.75rem; }
+.reserva-autor { display: flex; align-items: center; gap: 0.75rem; border: 1px solid var(--border); border-radius: 10px; padding: 0.55rem 0.75rem; }
 .reserva-avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--primary-light); color: var(--primary); font-weight: 800; font-size: 0.78rem; }
 .reserva-autor__nome { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .reserva-autor__nome small, .reserva-lista small, .reserva-seletor__texto small { font-size: 0.75rem; color: var(--text-muted); }
 .reserva-lista { display: flex; flex-direction: column; }
-.reserva-lista--borda { border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; overflow: hidden; }
-.reserva-lista button { display: flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; text-align: left; border: 0; border-top: 1px solid var(--color-border, #f1f5f9); background: var(--surface, #fff); padding: 0.45rem 0.75rem; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.reserva-lista--borda { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.reserva-lista button { display: flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; text-align: left; border: 0; border-top: 1px solid var(--border-subtle); background: var(--surface, #fff); padding: 0.45rem 0.75rem; font: inherit; font-size: 0.85rem; cursor: pointer; }
 .reserva-lista button:first-child { border-top: 0; }
 .reserva-lista button:hover, .reserva-lista button:focus-visible, .reserva-lista button[aria-selected='true'] { background: var(--primary-light); }
 .reserva-lista__vazia { padding: 0.6rem 0.75rem; }
 .reserva-lista button.reserva-lista__cadastrar b { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--primary); }
-.reserva-contato { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; padding: 0.5rem 0.75rem; font-size: 0.85rem; }
+.reserva-contato { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem 0.75rem; font-size: 0.85rem; }
 .reserva-grade3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 0.6rem; }
 .reserva-seletor { position: relative; }
-.reserva-seletor__botao { width: 100%; display: flex; align-items: center; gap: 0.6rem; text-align: left; border: 1px solid var(--color-border, #cbd5e1); border-radius: 10px; padding: 0.5rem 0.75rem; background: var(--surface, #fff); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.reserva-seletor__botao { width: 100%; display: flex; align-items: center; gap: 0.6rem; text-align: left; border: 1px solid var(--border-strong); border-radius: 10px; padding: 0.5rem 0.75rem; background: var(--surface, #fff); font: inherit; font-size: 0.85rem; cursor: pointer; }
 .reserva-seletor__texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.reserva-seletor__lista { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface, #fff); border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18); padding: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
-.reserva-seletor__lista .reserva-lista { max-height: 240px; overflow-y: auto; border: 1px solid var(--color-border, #e2e8f0); border-radius: 8px; }
+.reserva-seletor__lista { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18); padding: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.reserva-seletor__lista .reserva-lista { max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
 .reserva-seletor__uf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; padding: 0 0.15rem; }
 .reserva-seletor__uf button { padding: 0; min-height: 0; height: auto; }
-.reserva-linha { border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; padding: 0.6rem 0.75rem; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.35rem 0.9rem; align-items: center; }
+.reserva-linha { border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.75rem; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.35rem 0.9rem; align-items: center; }
 .reserva-linha--erro { border-color: var(--color-danger-border); background: var(--color-danger-bg); }
 .reserva-linha--nova { animation: reserva-piscar 1.2s ease; }
 @keyframes reserva-piscar { from { background: var(--primary-light); } to { background: transparent; } }
@@ -2148,29 +2156,29 @@ textarea.ds-field__control { resize: vertical; line-height: 1.4; }
 .reserva-linha__valor small { display: block; font-weight: 500; font-size: 0.72rem; color: var(--text-muted); }
 .reserva-linha__pe { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.85rem; }
 .reserva-linha__seletor { grid-column: 1 / -1; }
-.reserva-passo { display: inline-flex; align-items: center; border: 1px solid var(--color-border, #cbd5e1); border-radius: 8px; overflow: hidden; background: var(--surface, #fff); }
+.reserva-passo { display: inline-flex; align-items: center; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; background: var(--surface, #fff); }
 .reserva-passo button { width: 32px; height: 34px; border: 0; background: none; font-size: 1.05rem; font-weight: 600; color: var(--primary); cursor: pointer; }
 .reserva-passo button:disabled { color: var(--text-muted); opacity: 0.4; cursor: not-allowed; }
-.reserva-passo input { width: 52px; height: 34px; border: 0; border-inline: 1px solid var(--color-border, #cbd5e1); text-align: center; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; background: none; }
-.reserva-etiqueta { display: inline-flex; align-items: center; border: 1px solid var(--color-border, #e2e8f0); background: var(--bg-page, #f8fafc); border-radius: 999px; padding: 0.05rem 0.6rem; font-size: 0.75rem; }
+.reserva-passo input { width: 52px; height: 34px; border: 0; border-inline: 1px solid var(--border-strong); text-align: center; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; background: none; }
+.reserva-etiqueta { display: inline-flex; align-items: center; border: 1px solid var(--border); background: var(--bg-page, #f8fafc); border-radius: 999px; padding: 0.05rem 0.6rem; font-size: 0.75rem; }
 .reserva-etiqueta--propria { background: var(--primary-light); border-color: transparent; color: var(--primary); font-weight: 600; }
 .reserva-sozinho { align-self: flex-start; }
 .reserva-destino { font-size: 0.8rem; }
 .reserva-destino b { color: var(--primary); }
 .emendas-autorizacao { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 1rem; }
 .emendas-autorizacao__dados { display: flex; flex-direction: column; gap: 0.6rem; background: var(--bg-page, #f8fafc); border-radius: 10px; padding: 0.75rem; }
-.emendas-autorizacao__pedido { display: flex; flex-direction: column; gap: 0.3rem; border: 1px solid var(--color-border, #e2e8f0); border-radius: 8px; background: var(--surface, #fff); padding: 0.5rem 0.65rem; font-size: 0.85rem; }
+.emendas-autorizacao__pedido { display: flex; flex-direction: column; gap: 0.3rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface, #fff); padding: 0.5rem 0.65rem; font-size: 0.85rem; }
 .emendas-autorizacao__pedido--este { border-color: var(--primary); }
 .emendas-autorizacao__linha { display: flex; gap: 0.45rem; align-items: flex-start; }
 .emendas-autorizacao__quadros { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
-.emendas-autorizacao__folha { background: #fff; color: #000; border: 1px solid var(--color-border, #e2e8f0); border-radius: 6px; padding: 0.9rem; overflow-x: auto; }
+.emendas-autorizacao__folha { background: #fff; color: #000; border: 1px solid var(--border); border-radius: 6px; padding: 0.9rem; overflow-x: auto; }
 .emendas-autorizacao__folha table { min-width: 640px; }
-.emendas-autorizacao__registro { display: flex; flex-direction: column; gap: 0.45rem; border-top: 1px solid var(--color-border, #e2e8f0); padding-top: 0.75rem; }
+.emendas-autorizacao__registro { display: flex; flex-direction: column; gap: 0.45rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
 @media (max-width: 900px) { .emendas-autorizacao { grid-template-columns: minmax(0, 1fr); } }
-.reserva-teto { display: flex; flex-direction: column; gap: 0.35rem; background: var(--bg-page, #f8fafc); border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; padding: 0.6rem 0.75rem; font-size: 0.82rem; }
+.reserva-teto { display: flex; flex-direction: column; gap: 0.35rem; background: var(--bg-page, #f8fafc); border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.75rem; font-size: 0.82rem; }
 .reserva-teto--passa { border-color: var(--color-danger-border); background: var(--color-danger-bg); }
 .reserva-emendas { display: flex; flex-direction: column; gap: 0.4rem; }
-.reserva-emenda { display: flex; align-items: flex-start; gap: 0.6rem; border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; padding: 0.5rem 0.75rem; font-size: 0.85rem; cursor: pointer; background: var(--surface, #fff); }
+.reserva-emenda { display: flex; align-items: flex-start; gap: 0.6rem; border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem 0.75rem; font-size: 0.85rem; cursor: pointer; background: var(--surface, #fff); }
 .reserva-emenda input { margin-top: 0.2rem; }
 .reserva-emenda small { display: block; }
 .reserva-emenda--sel { border-color: var(--primary); background: var(--primary-light); }
@@ -2184,27 +2192,27 @@ textarea.ds-field__control { resize: vertical; line-height: 1.4; }
 .emendas-sobra-barra__sobra { background: var(--color-warning-text, #b45309); }
 .emendas-sobra-barra__perdido { background: #b9c1ce; }
 .emendas-sobra-autor { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.4rem 0; }
-.emendas-sobra-emenda { display: flex; flex-direction: column; gap: 0.45rem; border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; padding: 0.65rem 0.8rem; background: var(--surface, #fff); }
+.emendas-sobra-emenda { display: flex; flex-direction: column; gap: 0.45rem; border: 1px solid var(--border); border-radius: 10px; padding: 0.65rem 0.8rem; background: var(--surface, #fff); }
 .emendas-sobra-emenda__topo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
 .emendas-sobra-emenda__valores { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; font-size: 0.82rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .emendas-sobra-emenda__valores b { color: var(--text-primary, #1e293b); }
 .reserva-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .reserva-segmentos--sm button { padding: 0.25rem 0.7rem; }
-.reserva-grupo { border: 1px solid var(--color-border, #e2e8f0); border-radius: 12px; padding: 0.6rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.reserva-grupo { border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .reserva-grupo--ativo { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .reserva-grupo__topo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
 .reserva-grupo__num { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; font-size: 0.75rem; font-weight: 800; }
 .reserva-grupo__seletor { flex: 1 1 220px; min-width: 0; }
 .reserva-grupo__destino { font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 0.1rem 0.6rem; background: var(--primary); color: #fff; white-space: nowrap; }
 .reserva-grupo__subtotal { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.reserva-novo-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; border: 1.5px dashed var(--color-border, #cbd5e1); border-radius: 10px; padding: 0.5rem 0.75rem; font-size: 0.8rem; }
+.reserva-novo-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; border: 1.5px dashed var(--border-strong); border-radius: 10px; padding: 0.5rem 0.75rem; font-size: 0.8rem; }
 .reserva-repartir { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.45rem; border: 1px dashed var(--primary); border-radius: 8px; background: var(--bg-page, #f8fafc); padding: 0.6rem 0.75rem; }
 .reserva-repartir__linha { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 0.6rem; align-items: center; font-size: 0.85rem; }
 .reserva-repartir__qtd, .reserva-grade__qtd { text-align: right; font-variant-numeric: tabular-nums; }
 .reserva-repartir__pe { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
-.reserva-grade { overflow-x: auto; border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; }
+.reserva-grade { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
 .reserva-grade table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
-.reserva-grade th, .reserva-grade td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--color-border, #e2e8f0); text-align: right; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.reserva-grade th, .reserva-grade td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; vertical-align: middle; }
 .reserva-grade th:first-child, .reserva-grade td:first-child { text-align: left; min-width: 180px; }
 .reserva-grade td:first-child small { display: block; }
 .reserva-grade th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); background: var(--bg-page, #f8fafc); white-space: nowrap; }
@@ -2230,8 +2238,8 @@ textarea.ds-field__control { resize: vertical; line-height: 1.4; }
 .reserva-falta { flex-basis: 100%; background: var(--color-danger-bg); color: var(--color-danger-text); border: 1px solid var(--color-danger-border); border-radius: 8px; padding: 0.45rem 0.75rem; font-size: 0.82rem; font-weight: 600; }
 .reserva-falta .reserva-link--falta { color: var(--color-danger-text); font-size: inherit; padding: 0; min-height: 0; height: auto; }
 @media (max-width: 860px) {
-  .reserva-abas { display: flex; gap: 0.4rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--color-border, #e2e8f0); }
-  .reserva-abas button { flex: 1; min-height: 40px; border: 1px solid var(--color-border, #cbd5e1); border-radius: 8px; background: var(--surface, #fff); font: inherit; font-weight: 700; cursor: pointer; }
+  .reserva-abas { display: flex; gap: 0.4rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
+  .reserva-abas button { flex: 1; min-height: 40px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface, #fff); font: inherit; font-weight: 700; cursor: pointer; }
   .reserva-abas button[aria-selected='true'] { background: var(--primary); border-color: var(--primary); color: #fff; }
   .reserva-colunas { grid-template-columns: minmax(0, 1fr); }
   .reserva-colunas[data-lado='itens'] .reserva-pedido, .reserva-colunas[data-lado='pedido'] .reserva-catalogo { display: none; }
@@ -2248,3 +2256,12 @@ textarea.ds-field__control { resize: vertical; line-height: 1.4; }
   .reserva-botoes { width: 100%; }
   .reserva-botoes > * { flex: 1; min-height: 44px; justify-content: center; }
 }
+
+/* Link "Ir para o conteúdo" (eMAG): escondido até receber o foco pelo teclado. */
+.skip-link {
+  position: absolute; left: 0.75rem; top: -100px; z-index: 1000;
+  padding: 0.5rem 1rem; border-radius: 6px; background: var(--primary); color: #ffffff;
+  font-weight: 600; text-decoration: none;
+}
+.skip-link:focus { top: 0.5rem; outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.app-main:focus { outline: none; }

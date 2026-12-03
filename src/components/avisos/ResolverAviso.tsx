@@ -232,7 +232,7 @@ export const AvisosResolvidosLista: React.FC<{
   if (itens.length === 0) return null;
   return (
     <details data-testid={testId} style={{ fontSize: '0.82rem', color: '#475569' }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, color: '#0c326f' }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--primary)' }}>
         {itens.length === 1 ? '1 aviso marcado como resolvido' : `${itens.length} avisos marcados como resolvidos`}
       </summary>
       <div style={{ marginTop: '0.5rem', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#ffffff' }}>

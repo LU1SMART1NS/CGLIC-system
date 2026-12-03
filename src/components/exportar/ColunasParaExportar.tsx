@@ -18,7 +18,7 @@ export const ColunasParaExportar: React.FC<{
 }> = ({ testId, titulo, detalhe, colunas, marcadas, onChange, semColunas }) => {
   const quantas = colunas.filter((c) => marcadas.includes(c.id)).length;
   return (
-    <fieldset style={{ border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 8, padding: '0.75rem 0.9rem', margin: 0 }} data-testid={testId}>
+    <fieldset style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '0.75rem 0.9rem', margin: 0 }} data-testid={testId}>
       <legend style={{ fontWeight: 700, fontSize: '0.9rem', padding: '0 0.3rem' }}>
         {titulo}
         {detalhe && <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> · {detalhe}</span>}

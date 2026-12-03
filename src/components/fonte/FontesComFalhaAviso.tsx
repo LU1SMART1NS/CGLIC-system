@@ -61,7 +61,7 @@ export const FontesComFalhaAviso: React.FC<FontesComFalhaAvisoProps> = ({ falhas
             {f.situacao === 'DESATUALIZADA'
               ? ': não atualizou — mostrando a última leitura.'
               : ': não carregou — as contagens que dependem dela podem estar incompletas.'}{' '}
-            <span style={{ color: 'var(--color-text-muted, #64748b)' }}>({motivo(f.mensagem)})</span>
+            <span style={{ color: 'var(--text-muted)' }}>({motivo(f.mensagem)})</span>
           </li>
         ))}
       </ul>

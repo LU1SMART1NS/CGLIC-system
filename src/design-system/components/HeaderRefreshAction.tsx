@@ -77,7 +77,7 @@ export const HeaderRefreshAction: React.FC<HeaderRefreshActionProps> = ({
             width: '7px',
             height: '7px',
             borderRadius: '50%',
-            backgroundColor: isRefreshing ? '#eab308' : '#22c55e',
+            backgroundColor: isRefreshing ? 'var(--color-warning-solid)' : 'var(--color-success-solid)',
             flexShrink: 0
           }}
           aria-hidden="true"

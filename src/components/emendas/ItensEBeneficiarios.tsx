@@ -33,7 +33,7 @@ export const ItensEBeneficiarios: React.FC<{ pedido: PedidoEmenda; itens: Map<st
             title={x.beneficiarioNome ?? undefined}
             style={{
               fontWeight: 600,
-              color: x.beneficiario ? 'var(--color-primary, #0c326f)' : '#64748b',
+              color: x.beneficiario ? 'var(--primary)' : '#64748b',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',

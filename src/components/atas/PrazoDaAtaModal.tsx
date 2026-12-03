@@ -122,7 +122,7 @@ export const PrazoDaAtaModal: React.FC<{
           {s.trechos.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.35rem' }}>
               {s.trechos.map((t, i) => (
-                <blockquote key={i} style={{ margin: 0, padding: '0.5rem 0.75rem', borderLeft: '3px solid var(--primary)', background: 'var(--bg-subtle, #f8fafc)', fontSize: '0.85rem', borderRadius: 4 }}>
+                <blockquote key={i} style={{ margin: 0, padding: '0.5rem 0.75rem', borderLeft: '3px solid var(--primary)', background: 'var(--bg-page)', fontSize: '0.85rem', borderRadius: 4 }}>
                   “{t}”
                 </blockquote>
               ))}
@@ -203,7 +203,7 @@ export const PrazoDaAtaModal: React.FC<{
           {p?.recebimentoTrechos?.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
               {p.recebimentoTrechos.map((t, i) => (
-                <blockquote key={i} style={{ margin: 0, padding: '0.5rem 0.75rem', borderLeft: '3px solid var(--primary)', background: 'var(--bg-subtle, #f8fafc)', fontSize: '0.85rem', borderRadius: 4 }}>
+                <blockquote key={i} style={{ margin: 0, padding: '0.5rem 0.75rem', borderLeft: '3px solid var(--primary)', background: 'var(--bg-page)', fontSize: '0.85rem', borderRadius: 4 }}>
                   “{t}”
                 </blockquote>
               ))}
@@ -226,7 +226,7 @@ export const PrazoDaAtaModal: React.FC<{
           )}
           <CarteiraDetailLabel>Substituição do item recusado</CarteiraDetailLabel>
           {p?.substituicaoTrecho && (
-            <blockquote style={{ margin: 0, padding: '0.5rem 0.75rem', borderLeft: '3px solid var(--primary)', background: 'var(--bg-subtle, #f8fafc)', fontSize: '0.85rem', borderRadius: 4 }}>
+            <blockquote style={{ margin: 0, padding: '0.5rem 0.75rem', borderLeft: '3px solid var(--primary)', background: 'var(--bg-page)', fontSize: '0.85rem', borderRadius: 4 }}>
               “{p.substituicaoTrecho}”
             </blockquote>
           )}

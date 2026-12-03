@@ -54,7 +54,7 @@ export const DadosItemModal: React.FC<Props> = ({ item, onClose }) => {
       <form id="emendas-dados-item-form" onSubmit={enviar} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
           <span style={{ fontWeight: 800, color: 'var(--primary)' }}>{rotuloItemDaAta(item)}</span>
-          <span style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary, #334155)' }}>{descricaoItemEmFrase(item.descricao)}</span>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{descricaoItemEmFrase(item.descricao)}</span>
         </div>
         <AppInput
           label="Nome na ata assinada"

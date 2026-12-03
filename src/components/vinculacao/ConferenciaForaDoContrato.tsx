@@ -16,7 +16,7 @@ const caso: React.CSSProperties = {
   lineHeight: 1.45,
   padding: '0.5rem 0.7rem',
   borderLeft: '3px solid var(--primary)',
-  background: 'var(--surface-2, #f8fafc)',
+  background: 'var(--bg-page)',
   borderRadius: '0 6px 6px 0'
 };
 

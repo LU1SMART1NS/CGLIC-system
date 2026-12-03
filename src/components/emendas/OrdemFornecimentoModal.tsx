@@ -31,7 +31,7 @@ const caixa: React.CSSProperties = {
   gap: '0.35rem',
   fontSize: '0.85rem',
   padding: '0.5rem 0.65rem',
-  border: '1px solid var(--color-border, #e2e8f0)',
+  border: '1px solid var(--border)',
   borderRadius: 6
 };
 const legenda: React.CSSProperties = { fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.4rem' };
