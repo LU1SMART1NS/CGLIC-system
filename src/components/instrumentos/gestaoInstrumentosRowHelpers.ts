@@ -79,6 +79,7 @@ const MOTIVO_POR_CATEGORIA: Record<DashboardAttentionCategory, MotivoInfo> = {
   PAGAMENTO_PREVISTO: { label: 'Pagamento previsto', color: 'var(--color-warning-text)', bg: 'var(--color-warning-bg)' },
   REAJUSTE_RADAR: { label: 'Reajuste / Repactuação', color: 'var(--color-warning-text)', bg: 'var(--color-warning-bg)' },
   REAJUSTE_ATA: { label: 'Reajuste da ata', color: 'var(--color-warning-text)', bg: 'var(--color-warning-bg)' },
+  ADITIVO_ATA: { label: 'Aditivo da ata', color: 'var(--color-danger-text)', bg: 'var(--color-danger-bg)' },
   TAREFA_ATRASADA: { label: 'Tarefa atrasada', color: 'var(--color-danger-text-strong)', bg: 'var(--color-danger-bg)' },
   TAREFA_PROXIMA: { label: 'Tarefa próxima', color: 'var(--color-warning-text)', bg: 'var(--color-warning-bg)' },
   COBRAR_RESPOSTA: { label: 'Cobrar resposta', color: 'var(--color-danger-text)', bg: 'var(--color-danger-bg)' },
@@ -211,6 +212,11 @@ function acaoDoItem(item: DashboardAttentionItem & { uasg?: string }): AcaoInfo 
     case 'REAJUSTE_ATA':
       return {
         label: item.motivoDetalhe?.chave === 'percentual-a-informar' ? 'Informar percentual' : item.motivoDetalhe?.chave === 'termo-a-informar' ? 'Informar termo' : 'Ver reajuste',
+        targetUrl: item.targetUrl || ataItemUrl(item)
+      };
+    case 'ADITIVO_ATA':
+      return {
+        label: item.motivoDetalhe?.chave === 'a-classificar' ? 'Classificar aditivo' : item.motivoDetalhe?.chave === 'preco-a-informar' ? 'Informar preço' : 'Lançar efeito',
         targetUrl: item.targetUrl || ataItemUrl(item)
       };
     case 'FORNECEDOR_PNCP':

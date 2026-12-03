@@ -44,13 +44,16 @@ import { IndicarFornecedorModal } from './IndicarFornecedorModal';
 import { AtaReajusteTab } from './reajuste/AtaReajusteTab';
 import { contarComAcao, quadroDoCartao, type SaldoDoItem } from './reajuste/reajusteRotulos';
 import { ROTULO_REAJUSTE_ATAS, useReajusteDaAta } from '../../hooks/useReajusteAtas';
-import { TrendingUp } from 'lucide-react';
+import { FileText, TrendingUp } from 'lucide-react';
+import { ROTULO_DOCUMENTOS_ATA, useDocumentosDaAta } from '../../hooks/useAtaDocumentos';
+import { AtaAditivosTab } from './aditivos/AtaAditivosTab';
+import { contarPendencias } from '../../services/ataDocumentosService';
 import { usePrazoDaAta } from '../../hooks/useAtaPrazoEntrega';
 import { PrazoDaAtaModal } from './PrazoDaAtaModal';
 import { ImportarRelatorioContratosModal } from './ImportarRelatorioContratosModal';
 import { PrazoNoCartaoDaAta, itemDoPrazoDaAta } from './prazoDaAtaPartes';
 
-const TAB_IDS: Ata360Tab[] = ['acoes', 'plano', 'itens', 'contratos', 'reajuste'];
+const TAB_IDS: Ata360Tab[] = ['acoes', 'plano', 'itens', 'contratos', 'reajuste', 'aditivos'];
 // Gestor de Saldo (domínio de alocações) só precisa chegar aos itens da ata.
 const SALDOS_TAB_IDS: Ata360Tab[] = ['itens'];
 // Gestor de emendas: os itens e o reajuste só para consulta, porque o preço previsto do quadro do parlamentar usa
@@ -118,6 +121,9 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
   // Reajuste dos preços registrados (migrations 158 e 159): só nas atas gerenciadas pela SENASP, fora do gestor de saldo.
   const comReajuste = Boolean(arp && !ataDeOutroOrgao(arp)) && role !== 'gestor_saldos';
   const reajusteQuery = useReajusteDaAta(arp?.numeroAtaRegistroPreco, arp?.codigoUnidadeGerenciadora, { enabled: comReajuste });
+  // Aditivos da ata no PNCP (migration 327): vale para gerenciadora, participante e adesão, fora do gestor de saldo.
+  const documentosQuery = useDocumentosDaAta(arp?.numeroAtaRegistroPreco, arp?.codigoUnidadeGerenciadora, { enabled: Boolean(arp) && !saldosOnly });
+  const pendenciasDosAditivos = contarPendencias(documentosQuery.data);
   const saldosDoReajuste: SaldoDoItem[] = React.useMemo(
     () => (saldos as any[]).map((s) => ({ numeroItem: String(s.numero_item ?? s.numeroItem ?? ''), saldo: Number(s.saldo_disponivel) || 0 })),
     [saldos]
@@ -150,7 +156,8 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
           { rotulo: 'atas sem fornecedor no PNCP', query: fornecedorPncp.consulta },
           { rotulo: ROTULO_AVISOS_RESOLVIDOS, query: avisosResolvidosQuery },
           { rotulo: 'vínculos a conferir', query: vinculosAConferirQuery },
-          ...(comReajuste ? [{ rotulo: ROTULO_REAJUSTE_ATAS, query: reajusteQuery.consulta }] : [])
+          ...(comReajuste ? [{ rotulo: ROTULO_REAJUSTE_ATAS, query: reajusteQuery.consulta }] : []),
+          { rotulo: ROTULO_DOCUMENTOS_ATA, query: documentosQuery.consulta }
         ])
   ];
   const leituras = useLeiturasComFalha(leiturasDaTela);
@@ -298,7 +305,8 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
     { id: 'contratos', label: linkedContracts.length > 0 ? `Contratos vinculados (${linkedContracts.length})` : 'Contratos vinculados' },
     ...(comReajuste && reajusteQuery.data.parametros
       ? [{ id: 'reajuste' as const, label: contarComAcao(reajusteQuery.data.itens) > 0 ? `Reajuste (${contarComAcao(reajusteQuery.data.itens)})` : 'Reajuste' }]
-      : [])
+      : []),
+    ...(documentosQuery.data.length > 0 ? [{ id: 'aditivos' as const, label: pendenciasDosAditivos > 0 ? `Aditivos (${pendenciasDosAditivos})` : 'Aditivos' }] : [])
   ];
   const tabs = saldosOnly ? allTabs.filter((t) => abasDoPerfil.includes(t.id)) : allTabs;
 
@@ -442,6 +450,25 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
               fimVigencia={String(arp.dataVigenciaFinal ?? '').slice(0, 10)}
               itensDaAta={itens}
               saldos={saldosDoReajuste}
+              podeEditar={role === 'admin' || (role === 'gestor' && isOwnAta)}
+            />
+          </InstrumentSection>
+        )}
+        {activeTab === 'aditivos' && (
+          <InstrumentSection
+            id="ata-aditivos-section"
+            title="Aditivos no PNCP"
+            subtitle="Documentos novos da ata: o que cada um altera (preço, quantitativo, descrição) é classificado pelo gestor da ata"
+            icon={FileText}
+          >
+            <AtaAditivosTab
+              documentos={documentosQuery.data}
+              isLoading={documentosQuery.isLoading}
+              ataId={documentosQuery.data[0]?.ataId ?? null}
+              numeroAta={arp.numeroAtaRegistroPreco}
+              uasg={arp.codigoUnidadeGerenciadora}
+              numeroControlePncpAta={arp.numeroControlePncpAta}
+              itens={itens.map((i) => ({ numeroItem: i.numeroItem, descricao: i.descricaoItem, precoAtual: Number(i.valorUnitario) || 0 }))}
               podeEditar={role === 'admin' || (role === 'gestor' && isOwnAta)}
             />
           </InstrumentSection>

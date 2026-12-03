@@ -94,7 +94,8 @@ export interface PrecoApostilado {
   precoAntes: number | null;
   /** Último preço que a fonte mandou depois disso. */
   fonteValor: number | null;
-  seiApostilamento: string;
+  /** Nulo no preço informado por um aditivo (migration 327): o documento do PNCP o identifica. */
+  seiApostilamento: string | null;
   informadoPorNome: string | null;
   informadoEm: string;
 }
@@ -339,7 +340,7 @@ export async function fetchReajusteDaAta(numeroAta: string, uasg: string): Promi
         preco: Number(r.preco),
         precoAntes: num(r.preco_antes),
         fonteValor: num(r.fonte_valor),
-        seiApostilamento: r.sei_apostilamento,
+        seiApostilamento: r.sei_apostilamento ?? null,
         informadoPorNome: r.informado_por_nome ?? null,
         informadoEm: r.informado_em
       })

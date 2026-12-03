@@ -117,6 +117,15 @@ export function formatPncpAtaPdfUrl(numeroControlePncpAta?: string | null): stri
 }
 
 /**
+ * Documento da ata no PNCP (aditivo, apostilamento, termo): o arquivo de sequencial `sequencial` da ata.
+ * Mesmo padrão de formatPncpAtaPdfUrl, com o sequencial do documento no lugar do 1.
+ */
+export function formatPncpAtaDocumentoUrl(numeroControlePncpAta?: string | null, sequencial?: number | null): string {
+  const base = formatPncpAtaPdfUrl(numeroControlePncpAta);
+  return base && Number.isInteger(sequencial) && (sequencial as number) > 0 ? base.replace(/\/arquivos\/1$/, `/arquivos/${sequencial}`) : '';
+}
+
+/**
  * Retorna a URL oficial do Edital / Compra da Ata no PNCP
  * Padrão oficial: https://pncp.gov.br/app/editais/{cnpj}/{ano}/{seqCompraComZeros}
  */

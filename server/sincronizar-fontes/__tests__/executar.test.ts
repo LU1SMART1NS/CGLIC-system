@@ -34,6 +34,8 @@ function deps(extra: Partial<DependenciasDeExecucao> = {}): DependenciasDeExecuc
     testarPrazoTr: vi.fn(async () => ({ naFila: 3, lidas: 3, pendentes: 0, falhas: [], leituras: [] })),
     sincronizarNomeItemAta: vi.fn(async () => sucesso(7)),
     testarNomeItemAta: vi.fn(async () => ({ naFila: 2, lidas: 2, nomes: 7, semNome: 1, pendentes: 0, falhas: [], leituras: [] })),
+    sincronizarDocumentosDasAtas: vi.fn(async () => sucesso(3)),
+    contarDocumentosDasAtasPendentes: vi.fn(async () => ({ naFila: 4, porPapel: { PARTICIPANTE: 4 } })),
     sincronizarNotasDasEmendasDoTesouro: vi.fn(async () => sucesso(181)),
     contarNotasEmendasTesouroPendentes: vi.fn(async () => ({ pendentes: 198, amostra: '2026NE000043', amostraUgs: [] })),
     medirEmendasDoPortal: vi.fn(async () => ({ ano2026: { emendas: 12 } })),
@@ -397,5 +399,14 @@ describe('medição das emendas do Portal', () => {
     expect(d.sincronizarNomeItemAta).toHaveBeenCalledWith(expect.objectContaining({ forcar: true }));
     await executarPedido({ recurso: 'nome_item_ata', forcar: false, dry: true }, d);
     expect(d.testarNomeItemAta).toHaveBeenCalledTimes(1);
+  });
+
+  it('documentos_ata vale para todas as carteiras e detecta os documentos novos das atas (migration 327)', async () => {
+    const d = deps();
+    expect(validarPedido({ recurso: 'documentos_ata' })).toMatchObject({ ok: true, pedido: { recurso: 'documentos_ata' } });
+    await executarPedido({ recurso: 'documentos_ata', forcar: true, dry: false }, d);
+    expect(d.sincronizarDocumentosDasAtas).toHaveBeenCalledWith(expect.objectContaining({ forcar: true }));
+    await executarPedido({ recurso: 'documentos_ata', forcar: false, dry: true }, d);
+    expect(d.contarDocumentosDasAtasPendentes).toHaveBeenCalledTimes(1);
   });
 });

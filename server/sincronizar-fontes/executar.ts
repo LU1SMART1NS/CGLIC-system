@@ -70,6 +70,7 @@ import {
 } from '../../src/services/atasAMontarSyncService';
 import { ORCAMENTO_PRAZO_TR_MS, sincronizarPrazoTr, testarPrazoTr } from '../../src/services/prazoTrSyncService';
 import { ORCAMENTO_NOME_ITEM_ATA_MS, sincronizarNomeItemAta, testarNomeItemAta } from '../../src/services/nomeItemAtaSyncService';
+import { ORCAMENTO_DOCUMENTOS_ATA_MS, contarDocumentosDasAtasPendentes, sincronizarDocumentosDasAtas } from '../../src/services/ataDocumentosSyncService';
 import {
   ORCAMENTO_EMENDAS_SIOP_PAINEL_MS,
   sincronizarEmendasDoPainelSiop,
@@ -86,12 +87,12 @@ import { lerAmbiente } from './ambiente';
  */
 export const ORCAMENTO_DE_TEMPO_MS = 100_000;
 
-export const RECURSOS_DO_SERVIDOR = ['contratos', 'atas', 'saldos_itens', 'itens_contratos', 'unidades_itens', 'atas_participacao', 'contratos_participantes', 'empenhos', 'faturas', 'ordens_bancarias', 'cadastro_uasgs', 'itens_notas_siafi', 'saldo_contabil', 'autores_emendas', 'emendas_portal', 'reajuste_atas', 'notas_emendas_tesouro', 'execucao_emendas', 'atas_a_montar', 'emendas_siop_painel', 'prazo_tr', 'nome_item_ata'] as const;
+export const RECURSOS_DO_SERVIDOR = ['contratos', 'atas', 'saldos_itens', 'itens_contratos', 'unidades_itens', 'atas_participacao', 'contratos_participantes', 'empenhos', 'faturas', 'ordens_bancarias', 'cadastro_uasgs', 'itens_notas_siafi', 'saldo_contabil', 'autores_emendas', 'emendas_portal', 'reajuste_atas', 'notas_emendas_tesouro', 'execucao_emendas', 'atas_a_montar', 'emendas_siop_painel', 'prazo_tr', 'nome_item_ata', 'documentos_ata'] as const;
 export type RecursoDoServidor = (typeof RECURSOS_DO_SERVIDOR)[number];
 
 export interface PedidoDeSincronizacao {
   recurso: RecursoDoServidor;
-  /** Obrigatória para todos os recursos, exceto saldos_itens, cadastro_uasgs, autores_emendas, reajuste_atas, notas_emendas_tesouro, execucao_emendas, atas_a_montar, emendas_siop_painel, prazo_tr e nome_item_ata, que valem para todas as carteiras. */
+  /** Obrigatória para todos os recursos, exceto saldos_itens, cadastro_uasgs, autores_emendas, reajuste_atas, notas_emendas_tesouro, execucao_emendas, atas_a_montar, emendas_siop_painel, prazo_tr, nome_item_ata e documentos_ata, que valem para todas as carteiras. */
   uasg?: string;
   /** Ignora a validade (só o coordenador). */
   forcar?: boolean;
@@ -143,6 +144,8 @@ export interface DependenciasDeExecucao {
   /** Nome do item lido na ata assinada das atas novas (migration 313). */
   sincronizarNomeItemAta: typeof sincronizarNomeItemAta;
   testarNomeItemAta: typeof testarNomeItemAta;
+  sincronizarDocumentosDasAtas: typeof sincronizarDocumentosDasAtas;
+  contarDocumentosDasAtasPendentes: typeof contarDocumentosDasAtasPendentes;
   /** Notas das emendas citadas no SEI que só o Tesouro tem (migration 184), uma vez por dia. */
   sincronizarNotasDasEmendasDoTesouro: typeof sincronizarNotasDasEmendasDoTesouro;
   contarNotasEmendasTesouroPendentes: typeof contarNotasEmendasTesouroPendentes;
@@ -224,6 +227,8 @@ const PADRAO: DependenciasDeExecucao = {
   testarPrazoTr,
   sincronizarNomeItemAta,
   testarNomeItemAta,
+  sincronizarDocumentosDasAtas,
+  contarDocumentosDasAtasPendentes,
   sincronizarNotasDasEmendasDoTesouro,
   contarNotasEmendasTesouroPendentes,
   medirEmendasDoPortal,
@@ -244,7 +249,7 @@ export function validarPedido(corpo: unknown): { ok: true; pedido: PedidoDeSincr
   if (typeof recurso !== 'string' || !(RECURSOS_DO_SERVIDOR as readonly string[]).includes(recurso)) {
     return { ok: false, erro: `Recurso inválido. Use: ${RECURSOS_DO_SERVIDOR.join(', ')}.` };
   }
-  if (recurso !== 'saldos_itens' && recurso !== 'cadastro_uasgs' && recurso !== 'autores_emendas' && recurso !== 'emendas_portal' && recurso !== 'reajuste_atas' && recurso !== 'notas_emendas_tesouro' && recurso !== 'execucao_emendas' && recurso !== 'atas_a_montar' && recurso !== 'emendas_siop_painel' && recurso !== 'prazo_tr' && recurso !== 'nome_item_ata') {
+  if (recurso !== 'saldos_itens' && recurso !== 'cadastro_uasgs' && recurso !== 'autores_emendas' && recurso !== 'emendas_portal' && recurso !== 'reajuste_atas' && recurso !== 'notas_emendas_tesouro' && recurso !== 'execucao_emendas' && recurso !== 'atas_a_montar' && recurso !== 'emendas_siop_painel' && recurso !== 'prazo_tr' && recurso !== 'nome_item_ata' && recurso !== 'documentos_ata') {
     if (typeof uasg !== 'string' || !UASGS_CGLIC.includes(uasg.trim())) {
       return { ok: false, erro: `UASG inválida. Use: ${UASGS_CGLIC.join(', ')}.` };
     }
@@ -300,6 +305,8 @@ export async function executarPedido(
       consulta = await deps.testarPrazoTr({ orcamentoMs: ORCAMENTO_PRAZO_TR_MS, leitor: criarLeitorDeArquivos() });
     } else if (pedido.recurso === 'nome_item_ata') {
       consulta = await deps.testarNomeItemAta({ orcamentoMs: ORCAMENTO_NOME_ITEM_ATA_MS, leitor: criarLeitorDeArquivos() });
+    } else if (pedido.recurso === 'documentos_ata') {
+      consulta = await deps.contarDocumentosDasAtasPendentes();
     } else if (pedido.recurso === 'notas_emendas_tesouro') {
       consulta = await deps.contarNotasEmendasTesouroPendentes(deps.chaveDoPortal());
     } else if (pedido.recurso === 'execucao_emendas') {
@@ -343,6 +350,8 @@ export async function executarPedido(
     resultado = await deps.sincronizarPrazoTr({ forcar: pedido.forcar, orcamentoMs: ORCAMENTO_PRAZO_TR_MS, leitor: criarLeitorDeArquivos() });
   } else if (pedido.recurso === 'nome_item_ata') {
     resultado = await deps.sincronizarNomeItemAta({ forcar: pedido.forcar, orcamentoMs: ORCAMENTO_NOME_ITEM_ATA_MS, leitor: criarLeitorDeArquivos() });
+  } else if (pedido.recurso === 'documentos_ata') {
+    resultado = await deps.sincronizarDocumentosDasAtas({ forcar: pedido.forcar, orcamentoMs: ORCAMENTO_DOCUMENTOS_ATA_MS });
   } else if (pedido.recurso === 'notas_emendas_tesouro') {
     resultado = await deps.sincronizarNotasDasEmendasDoTesouro({ forcar: pedido.forcar, orcamentoMs: ORCAMENTO_NOTAS_EMENDAS_TESOURO_MS, chave: deps.chaveDoPortal() });
   } else if (pedido.recurso === 'execucao_emendas') {

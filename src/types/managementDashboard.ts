@@ -59,6 +59,10 @@ export type DashboardAttentionCategory =
    *  devido, preço da ata sem o reajuste publicado, Termo de Conformidade a informar ou reajuste próximo. Pendência do
    *  gestor da ata e do coordenador, na aba Reajustes. */
   | 'REAJUSTE_ATA'
+  /** Documento novo da ata no PNCP (aditivo, termo, apostilamento) a classificar, ou com preço, quantitativo ou descrição
+   *  ainda sem lançamento (migration 327). Vale para gerenciadora, participante e adesão; pendência do gestor da ata e
+   *  do coordenador, na aba Reajustes. */
+  | 'ADITIVO_ATA'
   | 'ATA_CRITICA'
   /** Contratado do item ainda sem unidade interna, ou divisão entre unidades a conferir (migration 103). */
   | 'UNIDADE_PENDENTE'

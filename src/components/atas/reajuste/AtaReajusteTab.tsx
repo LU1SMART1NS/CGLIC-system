@@ -142,7 +142,7 @@ export const AtaReajusteTab: React.FC<Props> = ({ dados, isLoading, numeroAta, u
             )}
             {ap && (
               <div style={sub} title={ap.informadoPorNome ? `Informado por ${ap.informadoPorNome}` : undefined}>
-                do apostilamento · SEI {ap.seiApostilamento}
+                {ap.seiApostilamento ? `do apostilamento · SEI ${ap.seiApostilamento}` : 'do aditivo no PNCP'}
               </div>
             )}
           </>
