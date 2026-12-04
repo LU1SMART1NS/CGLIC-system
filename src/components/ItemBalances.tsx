@@ -1044,7 +1044,12 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                                 const localDoOrgao = cadastroDoOrgao ? localDaUasg(cadastroDoOrgao) : null;
                                 // Matriz e filial contam como o mesmo fornecedor: compara a raiz do CNPJ (8 primeiros dígitos).
                                 const raizCnpj = (ni: unknown) => String(ni ?? '').replace(/\D/g, '').slice(0, 8);
-                                const fornecedorDiferente = !!raizCnpj(c.niFornecedor) && !!raizCnpj(item.niFornecedor) && raizCnpj(c.niFornecedor) !== raizCnpj(item.niFornecedor);
+                                const raizContrato = raizCnpj(c.niFornecedor);
+                                const raizItem = raizCnpj(item.niFornecedor);
+                                // Sem CNPJ de um dos lados, compara o nome; na dúvida, mostra o fornecedor.
+                                const fornecedorDiferente = raizContrato && raizItem
+                                  ? raizContrato !== raizItem
+                                  : !!c.nomeRazaoSocialFornecedor && c.nomeRazaoSocialFornecedor.trim().toUpperCase() !== String(item.nomeRazaoSocialFornecedor ?? '').trim().toUpperCase();
                                 const qtdDoContrato = c._isOfficialLink && c.contractKey ? quantidadePorContrato.get(c.contractKey) : undefined;
 
                                 return (
@@ -1077,7 +1082,7 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                                         {/* Unidade e fornecedor já estão no topo: só aparecem quando diferem (contrato de participante, outra empresa). */}
                                         {!isGer && (
                                           <div style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)', whiteSpace: 'normal', marginTop: '0.15rem' }} data-testid={`vinculado-orgao-local-${idx}`}>
-                                            {cadastroDoOrgao ? `${resolvedOrgaoName} · ` : ''}UASG {contractUasg || '—'}{localDoOrgao ? ` · ${localDoOrgao}` : ''}
+                                            {cadastroDoOrgao || !contractUasg ? resolvedOrgaoName : ''}{contractUasg ? `${cadastroDoOrgao ? ' · ' : ''}UASG ${contractUasg}` : ''}{localDoOrgao ? ` · ${localDoOrgao}` : ''}
                                             <span style={{ marginLeft: '0.35rem' }}>
                                               <StatusBadge label="Participante" variant="neutral" size="sm" dot={false} />
                                             </span>
@@ -1085,7 +1090,7 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                                         )}
                                         {fornecedorDiferente && (
                                           <div style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)', whiteSpace: 'normal', marginTop: '0.15rem' }} data-testid={`vinculado-fornecedor-${idx}`}>
-                                            {c.nomeRazaoSocialFornecedor} · CNPJ {formatCnpj(c.niFornecedor)}
+                                            {c.nomeRazaoSocialFornecedor}{c.niFornecedor ? ` · CNPJ ${formatCnpj(c.niFornecedor)}` : ''}
                                           </div>
                                         )}
                                       </td>
