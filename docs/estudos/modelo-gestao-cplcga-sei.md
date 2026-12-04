@@ -118,3 +118,50 @@ Ofícios e plano de trabalho → ARPs e TRs copiados → DDO → Descentralizaç
 ## Pendente
 
 - Protótipo dos módulos para aprovação do usuário antes de migrar os modelos.
+
+## Estudos anteriores da CGLIC (lidos em 26/10/2026)
+
+Dois arquivos entregues pelo usuário: o **Anexo I – Diagnóstico dos Processos Atuais** (PDF, 24 páginas: a estrutura de tarefas da CGLIC no formato de projeto, com Assessoria, CCI, CPL e CCGA) e a **Planilha CGLIC – Cadeia de Valor e Tempos** (abas "Para Quantificação", "Para dados de cadeia de valor" e "Controle de Entregas"). Os tempos e volumes da planilha são expectativas, não medições (informação do usuário).
+
+### O que o PDF confirma
+
+- **O plano por contrato já era a ideia.** A seção CCGA prevê, para cada contrato, "Criar Plano-Cronograma da Gestão do contrato → Duplicar modelo project de Gestão de Contrato → Adicionar ao plano-cronograma da CCGA". É o que os módulos fazem, sem o MS Project.
+- **Quatro processos SEI, não três.** Gestão do Pregão (aberto ao receber o pregão homologado da CPL; contém as ARPs, os contratos, a garantia e os aditivos), Fiscalização/Fornecimento/Recebimento, Pagamento (um por solicitação) e **PAAR** (processo próprio). A leitura dos processos reais achou os três primeiros; o PAAR não apareceu porque nenhum dos cinco tinha.
+- **Hierarquia Pregão → ARP → Contrato → (fiscalização, pagamentos, PAAR).** Tarefas de nível pregão existem de fato: a nota técnica de prorrogação é uma só para as ARPs do mesmo pregão (NT 61 para ARPs 32/33/34; NT 35 para ARPs 18/19).
+- **Os verbos são os seis tipos de ação.** Das 272 linhas de tarefa da seção CCGA: 115 fazer (elaborar, emitir, minutar), 44 conferir (verificar, analisar), 41 orientar (solicitar, encaminhar e acompanhar, notificar, oficiar), 19 lançar (publicar, cadastrar, registrar, incluir no Contratos.gov), 12 disponibilizar para assinatura; o resto são títulos e 16 "Controles". O próprio estudo usa "Disponibilizar para assinatura da DGFNSP/SENASP".
+- **Os 16 "Controles" são os avisos que se queria numa planilha.** Vigência e dias para vencimento, renovação (60 dias), prazo de entrega, prorrogação do prazo contratual e da entrega (45 dias), tempo de resposta do atesto (CCGA→fiscal, fiscal→CGOFI, CCGA→CGOFI), status, prazo de reajuste, saldo do contrato, vigência e saldo da ARP, tipo e recebimento da garantia, devolução da garantia. O sistema já cobre vigência, saldo, reajuste e os tempos do ciclo de pagamento; prazo de entrega, garantia e devolução da garantia passam a ser cobertos pelas tarefas dos módulos.
+
+### O que o PDF acrescenta aos módulos
+
+| Falta na v2 | O que o estudo descreve | Proposta |
+|---|---|---|
+| Formalização da ata (antes da publicação) | Receber da CPL, abrir processo de Gestão do Pregão, distribuir aos gestores, minuta, conferir artefatos do SRP (edital, habilitação, homologação, proposta, estatuto), versão definitiva, disponibilizar à Assessoria da DGFNSP, pedir cadastro da assinatura eletrônica do preposto, disponibilizar para assinatura, publicar | Módulo novo de ata, antes de "Ata publicada" |
+| Reequilíbrio econômico-financeiro | Análise inicial (procedente ou não), planilhas, NT, minuta de TA, CONJUR, TA definitivo, publicar; também na ata (caso Renault, ofício 154) | Módulo novo de ata e de contrato, sob demanda |
+| Alteração contratual (acréscimo, supressão, qualitativa) | Igual ao aditivo, com ramo "improcedente → NT de indeferimento", planilha, DDO do valor adicional, autoridade por valor | Separar de "Aditivo e prorrogação" |
+| Rescisão | Análise, NT, minuta, CONJUR, termo, disponibilizar, cadastrar no Contratos.gov, publicar, notificar | Voltar com o módulo (a v1 tinha) |
+| Prazo de entrega | Registrar atraso, notificar a empresa, receber e analisar pedido de prorrogação da entrega, informação à chefia, notificação de deferimento ou indeferimento | Módulo novo de contrato (o 87/2024 tem "Carta de Prorrogação") |
+| Atestado de Capacidade Técnica | Receber pedido, enviar à área demandante para ateste, elaborar, disponibilizar às assinaturas, enviar à contratada | Módulo pequeno, sob demanda |
+| Contrato de compra compartilhada | Abrir processo, juntar documentos da licitação, NT de continuidade, assinaturas do coordenador e do ordenador, comunicar a unidade de formalização | Módulo pequeno, sob demanda |
+| Detalhes em módulos existentes | Emissão do contrato: conferir NE, proposta, validade da proposta (menos de 60 dias), interesse de continuidade, carta de crédito (importação). Pagamento: invoice em moeda estrangeira, **incluir o empenho no Contratos.gov se não constar**, relatório circunstanciado. PAAR: recurso em 5 dias úteis, autoridade superior, GRU de multa. Encerramento: termo de encerramento da gestão, ofício ao banco para liberar caução | Acrescentar tarefas |
+
+"Incluir o empenho no Contratos.gov.br se não constar" é a correção na fonte que o sistema já pede na fila Vínculos › Empenhos ao contrato: vira tarefa de lançar do gestor.
+
+### O que a planilha acrescenta
+
+- **Os tempos são esforço, não prazo.** A coluna "Tempo médio de execução individual" está em fração de dia (0,0833 = 2 horas): é o trabalho por entrega (ex.: autorização de DDO/NE 30 min; adesão 40 min; ARP 2 h; termo de contrato 2h30; recebimento 4h30; protótipo 8 h). Não serve para projetar a data (que depende de espera por outras unidades), mas serve para **carga**: hoje a ocupação do gestor na Central de Distribuição soma pesos 1/2/3 por complexidade do instrumento; com horas estimadas por tarefa aberta, a ocupação passaria a refletir o trabalho do mês.
+- **Volume mensal esperado por entrega** (média dos resultados informados): pagamento, fiscalização, recebimento e controle de entregas ~26/mês; autorização de DDO/NE ~21; adesão e remanejamento ~18; ARP ~12; contrato ~12; alteração ~6; reajuste ~4; reequilíbrio ~2; rescisão, PAAR, ACT, compras compartilhadas, liberação de garantia 1 a 2. Soma esperada da CCGA: ~750 horas/mês. Ordem sugerida de implantação dos módulos pelo volume: Empenho e contrato, Pagamento, Adesão, Formalização/Ata publicada, Contrato assinado; depois Aditivo, Alteração, Reajuste; por último os raros.
+- **A aba "Controle de Entregas" está vazia** (data de entrada, data de conclusão, código da entrega). O plano de gestão produz esses dados sozinho: cada tarefa tem quando entrou, quando o pedido saiu, quando a resposta voltou e quando concluiu. Com alguns meses de uso, os prazos dos modelos e os tempos de espera podem ser calibrados com números reais.
+- **Códigos de entrega e cadeia de valor do MJSP** (ex.: 01400003 Elaborar termo de contrato; macroprocesso Gestão da Logística, N. 08). A estrutura (tempo médio, demanda reprimida, metas e resultados mensais por entrega) parece ser a do plano de entregas da unidade / Programa de Gestão e Desempenho; **a confirmar com o usuário**. Se for, cada tarefa do modelo pode levar o código da entrega e o sistema contaria as entregas do mês por gestor, com o número SEI como evidência.
+
+### Mudanças propostas para a versão 3 do protótipo
+
+1. Módulos novos: Formalização da ata, Reequilíbrio (ata e contrato), Alteração contratual (separada da prorrogação), Rescisão, Prazo de entrega, Atestado de Capacidade Técnica, Contrato de compra compartilhada.
+2. Cada módulo diz em que processo SEI corre (Gestão do Pregão, Adesão e Remanejamento, Fiscalização, Pagamento, PAAR); o número do processo é pedido uma vez no módulo.
+3. Tarefa de nível pregão: a mesma tarefa (ex.: NT de vigência) aparece nas atas do mesmo pregão e, concluída numa, conclui em todas.
+4. Esforço estimado por tarefa (da planilha, editável pelo coordenador), marcado como expectativa; uso futuro na ocupação da Central.
+5. Código da entrega (se confirmado o vínculo com o plano de entregas/PGD).
+6. Ramo "procedente / improcedente" nas análises iniciais (alteração, reequilíbrio, PAAR): improcedente fecha o módulo com NT de indeferimento.
+
+### Protótipo v3 (26/10/2026)
+
+Incorporado no mesmo artifact, a pedido do usuário, com o **PAAR fora por enquanto**. Ata: Formalização da ata, Ata publicada, Empenho e contrato, Adesão e remanejamento, Prorrogação e reajuste, Reequilíbrio da ata, Cancelamento (7). Contrato: Contrato assinado, Empenho do contrato, Pagamento, Prorrogação do contrato, Alteração contratual, Reajuste por apostila, Reequilíbrio do contrato, Prazo de entrega, Encerramento, Fiscalização da entrega, Atestado de Capacidade Técnica, Contrato de compra compartilhada (12). Cada módulo traz o processo SEI; 18 tarefas trazem o esforço da planilha; Nota Técnica de vigência e atestado do parecer referencial são tarefas do pregão; análises iniciais com procedente/improcedente. Decisões D18–D21 novas. O código de entrega do PGD ficou de fora até o usuário confirmar o que é a planilha.
