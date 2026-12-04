@@ -57,6 +57,15 @@ describe('ItensPortfolioTable', () => {
     expect(html).not.toContain('pendente');
   });
 
+  it('no celular, consumo, GTI e gestor ficam na gaveta, aberta pelo botão do cartão', () => {
+    const html = renderToStaticMarkup(
+      <ItensPortfolioTable rows={[row()]} totalItens={1} unidade="TODAS" onSelectItem={noop} onResetFilters={noop} />
+    );
+    expect(html).toContain('Ver consumo, GTI e gestor');
+    expect(html.match(/data-label="(Consumo|GTI|Gestor)" class="hide-below-md"/g)).toHaveLength(3);
+    expect(html).not.toMatch(/data-label="(Vigência|Execução)" class="hide-below-md"/);
+  });
+
   it('mostra só o número do item, a descrição em frase normal e não repete o fornecedor', () => {
     const html = renderToStaticMarkup(
       <ItensPortfolioTable

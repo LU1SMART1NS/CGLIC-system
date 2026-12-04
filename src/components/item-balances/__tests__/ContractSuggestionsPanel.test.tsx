@@ -66,6 +66,13 @@ describe('ContractSuggestionsPanel', () => {
     expect(html({ loading: true })).toContain('Buscando contratos no PNCP...');
     expect(html({ error: 'Falha na API' })).toContain('Falha na API');
   });
+
+  it('sem contador enquanto busca ou quando a busca falha (nada de "0" antes da hora)', () => {
+    const contador = (out: string) => out.match(/<span>Sugeridos<\/span><span[^>]*>(\d+)<\/span>/)?.[1];
+    expect(contador(html({ suggestions: [], loading: true }))).toBeUndefined();
+    expect(contador(html({ suggestions: [], error: 'Falha na API' }))).toBeUndefined();
+    expect(contador(html())).toBe('1');
+  });
 });
 
 describe('formatNumeroContrato', () => {

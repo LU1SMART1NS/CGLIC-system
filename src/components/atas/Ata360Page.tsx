@@ -312,6 +312,7 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
         actionItems={filaComPrazo.items}
         linkedContractsCount={linkedContracts.length}
         isLoadingSaldos={loadingSaldos}
+        saldoNaoCarregou={saldoNaoCarregou}
         onOpenActions={() => goToTab('acoes')}
         onOpenItens={() => goToTab('itens')}
         onOpenContratos={() => goToTab('contratos')}

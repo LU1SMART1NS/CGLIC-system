@@ -288,14 +288,15 @@ export const ArpSearch: React.FC<ArpSearchProps> = ({
         </div>
       ) : (
       <>
-      {situacaoSincronizacao.incompleta && !isSyncing && (
+      {/* Só o coordenador age sobre a falha (Tentar de novo); os demais veem a data da última atualização completa no topo. */}
+      {role === 'admin' && situacaoSincronizacao.incompleta && !isSyncing && (
         <SincronizacaoFalhaNotice
           assunto="das atas"
           mensagem={situacaoSincronizacao.mensagemFalha}
           fontesComFalha={situacaoSincronizacao.fontesComFalha}
           falhaEm={situacaoSincronizacao.falhaEm}
           ultimoSucessoEm={situacaoSincronizacao.ultimoSucessoEm}
-          onRetry={role === 'admin' ? () => void triggerSync() : undefined}
+          onRetry={() => void triggerSync()}
           isRetrying={isSyncing}
         />
       )}
@@ -365,6 +366,7 @@ export const ArpSearch: React.FC<ArpSearchProps> = ({
           }
         }}
         onResetFilters={handleResetFilters}
+        soAtasAtribuidas={!showGestorFilter}
       />
       )}
       </>
