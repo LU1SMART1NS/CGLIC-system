@@ -19,6 +19,7 @@ import { FASES_ENTREGA, etapaDef, nomeDoItem, prazoDaEntrega, rotuloDoBeneficiar
 import { comQuemEstaOItem } from '../../utils/fiscalizacaoMesa';
 import { EntregasTabela } from './EntregasTabela';
 import { JanelaDoItem } from './JanelaDoItem';
+import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 
 const POR_PAGINA = 25;
 type Segmento = 'VOCE' | 'OUTROS' | 'TODAS' | 'FINALIZADO';
@@ -69,7 +70,9 @@ export const FiscalizacaoEntregasPage: React.FC = () => {
   const doFiscal = useMemo(() => entregas.filter((e) => !fiscal || e.fiscalUserId === fiscal), [entregas, fiscal]);
   const fiscais = useMemo(() => fiscaisVisiveis(servidores, new Set(entregas.map((e) => e.fiscalUserId).filter((id): id is string => Boolean(id)))), [servidores, entregas]);
   const opcoesFiscal = fiscais.map((f) => ({ value: f.id, label: f.id === user?.id ? `${f.nome} (você)` : f.nome, count: entregas.filter((e) => e.fiscalUserId === f.id).length }));
-  const conta = (s: Segmento) => doFiscal.filter((e) => s === 'TODAS' || LADO[comQuemEstaOItem(e)] === s).length;
+  // Sem a leitura (carregando ou falhou), o trilho e o contador ficam sem número: "0" diria que não há item.
+  const semNumeros = isLoading || isError;
+  const conta = (s: Segmento) => (semNumeros ? undefined : doFiscal.filter((e) => s === 'TODAS' || LADO[comQuemEstaOItem(e)] === s).length);
   const doSeg = useMemo(() => doFiscal.filter((e) => seg === 'TODAS' || LADO[comQuemEstaOItem(e)] === seg), [doFiscal, seg]);
   const filtradas = useMemo(() => {
     const q = busca.trim().toLowerCase();
@@ -124,7 +127,7 @@ export const FiscalizacaoEntregasPage: React.FC = () => {
         onChangeBusca={setBusca}
         hasActiveFilters={ativos}
         onResetFilters={() => { setBusca(''); setPrazo(''); setQuem(''); setUf(''); setFase(''); setPrograma(''); setItemAta(''); setFiscal(ehFiscal && user?.id ? user.id : ''); }}
-        counter={carteiraCounter(filtradas.length, doSeg.length, ativos, 'item', 'itens')}
+        counter={semNumeros ? '' : carteiraCounter(filtradas.length, doSeg.length, ativos, 'item', 'itens')}
         testIdPrefix="fisc-entregas"
       >
         <CarteiraFilterButton label="Fiscal" value={fiscal} emptyValue="" options={opcoesFiscal} onChange={setFiscal} testId="fisc-entregas-filtro-fiscal" />
@@ -140,7 +143,7 @@ export const FiscalizacaoEntregasPage: React.FC = () => {
         isLoading={isLoading}
         isError={isError}
         errorTitle="Não foi possível carregar os itens"
-        errorMessage={error?.message || 'Falha ao consultar os itens.'}
+        errorMessage={mensagemDaLeitura(error, 'Falha ao consultar os itens.')}
         onRetry={() => refetch()}
         isEmpty={!isLoading && filtradas.length === 0}
         emptyTitle={entregas.length === 0 ? 'Nenhum item ainda.' : seg === 'VOCE' ? 'Nada com você agora.' : 'Nenhum item nesta situação.'}

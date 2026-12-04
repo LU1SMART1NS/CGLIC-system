@@ -12,7 +12,9 @@ import {
   getAlertRuleValues,
   validateAlertRuleValues
 } from '../../config/alertRules';
-import { saveAlertSettings } from '../../services/alertSettingsService';
+import { loadAndApplyAlertSettings, regrasGravadasCarregadas, saveAlertSettings } from '../../services/alertSettingsService';
+import { NoticeBar } from '../../design-system/components/NoticeBar';
+import { AppButton } from '../../design-system/components/AppButton';
 import { DataTable } from '../../design-system/components/DataTable';
 import { AdminListShell } from './shared/AdminListShell';
 import { LimitesArt75Card } from './LimitesArt75Card';
@@ -44,6 +46,24 @@ export const AlertRulesPage: React.FC = () => {
     Object.fromEntries(Object.entries(getAlertRuleValues()).map(([k, v]) => [k, String(v)]))
   );
   const [isSaving, setIsSaving] = React.useState(false);
+  // Regras gravadas que não carregaram: os valores abaixo são os padrões, e salvar gravaria o padrão por cima do que
+  // está no banco. Aviso e Salvar travado só nesta tela (o resto do sistema segue com os padrões).
+  const [naoCarregou, setNaoCarregou] = React.useState(() => regrasGravadasCarregadas() === false);
+  const [relendo, setRelendo] = React.useState(false);
+  const tentarDeNovo = async () => {
+    setRelendo(true);
+    try {
+      await loadAndApplyAlertSettings();
+      if (regrasGravadasCarregadas() === false) return;
+      const valores = getAlertRuleValues();
+      setSaved(valores);
+      setDraft(Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, String(v)])));
+      setNaoCarregou(false);
+      await queryClient.invalidateQueries();
+    } finally {
+      setRelendo(false);
+    }
+  };
 
   const parsed = React.useMemo(
     () => Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim() === '' ? NaN : Number(v)])) as Record<string, number>,
@@ -59,7 +79,7 @@ export const AlertRulesPage: React.FC = () => {
     setDraft((prev) => ({ ...prev, ...Object.fromEntries(keys.map((k) => [k, String(ALERT_RULE_DEFAULTS[k])])) }));
 
   const handleSave = async () => {
-    if (hasErrors || changedKeys.length === 0) return;
+    if (naoCarregou || hasErrors || changedKeys.length === 0) return;
     const ok = await confirm({
       title: 'Salvar regras de alertas',
       message: `${changedKeys.length} ${changedKeys.length === 1 ? 'regra será alterada' : 'regras serão alteradas'} para todos os usuários. Os alertas de todo o sistema serão recalculados com os novos valores (cada usuário recebe a mudança ao recarregar a página). Deseja continuar?`,
@@ -97,7 +117,7 @@ export const AlertRulesPage: React.FC = () => {
             <ActionButton
               action="salvar"
               onClick={handleSave}
-              disabled={hasErrors || changedKeys.length === 0 || isSaving}
+              disabled={naoCarregou || hasErrors || changedKeys.length === 0 || isSaving}
               isLoading={isSaving}
               data-testid="alert-rules-save"
             >
@@ -106,6 +126,16 @@ export const AlertRulesPage: React.FC = () => {
           </>
         }
       />
+
+      {naoCarregou && (
+        <NoticeBar
+          tone="warning"
+          testId="alert-rules-nao-carregou"
+          action={<AppButton size="xs" variant="link" onClick={() => void tentarDeNovo()} disabled={relendo} data-testid="alert-rules-tentar">{relendo ? 'Carregando…' : 'Tentar de novo'}</AppButton>}
+        >
+          As regras gravadas não carregaram; os valores abaixo são o padrão. Salvar fica travado até elas carregarem.
+        </NoticeBar>
+      )}
 
       {ALERT_RULE_GROUPS.map((group) => {
         const defs = ALERT_RULE_DEFINITIONS.filter((d) => d.group === group.id);
