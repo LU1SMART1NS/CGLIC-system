@@ -30,8 +30,10 @@ const SEM_DESFEITAS: Record<string, MarcaSemAtaDesfeita> = {};
 /**
  * `pendencias: true` lê também o painel do Início (pendências de cada contrato), que só a carga dos gestores usa: a
  * Central de Distribuição e o "Atribuir gestor" aberto. A fila, os números do menu e a gaveta do Início não precisam.
+ * `motivos: true` lê por que o vínculo automático deixou cada contrato para a equipe (só a fila mostra), e só quando
+ * a fila tem contrato a vincular ou a decidir: o cálculo no banco é pesado e não serve a uma fila vazia.
  */
-export function usePendenciasVinculoAta({ pendencias: comPendencias = false }: { pendencias?: boolean } = {}) {
+export function usePendenciasVinculoAta({ pendencias: comPendencias = false, motivos: comMotivos = false }: { pendencias?: boolean; motivos?: boolean } = {}) {
   const atas = useAtasPortfolio();
   const contratos = useContractsPortfolio({ pendencias: comPendencias });
   const linksQuery = useArpItemContractLinks();
@@ -42,12 +44,6 @@ export function usePendenciasVinculoAta({ pendencias: comPendencias = false }: {
   const { data: marcasDesfeitasPorChave = SEM_DESFEITAS } = desfeitasQuery;
   const descartesQuery = useDescartesAtaContrato();
   const { data: descartesAta = SEM_DESCARTES } = descartesQuery;
-  const motivosQuery = useMotivosVinculoManual();
-  const motivosManual = motivosQuery.data;
-  /** Leitura dos motivos (RPC prever_vinculos_automaticos): a fila não promete vínculo automático enquanto carrega ou se falhou. */
-  const motivosEstado: EstadoMotivos = motivosQuery.isError ? 'FALHOU' : motivosQuery.data ? 'OK' : 'CARREGANDO';
-  const relerMotivos = () => void motivosQuery.refetch();
-
   const atasFila = useMemo<FilaAta[]>(
     () =>
       atas.arps.map((arp) => {
@@ -135,6 +131,11 @@ export function usePendenciasVinculoAta({ pendencias: comPendencias = false }: {
   // Só mostra números com atas, contratos e vínculos carregados: totais parciais enganariam a leitura.
   const isBusy = atas.isLoading || atas.scopeLoading || contratos.isLoading || contratos.isLoadingScope || linksLoading || semAtaLoading;
   const totalSemVinculo = pendencias.aVincular.length + pendencias.precisamDecisao.length;
+  const motivosQuery = useMotivosVinculoManual(comMotivos && !isBusy && totalSemVinculo > 0);
+  const motivosManual = motivosQuery.data;
+  /** Leitura dos motivos (RPC prever_vinculos_automaticos): a fila não promete vínculo automático enquanto carrega ou se falhou. */
+  const motivosEstado: EstadoMotivos = motivosQuery.isError ? 'FALHOU' : motivosQuery.data ? 'OK' : 'CARREGANDO';
+  const relerMotivos = () => void motivosQuery.refetch();
   // Marcados "não pertence a ata" e ainda sem gestor: continuam pendentes na fila de Vínculos.
   const naoPertencemSemGestor = pendencias.naoPertencem.filter((i) => !i.gestorNome).length;
 

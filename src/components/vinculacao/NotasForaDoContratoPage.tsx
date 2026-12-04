@@ -177,7 +177,7 @@ export const NotasForaDoContratoPage: React.FC<{ alternador?: React.ReactNode }>
 
   const hasActive = hasActiveCarteiraFilters(SCHEMA, filters) && filters.situacao === SCHEMA.situacao.default;
   const isBusy = consulta.isLoading || carregandoContratos;
-  const colunasDaTabela = 7 + (showGestorFilter ? 1 : 0);
+  const colunasDaTabela = 6 + (showGestorFilter ? 1 : 0);
 
   return (
     <PageContainer style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -266,7 +266,6 @@ export const NotasForaDoContratoPage: React.FC<{ alternador?: React.ReactNode }>
                       <CarteiraSortHeader label="Valor" sortKey="valor" align="right" {...sort} />
                       <CarteiraSortHeader label="Incluir no contrato" sortKey="contrato" {...sort} />
                       {showGestorFilter && <CarteiraSortHeader label="Gestor" sortKey="gestor" {...sort} />}
-                      <th style={carteiraTh}>Na Carteira</th>
                       <th style={{ ...carteiraTh, textAlign: 'right' }}>Ação</th>
                     </tr>
                   </thead>
@@ -314,6 +313,20 @@ export const NotasForaDoContratoPage: React.FC<{ alternador?: React.ReactNode }>
                             </td>
                             <td data-label="Valor" style={{ ...carteiraTd, textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 700 }}>{formatCurrency(n.valorEmpenhado)}</td>
                             <td data-label="Incluir no contrato" style={{ ...carteiraTd, whiteSpace: 'nowrap' }}>
+                              {/* "Sem contrato" é o caso comum (a visão já diz): na célula, só as exceções. */}
+                              {tipo === 'ANULADA' ? (
+                                <div style={{ marginBottom: '0.2rem' }}>
+                                  <StatusBadge label="Anulada" variant="neutral" size="sm" dot={false} />
+                                </div>
+                              ) : n.contratoPeloPedido ? (
+                                <div style={{ marginBottom: '0.2rem' }}>
+                                  <StatusBadge label="Pelo pedido" variant="info" size="sm" dot={false} />
+                                </div>
+                              ) : n.pedidoDeOutroFornecedor.length > 0 ? (
+                                <div style={{ marginBottom: '0.2rem' }}>
+                                  <StatusBadge label="Credor ≠ pedido" variant="danger" size="sm" dot={false} />
+                                </div>
+                              ) : null}
                               {k ? (
                                 <strong>{numero(k)}</strong>
                               ) : tipo === 'ANULADA' ? (
@@ -354,17 +367,6 @@ export const NotasForaDoContratoPage: React.FC<{ alternador?: React.ReactNode }>
                                 {gestorDe(n) ?? <span style={{ color: '#94a3b8' }}>—</span>}
                               </td>
                             )}
-                            <td data-label="Na Carteira" style={carteiraTd}>
-                              {tipo === 'ANULADA' ? (
-                                <StatusBadge label="Anulada" variant="neutral" size="sm" dot={false} />
-                              ) : n.contratoPeloPedido ? (
-                                <StatusBadge label={`Pelo pedido · ${numero(n.contratoPeloPedido)}`} variant="info" size="sm" dot={false} />
-                              ) : n.pedidoDeOutroFornecedor.length > 0 ? (
-                                <StatusBadge label="Sem contrato · credor ≠ pedido" variant="danger" size="sm" dot={false} />
-                              ) : (
-                                <StatusBadge label="Sem contrato" variant="warning" size="sm" dot={false} />
-                              )}
-                            </td>
                             <td data-role="action" style={{ ...carteiraTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
                               <ActionButton action={estaAberta ? 'fechar' : 'conferir'} size="sm" expanded={estaAberta} onClick={alternar} data-testid={`vinc-notas-fora-conferir-${n.numero}`} />
                             </td>

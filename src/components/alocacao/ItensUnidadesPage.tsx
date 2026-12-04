@@ -4,7 +4,7 @@ import { SkeletonLoader } from '../../design-system/components/SkeletonLoader';
 import { ErrorState } from '../../design-system/components/ErrorState';
 import { EmptyState } from '../../design-system/components/EmptyState';
 import { ActionButton, AppButton, AvisoCarregando, InfoHint, NoticeBar, StatusBadge, useConfirmDialog, useToast } from '../../design-system';
-import { useDivisoesNaAta, useMarcarDivisaoDaAta } from '../../hooks/useDivisaoNaAta';
+import { ROTULO_DIVISAO_NA_ATA, useDivisoesNaAta, useMarcarDivisaoDaAta } from '../../hooks/useDivisaoNaAta';
 import { useProgramasDosItens } from '../../hooks/useProgramasDaAlocacao';
 import type { DivisaoNaAta, SituacaoDivisao } from '../../services/divisaoNaAtaService';
 import { useNavigateWithOrigin } from '../../hooks/useDetailOrigin';
@@ -166,6 +166,8 @@ export const ItensUnidadesPage: React.FC = () => {
       : atasNaoCarregaram && rows.length === 0
         ? 'As atas não carregaram.'
         : null;
+  // Sem a divisão das atas, toda ata fica "a conferir": a faixa já avisa, e a tela não conta pendência nem mostra o selo.
+  const divisaoNaoCarregou = naoCarregouAlgo(ROTULO_DIVISAO_NA_ATA);
   const { filters, setFilter, setFilters, resetFilters } = useCarteiraFilters(SCHEMA);
   const [alocando, setAlocando] = useState<ItemParaAlocar | null>(null);
   const divisaoNaAta = useDivisoesNaAta();
@@ -197,6 +199,15 @@ export const ItensUnidadesPage: React.FC = () => {
       }
     return { ...n, opcionais, pendentes: n.SEM + n.PARCIAL - opcionais.SEM - opcionais.PARCIAL };
   }, [base, filters.vigencia, semDivisao]);
+  // Abre na primeira situação com itens: com "Sem alocação" vazia, vai para "Parcialmente alocados" ou para Todos.
+  // Só uma vez, na chegada com a lista carregada; depois vale a escolha da pessoa.
+  const situacaoInicialEscolhida = React.useRef(false);
+  const listaPronta = !((isLoading && arps.length === 0) || scopeLoading || loadingExecucao) && !motivoListaNaoCarregou && base.length > 0;
+  React.useEffect(() => {
+    if (situacaoInicialEscolhida.current || !listaPronta) return;
+    situacaoInicialEscolhida.current = true;
+    if (filters.nivel === SCHEMA.nivel.default && nivelCounts.SEM === 0) setFilter('nivel', nivelCounts.PARCIAL > 0 ? 'PARCIAL' : TODOS);
+  }, [listaPronta, filters.nivel, nivelCounts.SEM, nivelCounts.PARCIAL, setFilter]);
   const divisaoCounts = useMemo(() => {
     const n: Record<string, number> = {};
     for (const k of new Set(base.map((r) => r.ataKey))) n[divisaoNaAta.de(k).situacao] = (n[divisaoNaAta.de(k).situacao] ?? 0) + 1;
@@ -351,6 +362,7 @@ export const ItensUnidadesPage: React.FC = () => {
   }
   const hasActive = hasActiveCarteiraFilters(SCHEMA, { ...filters, ver: SCHEMA.ver.default }) && filters.nivel === SCHEMA.nivel.default;
   const isBusy = (isLoading && arps.length === 0) || scopeLoading || loadingExecucao;
+  const semContagem = isBusy || !!motivoListaNaoCarregou;
   const nivelAtivo = (filters.nivel === TODOS ? 'TODOS' : filters.nivel) as NivelAtendimento | 'TODOS';
   const nomeUnidade = (u: string) => unidades.find((x) => x.chave === u)?.nome ?? u;
 
@@ -550,9 +562,11 @@ export const ItensUnidadesPage: React.FC = () => {
                             {numero}
                           </CarteiraIdLink>
                           <SeloPapelSenasp arp={arp} testId={`vinc-atas-papel-${g.ataKey}`} />
-                          <span title={SELO_DIVISAO[g.divisao.situacao].title} style={{ whiteSpace: 'nowrap' }}>
-                            <StatusBadge label={SELO_DIVISAO[g.divisao.situacao].label} variant={SELO_DIVISAO[g.divisao.situacao].variant} size="sm" testId={`vinc-atas-divisao-${g.ataKey}`} />
-                          </span>
+                          {!divisaoNaoCarregou && (
+                            <span title={SELO_DIVISAO[g.divisao.situacao].title} style={{ whiteSpace: 'nowrap' }}>
+                              <StatusBadge label={SELO_DIVISAO[g.divisao.situacao].label} variant={SELO_DIVISAO[g.divisao.situacao].variant} size="sm" testId={`vinc-atas-divisao-${g.ataKey}`} />
+                            </span>
+                          )}
                         </div>
                         {g.negativos > 0 && (
                           <span title={TITULO_NEGATIVO} style={{ ...subtle, color: 'var(--color-danger-text)' }} data-testid={`vinc-atas-negativo-${g.ataKey}`}>
@@ -709,8 +723,9 @@ export const ItensUnidadesPage: React.FC = () => {
             active={filters.ver as 'ATA' | 'ITEM'}
             onSelect={(v) => setFilter('ver', v)}
             segments={[
-              { id: 'ATA', label: 'Por ata', count: grupos.length, title: 'Uma linha por ata; clique para abrir os itens' },
-              { id: 'ITEM', label: 'Por item', count: lista.length, title: 'Lista corrida de itens' }
+              // Carregando ou sem a lista, os números seriam falsos: o alternador fica, sem contagem.
+              { id: 'ATA', label: 'Por ata', count: semContagem ? undefined : grupos.length, title: 'Uma linha por ata; clique para abrir os itens' },
+              { id: 'ITEM', label: 'Por item', count: semContagem ? undefined : lista.length, title: 'Lista corrida de itens' }
             ]}
           />
         }
@@ -769,7 +784,7 @@ export const ItensUnidadesPage: React.FC = () => {
               { id: 'SEM', label: 'Sem alocação', count: nivelCounts.SEM, dot: VERMELHO, title: tituloComOpcionais('Nenhuma unidade recebeu o item', nivelCounts.opcionais.SEM) },
               { id: 'TODOS', label: 'Todos', count: nivelCounts.SEM + nivelCounts.PARCIAL + nivelCounts.TOTAL }
             ]}
-            meta={nivelCounts.pendentes > 0 ? `${formatNumber(nivelCounts.pendentes)} ${nivelCounts.pendentes === 1 ? 'pendente' : 'pendentes'} nas atas que dividem` : 'Nenhuma pendência nas atas que dividem'}
+            meta={divisaoNaoCarregou ? 'Pendências: a divisão das atas não carregou' : nivelCounts.pendentes > 0 ? `${formatNumber(nivelCounts.pendentes)} ${nivelCounts.pendentes === 1 ? 'pendente' : 'pendentes'} nas atas que dividem` : 'Nenhuma pendência nas atas que dividem'}
           />
 
           <CarteiraFilterBar
@@ -804,9 +819,9 @@ export const ItensUnidadesPage: React.FC = () => {
               value={filters.divisao}
               emptyValue={TODOS}
               options={[
-                { value: 'DIVIDE', label: 'A ata divide', count: divisaoCounts.DIVIDE ?? 0 },
-                { value: 'NAO_DIVIDE', label: 'A ata não divide', count: divisaoCounts.NAO_DIVIDE ?? 0 },
-                { value: 'A_CONFERIR', label: 'A conferir', count: divisaoCounts.A_CONFERIR ?? 0 }
+                { value: 'DIVIDE', label: 'A ata divide', count: divisaoNaoCarregou ? undefined : divisaoCounts.DIVIDE ?? 0 },
+                { value: 'NAO_DIVIDE', label: 'A ata não divide', count: divisaoNaoCarregou ? undefined : divisaoCounts.NAO_DIVIDE ?? 0 },
+                { value: 'A_CONFERIR', label: 'A conferir', count: divisaoNaoCarregou ? undefined : divisaoCounts.A_CONFERIR ?? 0 }
               ]}
               onChange={(v) => setFilter('divisao', v)}
               testId="vinc-itens-filter-divisao"

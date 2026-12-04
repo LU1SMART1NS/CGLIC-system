@@ -42,6 +42,7 @@ vi.mock('../../../hooks/useAtasAMontar', () => ({ useDivisoesDasAtasMontadas: ()
 vi.mock('../AlocarUnidadeModal', () => ({ AlocarUnidadeModal: () => null }));
 vi.mock('../../../hooks/useProgramasDaAlocacao', () => ({ useProgramasDosItens: () => new Map() }));
 vi.mock('../../../hooks/useDivisaoNaAta', () => ({
+  ROTULO_DIVISAO_NA_ATA: 'divisão das atas entre as unidades',
   useDivisoesNaAta: () => ({ de: () => ({ situacao: 'A_CONFERIR' }), mapa: new Map(), query: { isError: false } }),
   useMarcarDivisaoDaAta: () => ({ mutateAsync: vi.fn(), isPending: false })
 }));
