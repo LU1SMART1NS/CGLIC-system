@@ -15,6 +15,10 @@ interface GestaoInstrumentosDockStripProps {
   gavetas?: PainelGavetaId[];
   gavetaAberta?: PainelGavetaId | null;
   onToggleGaveta?: (id: PainelGavetaId) => void;
+  /** Painel ainda lendo: "…" em vez de 0. */
+  carregando?: boolean;
+  /** Saldo dos itens não carregou: "Esgotados" do gestor de saldo mostra "—" em vez de 0. */
+  saldoNaoCarregou?: boolean;
 }
 
 /**
@@ -29,17 +33,21 @@ export const GestaoInstrumentosDockStrip: React.FC<GestaoInstrumentosDockStripPr
   gestorNome,
   gavetas = [],
   gavetaAberta = null,
-  onToggleGaveta
+  onToggleGaveta,
+  carregando = false,
+  saldoNaoCarregou = false
 }) => {
+  const ver = (texto: string) => (carregando ? '…' : texto);
+  const esgotadosNaoCarregou = saldosOnly && saldoNaoCarregou;
   const chips: Array<{ id: GestaoInstrumentosCardId; label: string; value: string; danger?: boolean }> = [
-    { id: 'ARP', label: 'Atas', value: formatNumber(counts.totalAtas) },
+    { id: 'ARP', label: 'Atas', value: ver(formatNumber(counts.totalAtas)) },
     ...(saldosOnly
       ? []
       : [
-          { id: 'CONTRATOS' as const, label: 'Contratos', value: formatNumber(counts.contratosAtivos) },
-          { id: 'VALOR' as const, label: 'Valor', value: formatCurrencyCompact(counts.valorVigenteTotal) }
+          { id: 'CONTRATOS' as const, label: 'Contratos', value: ver(formatNumber(counts.contratosAtivos)) },
+          { id: 'VALOR' as const, label: 'Valor', value: ver(formatCurrencyCompact(counts.valorVigenteTotal)) }
         ]),
-    { id: 'ALERTAS', label: saldosOnly ? 'Esgotados' : 'Críticos', value: formatNumber(counts.criticalCount), danger: counts.criticalCount > 0 }
+    { id: 'ALERTAS', label: saldosOnly ? 'Esgotados' : 'Críticos', value: esgotadosNaoCarregou ? ver('—') : ver(formatNumber(counts.criticalCount)), danger: !carregando && !esgotadosNaoCarregou && counts.criticalCount > 0 }
   ];
 
   return (

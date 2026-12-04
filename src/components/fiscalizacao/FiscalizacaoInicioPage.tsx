@@ -32,6 +32,8 @@ import { passosComOFiscal } from '../../utils/fiscalizacaoContratosLista';
 import { ContratosFiscalizacaoTabela } from './ContratosFiscalizacaoTabela';
 import { GavetaDistribuicaoFiscais } from './GavetaDistribuicaoFiscais';
 import { RegistrarProcessoModal } from './FiscalizacaoModais';
+import { FontesComFalhaAviso } from '../fonte/FontesComFalhaAviso';
+import { naoCarregou, useLeiturasComFalha } from '../fonte/useLeiturasComFalha';
 
 const POR_PAGINA = 25;
 type Segmento = 'AUTUAR' | 'TODAS';
@@ -97,6 +99,15 @@ export const FiscalizacaoInicioPage: React.FC = () => {
   const contratosDaOrdem = new Set(ordemAEmitir.map((e) => e.contractKey)).size;
   const esperandoCaep = minhasEntregas.filter((e) => e.etapa === 'INFO_PEDIDA').length;
   const entregasCarregando = entregasConsulta.isLoading;
+  // Sem os itens, os cartões que dependem deles dizem "não carregou" (nunca "Nenhuma", "Em dia" ou "Nenhum"), e a
+  // faixa avisa que os contratos finalizados (que saem pelos itens) podem estar no Painel.
+  const entregasNaoCarregaram = naoCarregou(entregasConsulta);
+  const leituraDasEntregas = useLeiturasComFalha([{ rotulo: 'itens da fiscalização (contratos finalizados podem aparecer no Painel)', query: entregasConsulta }]);
+  const naoCarregouTexto = <span style={{ fontSize: '1rem' }}>não carregou</span>;
+  /** Valor de um cartão que depende dos itens: "…" carregando, "não carregou" na falha, senão o que veio. */
+  const dosItens = (valor: React.ReactNode): React.ReactNode => (entregasCarregando ? '…' : entregasNaoCarregaram ? naoCarregouTexto : valor);
+  const linhaDosItens = (valor: string) => (entregasCarregando ? '…' : entregasNaoCarregaram ? '—' : valor);
+  const semItens = entregasCarregando || entregasNaoCarregaram;
 
   // "Com você": só as decisões do coordenador, e só no Painel geral (escolhido um fiscal, o Painel é o dele).
   const comVoceVisivel = coordenador && !escopo;
@@ -164,8 +175,8 @@ export const FiscalizacaoInicioPage: React.FC = () => {
   const chipsDaFaixa: PainelFaixaChip[] = [
     { id: 'contratos', rotulo: escopo ? 'Contratos' : `Com a ${NOME_SFC}`, valor: qtd(daSfc.length), ativo: segmento === 'TODAS', onClick: () => irPara('TODAS') },
     { id: 'autuar', rotulo: 'A autuar', valor: qtd(aAutuar.length), ativo: segmento === 'AUTUAR', onClick: () => irPara('AUTUAR') },
-    { id: 'ordem', rotulo: 'Ordem a emitir', valor: entregasCarregando ? '…' : qtd(ordemAEmitir.length), onClick: () => navigate('/fiscalizacao/itens?ver=VOCE&fase=PREPARACAO') },
-    { id: 'vencidas', rotulo: 'Itens com prazo vencido', valor: entregasCarregando ? '…' : qtd(vencidas.length), perigo: vencidas.length > 0, onClick: () => navigate('/fiscalizacao/itens?prazo=danger') },
+    { id: 'ordem', rotulo: 'Ordem a emitir', valor: semItens ? (entregasCarregando ? '…' : '—') : qtd(ordemAEmitir.length), onClick: () => navigate('/fiscalizacao/itens?ver=VOCE&fase=PREPARACAO') },
+    { id: 'vencidas', rotulo: 'Itens com prazo vencido', valor: semItens ? (entregasCarregando ? '…' : '—') : qtd(vencidas.length), perigo: !semItens && vencidas.length > 0, onClick: () => navigate('/fiscalizacao/itens?prazo=danger') },
     ...(!fiscal && !escopo ? [{ id: 'definir', rotulo: 'A definir', valor: qtd(aDefinir.length), perigo: aDefinir.length > 0, onClick: () => navigate(coordenador ? '/fiscalizacao/distribuicao' : '/fiscalizacao/inicio') }] : [])
   ];
 
@@ -184,6 +195,13 @@ export const FiscalizacaoInicioPage: React.FC = () => {
           onLimpar={() => mudarEndereco({ fiscal: null })}
         />
       )}
+      <FontesComFalhaAviso
+        falhas={leituraDasEntregas.falhas}
+        onTentar={() => void leituraDasEntregas.tentarDeNovo()}
+        tentando={leituraDasEntregas.tentando}
+        onde="do Início"
+        testIdPrefix="fisc-inicio-fontes"
+      />
       {isLoading ? (
         <SkeletonLoader variant="card" count={3} testId="fisc-inicio-carregando" />
       ) : isError ? (
@@ -211,12 +229,12 @@ export const FiscalizacaoInicioPage: React.FC = () => {
             <PainelCartao
               rotulo="Ordem a emitir"
               icone={<FileText size={16} />}
-              tom={ordemAEmitir.length ? 'primary' : 'success'}
-              valor={entregasCarregando ? '…' : ordemAEmitir.length ? String(ordemAEmitir.length) : 'Nenhuma'}
-              unidade={ordemAEmitir.length ? (ordemAEmitir.length === 1 ? 'item' : 'itens') : undefined}
+              tom={ordemAEmitir.length || semItens ? 'primary' : 'success'}
+              valor={dosItens(ordemAEmitir.length ? String(ordemAEmitir.length) : 'Nenhuma')}
+              unidade={!semItens && ordemAEmitir.length ? (ordemAEmitir.length === 1 ? 'item' : 'itens') : undefined}
               linhas={[
-                { rotulo: 'Informações recebidas da CAEP', valor: ordemAEmitir.length ? `${contratosDaOrdem} ${contratosDaOrdem === 1 ? 'contrato' : 'contratos'}` : '' },
-                { rotulo: 'Esperando as informações', valor: String(esperandoCaep) }
+                { rotulo: 'Informações recebidas da CAEP', valor: semItens ? linhaDosItens('') : ordemAEmitir.length ? `${contratosDaOrdem} ${contratosDaOrdem === 1 ? 'contrato' : 'contratos'}` : '' },
+                { rotulo: 'Esperando as informações', valor: linhaDosItens(String(esperandoCaep)) }
               ]}
               onClick={() => navigate('/fiscalizacao/itens?ver=VOCE&fase=PREPARACAO')}
               testId="fisc-cartao-ordem"
@@ -224,12 +242,12 @@ export const FiscalizacaoInicioPage: React.FC = () => {
             <PainelCartao
               rotulo="Itens com prazo vencido"
               icone={<AlertTriangle size={16} />}
-              tom={vencidas.length ? 'danger' : 'success'}
-              valor={entregasCarregando ? '…' : vencidas.length ? String(vencidas.length) : 'Em dia'}
-              unidade={vencidas.length ? (vencidas.length === 1 ? 'item' : 'itens') : undefined}
+              tom={semItens ? 'primary' : vencidas.length ? 'danger' : 'success'}
+              valor={dosItens(vencidas.length ? String(vencidas.length) : 'Em dia')}
+              unidade={!semItens && vencidas.length ? (vencidas.length === 1 ? 'item' : 'itens') : undefined}
               linhas={[
-                { rotulo: 'Vencem em 30 dias', valor: String(aVencer.length), tom: aVencer.length ? 'warning' : undefined },
-                { rotulo: 'Itens acompanhados', valor: String(minhasEntregas.length) }
+                { rotulo: 'Vencem em 30 dias', valor: linhaDosItens(String(aVencer.length)), tom: !semItens && aVencer.length ? 'warning' : undefined },
+                { rotulo: 'Itens acompanhados', valor: linhaDosItens(String(minhasEntregas.length)) }
               ]}
               onClick={() => navigate('/fiscalizacao/itens?prazo=danger')}
               testId="fisc-cartao-vencidas"
@@ -237,14 +255,15 @@ export const FiscalizacaoInicioPage: React.FC = () => {
             <PainelCartao
               rotulo="Aguardando o Exército"
               icone={<Clock size={16} />}
-              tom={noExercito.length ? 'amber' : 'success'}
-              valor={entregasCarregando ? '…' : noExercito.length ? String(noExercito.length) : 'Nenhum'}
-              unidade={noExercito.length ? (noExercito.length === 1 ? 'item' : 'itens') : undefined}
+              tom={semItens ? 'primary' : noExercito.length ? 'amber' : 'success'}
+              valor={dosItens(noExercito.length ? String(noExercito.length) : 'Nenhum')}
+              unidade={!semItens && noExercito.length ? (noExercito.length === 1 ? 'item' : 'itens') : undefined}
               linhas={[{ rotulo: 'Produto controlado (DFPC)', valor: '' }]}
               onClick={() => navigate('/fiscalizacao/itens?fase=EXECUCAO')}
               testId="fisc-cartao-exercito"
             />
-            {!fiscal && !escopo && (
+            {/* Coordenador no Painel geral: o número já está no "Com você" e na faixa; o cartão fica só para a consulta. */}
+            {!fiscal && !escopo && !comVoceVisivel && (
               <PainelCartao
                 rotulo="Contratos a definir"
                 icone={<ScrollText size={16} />}
