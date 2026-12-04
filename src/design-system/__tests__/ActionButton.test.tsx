@@ -39,6 +39,6 @@ describe('ActionButton e catálogo de ações', () => {
     expect(porVariante('ghostDanger').sort()).toEqual(['cancelarCiclo', 'desativar', 'desativarCadastro', 'descartar', 'desvincular', 'excluir', 'naoPertence', 'remover', 'retirarVinculo']);
     expect(porVariante('success')).toEqual(['aplicarSugestao']);
     expect(porVariante('danger')).toEqual([]);
-    expect(porVariante('primary').sort()).toEqual(['indicarFornecedor', 'novo', 'salvar', 'vincular']);
+    expect(porVariante('primary').sort()).toEqual(['indicarFornecedor', 'novo', 'registrarEnvio', 'salvar', 'vincular']);
   });
 });
