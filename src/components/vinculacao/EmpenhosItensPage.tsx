@@ -244,6 +244,27 @@ export const EmpenhosItensPage: React.FC = () => {
   const abrirNota = (d: DistribuicaoDoEmpenho) => (podeVincular ? setNota(d) : abrirContrato(d));
 
   const hasActive = hasActiveCarteiraFilters(SCHEMA, filters) && filters.fila === SCHEMA.fila.default;
+  /** Situação da nota; `soExcecao` (aba "A vincular") mostra só o que foge do "A vincular": deixada e revisar. */
+  const situacaoDaLinha = (d: DistribuicaoDoEmpenho, soExcecao: boolean) => {
+    if (soExcecao && !deixada(d) && d.situacao === 'A_DISTRIBUIR') return null;
+    const r = rotuloDaSituacao(d);
+    return (
+      <div style={soExcecao ? { marginTop: '0.3rem' } : undefined}>
+        {deixada(d) ? (
+          <MarcaDeixada marca={marcaDe(d)!} testId={`vinc-empenhos-deixada-${d.numeroOficial}`} />
+        ) : (
+          <>
+            <StatusBadge label={r.label} variant={r.variant} size="sm" dot={false} />
+            {d.situacao === 'REVISAR' && (
+              <div style={subtle} title={motivoDaRevisao(d) ?? undefined}>
+                {d.motivoRevisao === 'VALOR_MUDOU' ? 'valor da nota mudou' : 'item fora do contrato'}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    );
+  };
   const isBusy = isLoading || carregandoContratos;
 
   return (
@@ -372,7 +393,7 @@ export const EmpenhosItensPage: React.FC = () => {
                         <CarteiraSortHeader label="Contrato" sortKey="contrato" {...sort} />
                         <CarteiraSortHeader label="Emissão" sortKey="emissao" {...sort} />
                         <th style={carteiraTh}>{vinculadas ? 'Itens' : 'Sugestão'}</th>
-                        <CarteiraSortHeader label="Situação" sortKey="situacao" {...sort} />
+                        {vinculadas && <CarteiraSortHeader label="Situação" sortKey="situacao" {...sort} />}
                         {showGestorFilter && <CarteiraSortHeader label="Gestor" sortKey="gestor" {...sort} />}
                         {podeVincular && <th style={{ ...carteiraTh, textAlign: 'right' }}>Ação</th>}
                       </tr>
@@ -380,7 +401,6 @@ export const EmpenhosItensPage: React.FC = () => {
                     <tbody>
                       {pageItems.map((d) => {
                         const c = contrato(d.contractKey);
-                        const r = rotuloDaSituacao(d);
                         const marcada = selecao.selecionadas.has(chave(d));
                         const sugestao = sugestaoCurta(d.sugestaoTipo, d.sugestao);
                         return (
@@ -399,6 +419,8 @@ export const EmpenhosItensPage: React.FC = () => {
                                 {d.numeroOficial}
                               </CarteiraIdLink>
                               {d.uasgEmitente && <div style={subtle}>UASG {d.uasgEmitente}</div>}
+                              {/* Em "A vincular" a aba já diz a situação: na linha, só as exceções (deixada, revisar). */}
+                              {!vinculadas && situacaoDaLinha(d, true)}
                             </td>
                             <td data-label="Contrato" style={{ ...carteiraTd, minWidth: '180px', maxWidth: '300px' }}>
                               <AppButton variant="link" size="xs" type="button" onClick={() => abrirContrato(d)} title="Abrir o contrato com esta nota aberta">
@@ -448,20 +470,11 @@ export const EmpenhosItensPage: React.FC = () => {
                                 </>
                               )}
                             </td>
-                            <td data-label="Situação" style={carteiraTd}>
-                              {deixada(d) ? (
-                                <MarcaDeixada marca={marcaDe(d)!} testId={`vinc-empenhos-deixada-${d.numeroOficial}`} />
-                              ) : (
-                                <>
-                                  <StatusBadge label={r.label} variant={r.variant} size="sm" dot={false} />
-                                  {d.situacao === 'REVISAR' && (
-                                    <div style={subtle} title={motivoDaRevisao(d) ?? undefined}>
-                                      {d.motivoRevisao === 'VALOR_MUDOU' ? 'valor da nota mudou' : 'item fora do contrato'}
-                                    </div>
-                                  )}
-                                </>
-                              )}
-                            </td>
+                            {vinculadas && (
+                              <td data-label="Situação" style={carteiraTd}>
+                                {situacaoDaLinha(d, false)}
+                              </td>
+                            )}
                             {showGestorFilter && (
                               <td data-label="Gestor" style={{ ...carteiraTd, whiteSpace: 'nowrap' }}>
                                 {c.gestorNome ? (

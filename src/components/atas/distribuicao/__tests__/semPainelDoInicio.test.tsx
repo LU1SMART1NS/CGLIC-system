@@ -27,6 +27,7 @@ vi.mock('../../../../hooks/useVinculoAutomatico', () => ({ useMotivosVinculoManu
 vi.mock('../../../../hooks/useItensDoContrato', () => ({ useNumerosDosItensDosContratos: vi.fn(() => ({ data: undefined })) }));
 
 import { useContractsPortfolio } from '../../../../hooks/useContractsPortfolio';
+import { useMotivosVinculoManual } from '../../../../hooks/useVinculoAutomatico';
 import { usePendenciasVinculoAta } from '../usePendenciasVinculoAta';
 import { useContratosDoFinanceiro } from '../../../financeiro/useContratosDoFinanceiro';
 import { buildDistribuicaoEquipe } from '../distribuicaoEquipe';
@@ -61,6 +62,20 @@ describe('telas sem o painel do Início', () => {
   it('os números do menu seguram a carteira até a tela encher (enabled: false)', () => {
     rodar(() => useContratosDoFinanceiro({ enabled: false }));
     expect(useContractsPortfolio).toHaveBeenCalledWith({ pendencias: false, enabled: false });
+  });
+});
+
+describe('motivos do vínculo automático só com fila', () => {
+  beforeEach(() => vi.mocked(useMotivosVinculoManual).mockClear());
+
+  it('fila vazia: a fila não pede ao banco os motivos (cálculo pesado)', () => {
+    rodar(() => usePendenciasVinculoAta({ motivos: true }));
+    expect(useMotivosVinculoManual).toHaveBeenCalledWith(false);
+  });
+
+  it('o menu, a gaveta e a Central nunca leem os motivos', () => {
+    rodar(() => usePendenciasVinculoAta({ pendencias: true }));
+    expect(useMotivosVinculoManual).toHaveBeenCalledWith(false);
   });
 });
 

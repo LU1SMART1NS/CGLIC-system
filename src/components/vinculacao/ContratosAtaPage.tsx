@@ -37,7 +37,7 @@ export const ContratosAtaPage: React.FC = () => {
   const [transferencia, setTransferencia] = React.useState<{ targets: ManagerTarget[]; origem: string | null; done?: () => void } | null>(null);
   // As pendências de cada contrato (painel do Início) só entram na carga dos gestores: são lidas quando o modal abre.
   const { atas, contratos, links, confirmacoesSemAta, motivosManual, motivosEstado, relerMotivos, pendencias, totalSemVinculo, ataDe, itensDaAta, atasFila, isBusy, refresh, leituras: leiturasDaFila, filaIndisponivel } =
-    usePendenciasVinculoAta({ pendencias: Boolean(transferencia) });
+    usePendenciasVinculoAta({ pendencias: Boolean(transferencia), motivos: true });
   const ajustesQuery = useComplexidadeAjustes();
   const { data: ajustes } = ajustesQuery;
   // Uma fonte que falha não some calada: a fila mostra o que carregou e a faixa diz o que ficou de fora.
