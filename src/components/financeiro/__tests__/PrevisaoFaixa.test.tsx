@@ -123,6 +123,72 @@ describe('Previsão: uma leitura falha, a faixa avisa e o resto fica', () => {
     vi.mocked(useAuth).mockReturnValue({ role: 'admin', user: null } as never);
   });
 
+  const previsao = (over: Record<string, unknown>) =>
+    vi.mocked(usePrevisaoMensal).mockReturnValue({
+      linhas: [linha({})],
+      ajustes: [],
+      envio: null,
+      prazoEmenda: null,
+      sugeridosSemMarca: 0,
+      isLoading: false,
+      ajustar: vi.fn(),
+      registrarEnvio: vi.fn(),
+      leituras: [{ rotulo: ROTULOS_FINANCEIRO.faturas, query: ok }],
+      ...over
+    } as never);
+
+  it('Trilho sem grupos vazios; Registrar envio é o único botão principal', () => {
+    previsao({});
+    const html = render(<PrevisaoMes />);
+    expect(html).toContain('previsao-origem-MANTIDAS');
+    expect(html).toContain('previsao-origem-FATURA');
+    expect(html).not.toContain('previsao-origem-CICLO');
+    expect(html).not.toContain('previsao-origem-RETIRADAS');
+    expect(html.match(/ds-btn--primary/g)?.length ?? 0).toBe(1);
+    expect(html).toMatch(/ds-btn--primary[^>]*data-testid="previsao-registrar"|data-testid="previsao-registrar"[^>]*ds-btn--primary/);
+  });
+
+  it('Sem coluna Subitem nem CNPJ na célula; o subitem aparece sob o empenho quando houver', () => {
+    vi.mocked(useContratosDoFinanceiro).mockReturnValue({
+      contrato: () => ({ numero: '00094/2022', fornecedorNome: 'MIRANDA TURISMO', fornecedorCnpj: '59.275.792/0001-50' }),
+      lista: [{ contractKey: 'K1', numero: '00094/2022', expirado: false }],
+      escopo: null,
+      showGestorFilter: true,
+      isLoading: false,
+      leituras: [],
+      contratosNaoCarregaram: false
+    } as never);
+    previsao({ linhas: [linha({}), linha({ chave: 'L2', subitem: '39' })] });
+    const html = render(<PrevisaoMes />);
+    expect(html).not.toContain('>Subitem<');
+    expect(html).not.toContain('59.275.792/0001-50');
+    expect(html).toContain('subitem 39');
+  });
+
+  it('Mostra 20 linhas por página', () => {
+    previsao({ linhas: Array.from({ length: 25 }, (_, i) => linha({ chave: `L${i}` })) });
+    const html = render(<PrevisaoMes />);
+    expect(html.match(/data-testid="previsao-linha-/g)?.length).toBe(20);
+  });
+
+  it('Avisos só para quem age: prazo das emendas ao coordenador, contratos mensais a quem marca', async () => {
+    const { useAuth } = await import('../../../context/AuthContext');
+    previsao({ linhas: [linha({ emenda: true })], sugeridosSemMarca: 2 });
+    const admin = render(<PrevisaoMes />);
+    expect(admin).toContain('previsao-emendas');
+    expect(admin).toContain('previsao-sugeridos-sem-marca');
+    expect(admin).toContain('previsao-prazo-ajuda');
+    vi.mocked(useAuth).mockReturnValue({ role: 'gestor', user: null } as never);
+    const gestor = render(<PrevisaoMes />);
+    expect(gestor).not.toContain('previsao-emendas');
+    expect(gestor).toContain('previsao-sugeridos-sem-marca');
+    vi.mocked(useAuth).mockReturnValue({ role: 'consulta', user: null } as never);
+    const consulta = render(<PrevisaoMes />);
+    expect(consulta).not.toContain('previsao-emendas');
+    expect(consulta).not.toContain('previsao-sugeridos-sem-marca');
+    vi.mocked(useAuth).mockReturnValue({ role: 'admin', user: null } as never);
+  });
+
   it('Como cada contrato é pago: as marcas não carregaram → a faixa diz, e os contratos ficam', () => {
     vi.mocked(useFaturasCarteira).mockReturnValue({ ...ok, isLoading: false, tesouro: ok } as never);
     vi.mocked(useExpectativasPagamento).mockReturnValue({
