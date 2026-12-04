@@ -106,7 +106,7 @@ export const EmendasPorItemPage: React.FC<Props> = ({ seletor, abrir, exportar }
   // Interesse por GTI ainda lendo ou com falha: a célula não diz "Sem dados dos órgãos" (a faixa de falha explica).
   const semFatias = fatiasItensQuery.isLoading
     ? { texto: 'carregando…', title: 'Lendo o interesse por GTI dos itens' }
-    : fatiasItensQuery.isError
+    : fatiasItensQuery.isError && fatiasItensQuery.data === undefined
       ? { texto: 'não carregou', title: 'A leitura do interesse por GTI falhou' }
       : undefined;
   const vigentes = linhas.filter((l) => !l.ataEncerrada);
