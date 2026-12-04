@@ -107,7 +107,8 @@ export const CelulaSituacaoDoItem: React.FC<{ e: EntregaFiscalizacao }> = ({ e }
   ) : subst ? (
     <span style={{ color: subst.vencida ? COR_DO_PRAZO.danger : undefined, fontWeight: subst.vencida ? 700 : 400 }}>recusado · substituição {textoDoVencimento(subst.dias)}</span>
   ) : cob ? (
-    cob.estado === 'SEM_COBRANCA' ? <span style={{ color: COR_DO_PRAZO.danger, fontWeight: 700 }}>sem cobrança registrada</span> : <>cobrado em {dataBR(cob.desde)}{cob.estado === 'COBRAR_DE_NOVO' ? <b style={{ color: COR_DO_PRAZO.danger }}> · cobrar de novo</b> : ''}</>
+    // Atrasado sem cobrança não ganha linha própria: o prazo vencido já aparece acima e o item segue "Com o fiscal".
+    cob.estado === 'SEM_COBRANCA' ? null : <>cobrado em {dataBR(cob.desde)}{cob.estado === 'COBRAR_DE_NOVO' ? <b style={{ color: COR_DO_PRAZO.danger }}> · cobrar de novo</b> : ''}</>
   ) : null;
   return (
     <>

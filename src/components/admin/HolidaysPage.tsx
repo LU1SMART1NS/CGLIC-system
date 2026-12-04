@@ -7,10 +7,12 @@ import { AppButton } from '../../design-system/components/AppButton';
 import { ActionButton } from '../../design-system/components/ActionButton';
 import { StatusBadge } from '../../design-system/components/StatusBadge';
 import { NoticeBar } from '../../design-system/components/NoticeBar';
+import { RowActionsMenu } from '../../design-system/components/RowActionsMenu';
 import { Modal } from '../../design-system/components/Modal';
 import { useConfirmDialog, useToast } from '../../design-system';
 import {
   HOLIDAY_TIPO_LABEL,
+  applyHolidayRecords,
   computeBaselineHolidays,
   type HolidayRecord,
   type HolidayTipo
@@ -19,8 +21,8 @@ import {
   buildCopyFromPreviousYear,
   copyHolidaysFromPreviousYear,
   deleteHoliday,
+  fetchHolidays,
   importHolidaysForYear,
-  loadAndApplyHolidays,
   saveHoliday
 } from '../../services/holidayService';
 import { formatDateBR, parseDateBRT } from '../../services/temporalEngineService';
@@ -28,6 +30,7 @@ import { DataTable } from '../../design-system/components/DataTable';
 import { AppInput, AppSelect, AppDateInput } from '../../design-system/components/FormFields';
 import { AdminListShell } from './shared/AdminListShell';
 import { COR_DA_SITUACAO } from '../../design-system/coresDaSituacao';
+import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 
 const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
@@ -55,15 +58,33 @@ export const HolidaysPage: React.FC = () => {
   const [records, setRecords] = React.useState<HolidayRecord[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isBusy, setIsBusy] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<unknown>(null);
   const [editing, setEditing] = React.useState<{ original?: string; form: FormState } | null>(null);
 
+  // Falha na leitura não vira "Nenhuma data cadastrada": a tela mostra "não carregou" e trava Importar e Nova data
+  // (importar de novo por cima de um cadastro que só não carregou confunde). O motor de prazos segue como estava.
   const reload = React.useCallback(async () => {
-    setRecords(await loadAndApplyHolidays());
+    try {
+      const lidos = await fetchHolidays();
+      applyHolidayRecords(lidos);
+      setRecords(lidos);
+      setLoadError(null);
+    } catch (err) {
+      console.warn('[holidays] Cadastro de feriados não carregado:', err);
+      setLoadError(err);
+    }
   }, []);
+
+  const tentarDeNovo = () => {
+    setIsLoading(true);
+    void reload().finally(() => setIsLoading(false));
+  };
 
   React.useEffect(() => {
     void reload().finally(() => setIsLoading(false));
   }, [reload]);
+
+  const naoCarregou = loadError !== null;
 
   const yearRecords = records.filter((r) => r.data.startsWith(`${year}-`));
   const registeredDates = new Set(yearRecords.map((r) => r.data));
@@ -147,25 +168,25 @@ export const HolidaysPage: React.FC = () => {
         icon={<CalendarOff size={26} color="var(--primary)" aria-hidden="true" />}
         actions={
           <>
-            <AppButton variant="outline" icon={<Download size={15} />} onClick={handleImport} disabled={isBusy} data-testid="holidays-import">
+            <AppButton variant="outline" icon={<Download size={15} />} onClick={handleImport} disabled={isBusy || isLoading || naoCarregou} data-testid="holidays-import">
               Importar {year}
             </AppButton>
             <AppButton
               variant="outline"
               icon={<CopyPlus size={15} />}
               onClick={handleCopy}
-              disabled={isBusy || copyCandidates.length === 0}
+              disabled={isBusy || isLoading || naoCarregou || copyCandidates.length === 0}
               title={copyCandidates.length === 0 ? `Nenhuma data manual de ${year - 1} para copiar` : undefined}
               data-testid="holidays-copy"
             >
               Copiar de {year - 1}{copyCandidates.length > 0 ? ` (${copyCandidates.length})` : ''}
             </AppButton>
-            <ActionButton action="novo" label="Nova data" onClick={() => setEditing({ form: emptyForm(year) })} disabled={isBusy} data-testid="holidays-new" />
+            <ActionButton action="novo" label="Nova data" onClick={() => setEditing({ form: emptyForm(year) })} disabled={isBusy || isLoading || naoCarregou} data-testid="holidays-new" />
           </>
         }
       />
 
-      {!isLoading && pendingBaseline.length > 0 && (
+      {!isLoading && !naoCarregou && pendingBaseline.length > 0 && (
         <NoticeBar tone="info" testId="holidays-pending-baseline">
           {pendingBaseline.length} {pendingBaseline.length === 1 ? 'feriado nacional ou distrital ainda não cadastrado já é descontado' : 'feriados nacionais ou distritais ainda não cadastrados já são descontados'} pelo
           calendário do sistema ({pendingBaseline.map((h) => formatDateBR(h.data).slice(0, 5)).join(', ')}). Use "Importar {year}" para trazê-los para a lista.
@@ -182,6 +203,10 @@ export const HolidaysPage: React.FC = () => {
           </div>
         }
         isLoading={isLoading}
+        isError={naoCarregou}
+        errorTitle="O cadastro de feriados não carregou"
+        errorMessage={mensagemDaLeitura(loadError, 'Os prazos seguem com o calendário calculado. Tente de novo em instantes.')}
+        onRetry={tentarDeNovo}
         isEmpty={yearRecords.length === 0}
         emptyTitle={`Nenhuma data cadastrada para ${year}.`}
         emptyDescription={`Use "Importar ${year}" para trazer os feriados nacionais, o feriado distrital do DF e os pontos facultativos usuais.`}
@@ -204,54 +229,33 @@ export const HolidaysPage: React.FC = () => {
             { key: 'dia', header: 'Dia', width: '110px', sortValue: (r) => new Date(`${r.data}T12:00:00`).getDay(), render: (r) => <span style={{ color: '#64748b' }}>{weekdayOf(r.data)}</span> },
             { key: 'nome', header: 'Nome', sortValue: (r) => r.nome, render: (r) => r.nome },
             {
+              // Tipo e efeito nos prazos numa coluna: "sem expediente" é o normal; só a exceção ganha a 2ª etiqueta.
               key: 'tipo',
               header: 'Tipo',
               sortValue: (r) => HOLIDAY_TIPO_LABEL[r.tipo],
-              width: '170px',
+              width: '230px',
               render: (r) => (
-                <StatusBadge size="sm" label={HOLIDAY_TIPO_LABEL[r.tipo]} variant={r.tipo === 'NACIONAL' ? COR_DA_SITUACAO.ANDAMENTO : COR_DA_SITUACAO.NEUTRO} />
+                <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+                  <StatusBadge size="sm" label={HOLIDAY_TIPO_LABEL[r.tipo]} variant={r.tipo === 'NACIONAL' ? COR_DA_SITUACAO.ANDAMENTO : COR_DA_SITUACAO.NEUTRO} />
+                  {!r.ativo ? (
+                    <StatusBadge size="sm" label="Desativado: dia útil" variant={COR_DA_SITUACAO.NEUTRO} />
+                  ) : r.meioExpediente ? (
+                    <StatusBadge size="sm" label="Meio expediente: dia útil" variant={COR_DA_SITUACAO.NEUTRO} />
+                  ) : null}
+                </span>
               )
-            },
-            {
-              key: 'prazos',
-              header: 'Nos prazos',
-              width: '220px',
-              render: (r) =>
-                !r.ativo ? (
-                  <StatusBadge size="sm" label="Desativado: dia útil" variant={COR_DA_SITUACAO.NEUTRO} />
-                ) : r.meioExpediente ? (
-                  <StatusBadge size="sm" label="Meio expediente: dia útil" variant={COR_DA_SITUACAO.NEUTRO} />
-                ) : (
-                  <StatusBadge size="sm" label="Sem expediente" variant={COR_DA_SITUACAO.NEUTRO} />
-                )
             }
           ]}
           rowActions={(r) => (
-            <div style={{ display: 'flex', gap: '0.25rem', justifyContent: 'flex-end' }}>
-              <ActionButton
-                action={r.ativo ? 'ocultar' : 'verDetalhes'}
-                iconOnly
-                label={`${r.ativo ? 'Desativar' : 'Reativar'} ${r.nome}`}
-                title={r.ativo ? 'Desativar (passa a contar como dia útil)' : 'Reativar'}
-                onClick={() => handleToggle(r)}
-                disabled={isBusy}
-                data-testid={`holiday-toggle-${r.data}`}
-              />
-              <ActionButton
-                action="editar"
-                iconOnly
-                label={`Editar ${r.nome}`}
-                onClick={() => setEditing({ original: r.data, form: { data: r.data, nome: r.nome, tipo: r.tipo, ativo: r.ativo, meioExpediente: r.meioExpediente } })}
-                disabled={isBusy}
-              />
-              <ActionButton
-                action="excluir"
-                iconOnly
-                label={`Excluir ${r.nome}`}
-                onClick={() => handleDelete(r)}
-                disabled={isBusy}
-              />
-            </div>
+            <RowActionsMenu
+              label={`Ações de ${r.nome}`}
+              testId={`holiday-acoes-${r.data}`}
+              actions={[
+                { label: r.ativo ? 'Desativar (passa a contar como dia útil)' : 'Reativar', onClick: () => { if (!isBusy) void handleToggle(r); }, testId: `holiday-toggle-${r.data}` },
+                { label: 'Editar', onClick: () => { if (!isBusy) setEditing({ original: r.data, form: { data: r.data, nome: r.nome, tipo: r.tipo, ativo: r.ativo, meioExpediente: r.meioExpediente } }); } },
+                { label: 'Excluir', danger: true, onClick: () => { if (!isBusy) void handleDelete(r); } }
+              ]}
+            />
           )}
         />
       </AdminListShell>

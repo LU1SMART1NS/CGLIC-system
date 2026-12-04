@@ -84,7 +84,7 @@ export const CelulaContratado: React.FC<{ es: EntregaFiscalizacao[]; r: Resumo }
       {t.primeiros.map((l) => (
         <div key={l} style={{ ...carteiraValor, fontWeight: 600, fontSize: '0.85rem' }}>{l}</div>
       ))}
-      <div style={carteiraDetalhe}>{qtdTexto(t.total, 'item', 'itens')} · {numero(r.unidades)} un. em {qtdTexto(contratosDe(es).length, 'contrato', 'contratos')}</div>
+      <div style={carteiraDetalhe}>{qtdTexto(t.total, 'item da ata', 'itens da ata')} · {numero(r.unidades)} un. em {qtdTexto(contratosDe(es).length, 'contrato', 'contratos')}</div>
     </>
   );
 };
@@ -107,7 +107,8 @@ export const CelulaItens: React.FC<{ es: EntregaFiscalizacao[] }> = ({ es }) => 
 
 export interface GrupoDeItens { chave: string; contrato: ContratoFiscalizacao | undefined; es: EntregaFiscalizacao[] }
 
-export const ItensPorContrato: React.FC<{ grupos: GrupoDeItens[]; abrir: (e: EntregaFiscalizacao) => void; testId: string; vazio?: string; comBeneficiario?: boolean; semPrograma?: boolean }> = ({ grupos, abrir, testId, vazio, comBeneficiario, semPrograma }) => {
+/** `semOrigem`: a emenda ou o programa já está no topo da tela (um só para todos os itens) e não se repete em cada item. */
+export const ItensPorContrato: React.FC<{ grupos: GrupoDeItens[]; abrir: (e: EntregaFiscalizacao) => void; testId: string; vazio?: string; comBeneficiario?: boolean; semPrograma?: boolean; semOrigem?: boolean }> = ({ grupos, abrir, testId, vazio, comBeneficiario, semPrograma, semOrigem }) => {
   const [fechados, setFechados] = useState<Record<string, boolean>>({});
   const colunas: Column<EntregaFiscalizacao>[] = [
     {
@@ -117,7 +118,7 @@ export const ItensPorContrato: React.FC<{ grupos: GrupoDeItens[]; abrir: (e: Ent
       width: comBeneficiario ? '40%' : '60%',
       priority: 'primary',
       sortValue: (e) => nomeDoItem(e),
-      render: (e) => <CelulaItem e={e} comOrigem={!semPrograma || Boolean(e.emenda)} />
+      render: (e) => <CelulaItem e={e} comOrigem={!semOrigem && (!semPrograma || Boolean(e.emenda))} />
     },
     ...(comBeneficiario ? [{ key: 'ben', header: 'Beneficiário', width: '33%', sortValue: (e: EntregaFiscalizacao) => rotuloDoBeneficiario(e).principal, render: (e: EntregaFiscalizacao) => <CelulaBeneficiario e={e} /> }] : []),
     { key: 'qtd', header: 'Qtd.', align: 'right', nowrap: true, width: comBeneficiario ? '7%' : '10%', sortValue: (e) => e.quantidade, sortFirstDir: 'desc', render: (e) => <span style={carteiraNumero}>{numero(e.quantidade)}</span> },

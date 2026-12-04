@@ -55,6 +55,14 @@ export async function salvarLimiteArt75II(limite: LimiteArt75II): Promise<void> 
   aplicarLimitesArt75II(await fetchLimitesArt75II());
 }
 
+// Se as regras gravadas carregaram na última leitura: null = ainda não leu, false = falhou (valem os padrões do código).
+let regrasGravadasCarregaram: boolean | null = null;
+
+/** As regras gravadas no banco carregaram? `false` quando a última leitura falhou e a tela mostra os padrões. */
+export function regrasGravadasCarregadas(): boolean | null {
+  return regrasGravadasCarregaram;
+}
+
 /** Carrega e aplica as regras do banco. Falha de leitura mantém os padrões do código. */
 export async function loadAndApplyAlertSettings(): Promise<void> {
   try {
@@ -64,8 +72,10 @@ export async function loadAndApplyAlertSettings(): Promise<void> {
   }
   try {
     applyAlertRuleOverrides(await fetchAlertSettings());
+    regrasGravadasCarregaram = true;
   } catch (err) {
     console.warn('[alertSettings] Regras de alertas não carregadas; usando os padrões do sistema:', err);
     applyAlertRuleOverrides({});
+    regrasGravadasCarregaram = false;
   }
 }

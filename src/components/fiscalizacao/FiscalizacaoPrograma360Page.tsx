@@ -20,6 +20,7 @@ import { agrupar, chaveDoBeneficiario, contratosDe, numero, pct, qtdTexto, resum
 import { ItensPorContrato, type GrupoDeItens } from './FiscalizacaoCelulas';
 import { JanelaDoItem } from './JanelaDoItem';
 import { IncluirItensNoProgramaModal } from './IncluirItensNoProgramaModal';
+import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 
 type SegItens = 'A_ENTREGAR' | 'ENTREGUES' | 'TODOS';
 
@@ -46,7 +47,7 @@ export const FiscalizacaoPrograma360Page: React.FC = () => {
 
   if (programasQ.isLoading || entregasQ.isLoading) return <Instrument360Page><InstrumentPageState kind="loading" title="Carregando o programa" /></Instrument360Page>;
   const falha = programasQ.error ?? entregasQ.error;
-  if (falha) return <Instrument360Page><InstrumentPageState kind="error" title="Não foi possível carregar o programa" message={falha.message} onRetry={() => { void programasQ.refetch(); void entregasQ.refetch(); }} backLabel={back.label} onBack={back.back} /></Instrument360Page>;
+  if (falha) return <Instrument360Page><InstrumentPageState kind="error" title="Não foi possível carregar o programa" message={mensagemDaLeitura(falha)} onRetry={() => { void programasQ.refetch(); void entregasQ.refetch(); }} backLabel={back.label} onBack={back.back} /></Instrument360Page>;
   if (!prog) return <Instrument360Page><InstrumentPageState kind="notFound" title="Programa não encontrado" message="O endereço não corresponde a nenhum programa do cadastro (Ajustes › Gestão › Programas)." backLabel={back.label} onBack={back.back} /></Instrument360Page>;
 
   const aEntregar = (e: EntregaFiscalizacao) => e.responsavel === 'SFC' && !foiEntregue(e);
@@ -59,6 +60,9 @@ export const FiscalizacaoPrograma360Page: React.FC = () => {
   const benefs = [...agrupar(todos, chaveDoBeneficiario).entries()].map(([k, l]) => ({ value: k, label: rotuloDoBeneficiario(l[0]).principal, count: l.length })).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
   const grupos: GrupoDeItens[] = [...agrupar(es, (e) => e.contractKey).entries()].map(([k, l]) => ({ chave: k, contrato: contratos.find((x) => x.contractKey === k), es: l }));
   const ativos = Boolean(uf || benef);
+  // Programa sem itens: sem cartões nem trilho zerados, só uma mensagem (e o botão "Incluir itens no programa" no topo).
+  const vazio = todos.length === 0;
+  const podeIncluir = podeCadastrar && prog.ativo;
 
   return (
     <Instrument360Page>
@@ -71,41 +75,51 @@ export const FiscalizacaoPrograma360Page: React.FC = () => {
           identifiersTestId="fisc-prog-360-ids"
           title={prog.nome}
           eyebrow={['Programa', prog.unidadeSigla].filter(Boolean).join(' · ')}
-          subtitle={todos.length ? `${qtdTexto(r.unidades, 'unidade', 'unidades')} para ${qtdTexto(new Set(todos.map(chaveDoBeneficiario)).size, 'beneficiário', 'beneficiários')} em ${qtdTexto(ufsDe(todos).length, 'UF', 'UFs')}` : 'Nenhum item no programa ainda.'}
+          subtitle={vazio ? undefined : `${qtdTexto(r.unidades, 'unidade', 'unidades')} para ${qtdTexto(new Set(todos.map(chaveDoBeneficiario)).size, 'beneficiário', 'beneficiários')} em ${qtdTexto(ufsDe(todos).length, 'UF', 'UFs')}`}
           notice={prog.ativo ? undefined : <NoticeBar tone="info" testId="fisc-prog-360-inativo">Programa inativo: não aparece nas listas da Fiscalização. Para incluir itens, ative em Ajustes › Gestão › Programas.</NoticeBar>}
-          actions={podeCadastrar && prog.ativo ? <AppButton size="sm" variant="secondary" onClick={() => setIncluindo(true)} data-testid="fisc-prog-360-incluir">Incluir itens no programa</AppButton> : undefined}
+          actions={podeIncluir ? <AppButton size="sm" variant="secondary" onClick={() => setIncluindo(true)} data-testid="fisc-prog-360-incluir">Incluir itens no programa</AppButton> : undefined}
         >
-          <div data-testid="fisc-prog-360-indicadores">
-            <HealthTileGrid columns={4}>
-              <HealthTile label="Entregue" value={`${pct(r.entregues, r.acompanhadas)}%`} hint={`${numero(r.entregues)} de ${numero(r.acompanhadas)} unidades${r.area ? ` · ${numero(r.area)} com a área requisitante, fora do %` : ''}`} onClick={() => setSeg('ENTREGUES')} testId="fisc-prog-360-entregue" />
-              <HealthTile label="A entregar" value={numero(faltam.reduce((t, e) => t + e.quantidade, 0))} hint={faltam.length ? `unidades em ${qtdTexto(faltam.length, 'item', 'itens')}` : 'nada a entregar'} compact onClick={() => setSeg('A_ENTREGAR')} testId="fisc-prog-360-a-entregar" />
-              <HealthTile label="Prazo vencido" value={String(r.vencidas)} hint={r.vencidas ? (r.vencidas === 1 ? 'item' : 'itens') : r.proxima ? `próximo: ${r.proxima.texto.toLowerCase()}` : 'nenhum item a entregar'} tone={r.vencidas ? 'CRITICA' : undefined} compact onClick={() => setSeg('A_ENTREGAR')} testId="fisc-prog-360-vencidos" />
-              <HealthTile label="Contratos" value={String(contratosDe(todos).length)} hint={[...new Set(todos.map((e) => e.fornecedor ?? ''))].filter(Boolean).slice(0, 2).join(' · ')} compact testId="fisc-prog-360-contratos" />
-            </HealthTileGrid>
-          </div>
+          {!vazio && (
+            <div data-testid="fisc-prog-360-indicadores">
+              <HealthTileGrid columns={4}>
+                <HealthTile label="Entregue" value={`${pct(r.entregues, r.acompanhadas)}%`} hint={`${numero(r.entregues)} de ${numero(r.acompanhadas)} unidades${r.area ? ` · ${numero(r.area)} com a área requisitante, fora do %` : ''}`} onClick={() => setSeg('ENTREGUES')} testId="fisc-prog-360-entregue" />
+                <HealthTile label="A entregar" value={numero(faltam.reduce((t, e) => t + e.quantidade, 0))} hint={faltam.length ? `unidades em ${qtdTexto(faltam.length, 'item', 'itens')}` : 'nada a entregar'} compact onClick={() => setSeg('A_ENTREGAR')} testId="fisc-prog-360-a-entregar" />
+                <HealthTile label="Prazo vencido" value={String(r.vencidas)} hint={r.vencidas ? (r.vencidas === 1 ? 'item' : 'itens') : r.proxima ? `próximo: ${r.proxima.texto.toLowerCase()}` : 'nenhum item a entregar'} tone={r.vencidas ? 'CRITICA' : undefined} compact onClick={() => setSeg('A_ENTREGAR')} testId="fisc-prog-360-vencidos" />
+                <HealthTile label="Contratos" value={String(contratosDe(todos).length)} hint={[...new Set(todos.map((e) => e.fornecedor ?? ''))].filter(Boolean).slice(0, 2).join(' · ')} compact testId="fisc-prog-360-contratos" />
+              </HealthTileGrid>
+            </div>
+          )}
         </Instrument360Hero>
       </Instrument360Head>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem 0' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem 1rem' }}>
-          <CarteiraDetailLabel>Itens do programa, por contrato</CarteiraDetailLabel>
-          <CarteiraSegmentTabs<SegItens>
-            testIdPrefix="fisc-prog-360-seg"
-            ariaLabel="Quais itens mostrar"
-            active={segAtivo}
-            onSelect={setSeg}
-            segments={[
-              { id: 'A_ENTREGAR', label: 'A entregar', count: filtrados.filter((e) => noSeg(e, 'A_ENTREGAR')).length, dot: 'var(--primary)' },
-              { id: 'ENTREGUES', label: 'Entregues', count: filtrados.filter((e) => noSeg(e, 'ENTREGUES')).length, dot: 'var(--color-success)' },
-              { id: 'TODOS', label: 'Todos', count: filtrados.length }
-            ]}
-          />
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
-          <CarteiraFilterButton label="Beneficiário" value={benef} emptyValue="" options={benefs} onChange={setBenef} testId="fisc-prog-360-filtro-beneficiario" />
-          <CarteiraFilterButton label="UF" value={uf} emptyValue="" options={ufsDe(todos).map((u) => ({ value: u, label: u, count: todos.filter((e) => e.uf === u).length }))} onChange={setUf} testId="fisc-prog-360-filtro-uf" />
-          {ativos && <ActionButton action="limparFiltros" size="sm" onClick={() => { setUf(''); setBenef(''); }} data-testid="fisc-prog-360-limpar" />}
-        </div>
-        <ItensPorContrato grupos={grupos} abrir={setAberto} testId="fisc-prog-360-itens" vazio={todos.length ? 'Nenhum item com esses filtros.' : 'Nenhum item no programa ainda. Use "Incluir itens no programa".'} comBeneficiario semPrograma />
+        {vazio ? (
+          <NoticeBar tone="info" testId="fisc-prog-360-vazio">
+            {podeIncluir ? 'Nenhum item no programa ainda. Use "Incluir itens no programa", no topo da tela.' : 'Nenhum item no programa ainda.'}
+          </NoticeBar>
+        ) : (
+          <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem 1rem' }}>
+              <CarteiraDetailLabel>Itens do programa, por contrato</CarteiraDetailLabel>
+              <CarteiraSegmentTabs<SegItens>
+                testIdPrefix="fisc-prog-360-seg"
+                ariaLabel="Quais itens mostrar"
+                active={segAtivo}
+                onSelect={setSeg}
+                segments={[
+                  { id: 'A_ENTREGAR', label: 'A entregar', count: filtrados.filter((e) => noSeg(e, 'A_ENTREGAR')).length, dot: 'var(--primary)' },
+                  { id: 'ENTREGUES', label: 'Entregues', count: filtrados.filter((e) => noSeg(e, 'ENTREGUES')).length, dot: 'var(--color-success)' },
+                  { id: 'TODOS', label: 'Todos', count: filtrados.length }
+                ]}
+              />
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+              <CarteiraFilterButton label="Beneficiário" value={benef} emptyValue="" options={benefs} onChange={setBenef} testId="fisc-prog-360-filtro-beneficiario" />
+              <CarteiraFilterButton label="UF" value={uf} emptyValue="" options={ufsDe(todos).map((u) => ({ value: u, label: u, count: todos.filter((e) => e.uf === u).length }))} onChange={setUf} testId="fisc-prog-360-filtro-uf" />
+              {ativos && <ActionButton action="limparFiltros" size="sm" onClick={() => { setUf(''); setBenef(''); }} data-testid="fisc-prog-360-limpar" />}
+            </div>
+            <ItensPorContrato grupos={grupos} abrir={setAberto} testId="fisc-prog-360-itens" vazio="Nenhum item com esses filtros." comBeneficiario semPrograma />
+          </>
+        )}
       </div>
       {aberto && <JanelaDoItem e={aberto} onClose={() => setAberto(null)} />}
       {incluindo && <IncluirItensNoProgramaModal programa={prog} contratos={contratos} entregas={entregas} onClose={() => setIncluindo(false)} />}
