@@ -14,7 +14,8 @@ import { chromium } from '@playwright/test';
  * Uso: node e2e/inventario-telas.mjs [perfil,perfil] [desktop|celular|ambos]
  */
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
-const OUT = path.join('.claude', 'relatorios', 'auditoria-telas');
+const OUT = process.env.INV_OUT ?? path.join('.claude', 'relatorios', 'auditoria-telas');
+const AUTH = process.env.INV_AUTH ?? path.join('e2e', '.auth');
 const TODOS = ['coordenador', 'gestor', 'gestor-saldos', 'emendas', 'consulta'];
 const perfis = (process.argv[2] ?? TODOS.join(',')).split(',').filter((p) => TODOS.includes(p));
 const modo = process.argv[3] ?? 'padrao';
@@ -137,7 +138,7 @@ function medir() {
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 
 async function rodarPerfil(browser, perfil, vpNome, rotas) {
-  const estado = path.join('e2e', '.auth', `${perfil}.json`);
+  const estado = path.join(AUTH, `${perfil}.json`);
   const vp = VIEWPORTS[vpNome];
   const ctx = await browser.newContext({
     storageState: estado, viewport: { width: vp.width, height: vp.height }, isMobile: vp.isMobile, hasTouch: vp.hasTouch,
@@ -235,14 +236,14 @@ async function rodarPerfil(browser, perfil, vpNome, rotas) {
 }
 
 /** Descobre as chaves das telas de detalhe clicando na 1ª linha da lista, como coordenador. */
-async function descobrirDetalhes(browser) {
-  const estado = path.join('e2e', '.auth', 'coordenador.json');
+async function descobrirDetalhes(browser, so) {
+  const estado = path.join(AUTH, 'coordenador.json');
   if (!fs.existsSync(estado)) return [];
   const ctx = await browser.newContext({ storageState: estado, viewport: { width: 1440, height: 900 }, baseURL: BASE });
   const page = await ctx.newPage();
   await page.route(/\/rest\/v1\/(?!rpc\/)/, (r) => (['GET', 'HEAD'].includes(r.request().method()) ? r.continue() : r.fulfill({ status: 403, body: '{}' })));
   const achadas = [];
-  for (const [nome, lista, padrao] of DESCOBRIR) {
+  for (const [nome, lista, padrao] of DESCOBRIR.filter(([n]) => !so || so.includes(n))) {
     try {
       await page.goto(lista, { waitUntil: 'domcontentloaded' });
       await assentar(page);
@@ -263,14 +264,14 @@ async function descobrirDetalhes(browser) {
 
 try { await fetch(BASE); } catch { console.error(`Nada respondeu em ${BASE}. Suba o sistema antes.`); process.exit(1); }
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const detalhes = process.env.INV_SO ? [] : await descobrirDetalhes(browser);
 const so = process.env.INV_SO?.split(',');
+const detalhes = await descobrirDetalhes(browser, so);
 const rotas = [...ROTAS, ...detalhes].filter(([nome]) => !so || so.includes(nome));
 fs.mkdirSync(OUT, { recursive: true });
 const arqJson = path.join(OUT, 'inventario.json');
 const todos = fs.existsSync(arqJson) ? JSON.parse(fs.readFileSync(arqJson, 'utf8')).filter((r) => !perfis.includes(r.perfil)) : [];
 for (const perfil of perfis) {
-  if (!fs.existsSync(path.join('e2e', '.auth', `${perfil}.json`))) { console.log(`Sem sessão de ${perfil}; pulando.`); continue; }
+  if (!fs.existsSync(path.join(AUTH, `${perfil}.json`))) { console.log(`Sem sessão de ${perfil}; pulando.`); continue; }
   for (const vp of viewportsDo(perfil)) {
     todos.push(...(await rodarPerfil(browser, perfil, vp, rotas)));
     fs.writeFileSync(arqJson, JSON.stringify({ geradoEm: new Date().toISOString(), rotas, telas: todos }.telas, null, 1));
