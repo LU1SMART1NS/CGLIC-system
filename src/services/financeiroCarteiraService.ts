@@ -408,7 +408,8 @@ async function lerSaldosTesouro(): Promise<Map<string, SaldoTesouroEmpenho>> {
   return mapa;
 }
 
-export async function fetchEmpenhosCarteira(faturas: FaturaCarteira[]): Promise<EmpenhoCarteiraRow[]> {
+/** As leituras dos empenhos da carteira, sem as faturas: saem junto com as faturas, não depois delas. */
+export async function fetchBaseDosEmpenhos() {
   const [empenhos, vinculos, faturaEmpenhos, consultados, classificacao, tesouro] = await Promise.all([
     lerTudo<EmpenhoResumoDb>(
       'v_empenhos_resumo',
@@ -423,12 +424,23 @@ export async function fetchEmpenhosCarteira(faturas: FaturaCarteira[]): Promise<
     lerTudo<{ id: string; plano_interno: string | null; natureza_despesa: string | null }>('empenhos', 'id, plano_interno, natureza_despesa', 'id'),
     lerSaldosTesouro()
   ]);
+  return { empenhos, vinculos, faturaEmpenhos, consultados, classificacao, tesouro };
+}
+export type BaseDosEmpenhos = Awaited<ReturnType<typeof fetchBaseDosEmpenhos>>;
+
+/** Empenhos da carteira com o pago somado pelas faturas com OB. */
+export function montarEmpenhosDaBase(base: BaseDosEmpenhos, faturas: FaturaCarteira[]): EmpenhoCarteiraRow[] {
+  const { empenhos, vinculos, faturaEmpenhos, consultados, classificacao, tesouro } = base;
   const porId = new Map(classificacao.map((c) => [String(c.id), c]));
   return montarEmpenhosCarteira(empenhos, vinculos, faturaEmpenhos, faturas, new Set(consultados.map((c) => c.contract_key)), tesouro).map((r) => ({
     ...r,
     planoInterno: porId.get(r.empenhoId)?.plano_interno ?? null,
     naturezaDespesa: porId.get(r.empenhoId)?.natureza_despesa ?? null
   }));
+}
+
+export async function fetchEmpenhosCarteira(faturas: FaturaCarteira[]): Promise<EmpenhoCarteiraRow[]> {
+  return montarEmpenhosDaBase(await fetchBaseDosEmpenhos(), faturas);
 }
 
 // -----------------------------------------------------------------------------------------------------

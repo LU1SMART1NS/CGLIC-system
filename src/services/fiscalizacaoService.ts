@@ -323,14 +323,29 @@ export interface MovimentoEntrega {
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 /**
- * Entregas de um contrato ou de todos (RPC fisc_entregas_lista). Lidas de mil em mil, ordenadas pelo id: sem isso o
+ * As mesmas linhas de fisc_entregas_lista num único JSON (migration 328): a função é plpgsql e o banco refazia a conta
+ * inteira a cada página de mil (5 páginas de ~1,1 s por tela). Devolve null se a migration ainda não foi aplicada,
+ * para a leitura em páginas assumir.
+ */
+async function lerEntregasNumaLeitura(contractKey: string | null): Promise<unknown[] | null> {
+  const { data, error } = await cliente().rpc('fisc_entregas_lista_json', { p_contrato: contractKey });
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883' || /Could not find the function/i.test(error.message ?? '')) return null;
+    throw error;
+  }
+  return Array.isArray(data) ? data : [];
+}
+
+/**
+ * Entregas de um contrato ou de todos (RPC fisc_entregas_lista_json; em páginas pela fisc_entregas_lista enquanto a
+ * migration 328 não estiver no banco). Lidas de mil em mil, ordenadas pelo id: sem isso o
  * PostgREST cortava em 1.000 das 4.005 linhas e os itens dos programas (e de vários contratos) sumiam das telas.
  */
 export async function fetchEntregasFiscalizacao(contractKey?: string | null): Promise<EntregaFiscalizacao[]> {
   try {
-    const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    const linhas = (await lerEntregasNumaLeitura(contractKey ?? null)) ?? (await lerTodasAsPaginas<unknown>((de, ate) =>
       cliente().rpc('fisc_entregas_lista', { p_contrato: contractKey ?? null }).order('id').range(de, ate),
-    );
+    ));
     return linhas.map(linhaParaEntrega);
   } catch (error) {
     throw mapPostgresErrorToAppError(error);

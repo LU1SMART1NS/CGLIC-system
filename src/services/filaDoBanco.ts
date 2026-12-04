@@ -72,6 +72,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'fisc_entregas_das_emendas',
   'fisc_entregas_do_pedido',
   'fisc_entregas_lista',
+  'fisc_entregas_lista_json',
   'fisc_entregas_para_pagamento',
   'fisc_envio_pagamento_dias',
   'fisc_itens_da_ata_do_contrato',

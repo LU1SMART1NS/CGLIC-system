@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { useQuery, useQueryClient, type QueryClient, type QueryFunctionContext } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchArpsWithItemsFromDb, fetchAtaWithItemsFromDb } from '../services/dbCacheService';
 import { sementeDaCarteira } from './sementeDaCarteira';
-import { COLUNAS_SALDO_CARTEIRA, fetchArpItemSaldosFromDb } from '../services/dashboardService';
+import { fetchArpItemSaldosFromDb } from '../services/dashboardService';
 import { fetchArpItemContractLinksByAta, enrichContractLinks } from '../services/arpContractLinkService';
 import { useContratosPorChave } from './useContratosPorChave';
 import type { ArpRecord, ArpItemRecord } from '../types';
@@ -116,52 +116,28 @@ export function useAta(ataKey?: string, uasg?: string) {
   };
 }
 
-/**
- * Saldos por item de todas as Atas da UASG, só com as colunas das carteiras (COLUNAS_SALDO_CARTEIRA).
- * Fica sob o prefixo 'ata-item-saldos': quem invalida o saldo invalida também este cache.
- * Se a leitura falhar, a consulta fica em erro (isError) em vez de devolver uma lista vazia.
- */
-export function getCarteiraSaldosQueryOptions(uasg?: string) {
-  const cleanUasg = (uasg || '').trim();
-  return {
-    queryKey: ['ata-item-saldos', cleanUasg, 'carteira'] as const,
-    // O saldo completo (painel, saldo de uma ata) já no cache e ainda válido tem estas colunas: não lê de novo.
-    queryFn: (ctx?: Pick<QueryFunctionContext, 'client'>) => {
-      const completo = ctx?.client ? saldoCompletoValido(ctx.client, cleanUasg) : undefined;
-      return completo ? Promise.resolve(completo.map(soColunasDaCarteira)) : fetchArpItemSaldosFromDb(cleanUasg, COLUNAS_SALDO_CARTEIRA);
-    },
-    enabled: Boolean(cleanUasg),
-    staleTime: SALDO_STALE_MS
-  };
-}
-
 const SALDO_STALE_MS = 5 * 60 * 1000;
 
 /**
- * Saldo dos itens com todas as colunas (v_arp_item_saldo_detalhado). Mesma chave do saldo de uma ata e do painel: as
- * duas leituras são uma só.
+ * Saldo dos itens de todas as Atas da UASG, com todas as colunas (v_arp_item_saldo_detalhado), sob a chave
+ * ['ata-item-saldos', uasg]: quem invalida o saldo invalida este cache. Carteiras, painel e telas 360 usam esta mesma
+ * leitura. Antes a carteira pedia só as suas colunas numa chave à parte e o painel pedia todas de novo: duas leituras
+ * por UASG na mesma tela (4.372 das chamadas ao banco até 04/12/2026). Todas as colunas custam quase o mesmo
+ * (0,5 s contra 0,4 s na 200331, medido em 04/12/2026), então uma leitura só sai mais barata.
+ * Se a leitura falhar, a consulta fica em erro (isError) em vez de devolver uma lista vazia.
  */
 export function getSaldosCompletosQueryOptions(uasg?: string) {
   const cleanUasg = (uasg || '').trim();
   return {
     queryKey: ['ata-item-saldos', cleanUasg] as const,
     queryFn: () => fetchArpItemSaldosFromDb(cleanUasg),
+    enabled: Boolean(cleanUasg),
     staleTime: SALDO_STALE_MS
   };
 }
 
-/** O saldo completo da UASG no cache, se ainda válido (lido há menos de SALDO_STALE_MS e não invalidado). */
-export function saldoCompletoValido(client: QueryClient, uasg: string): any[] | undefined {
-  const estado = client.getQueryState<any[]>(getSaldosCompletosQueryOptions(uasg).queryKey);
-  if (!estado?.data || estado.isInvalidated || Date.now() - estado.dataUpdatedAt >= SALDO_STALE_MS) return undefined;
-  return estado.data;
-}
-
-function soColunasDaCarteira(linha: Record<string, unknown>): Record<string, unknown> {
-  const resultado: Record<string, unknown> = {};
-  for (const coluna of COLUNAS_SALDO_CARTEIRA) resultado[coluna] = linha[coluna];
-  return resultado;
-}
+/** O mesmo saldo das carteiras (ver getSaldosCompletosQueryOptions): mantido pelo nome que as carteiras usam. */
+export const getCarteiraSaldosQueryOptions = getSaldosCompletosQueryOptions;
 
 export function useAllAtaItemSaldos(uasg?: string, { enabled = true }: { enabled?: boolean } = {}) {
   const opcoes = getCarteiraSaldosQueryOptions(uasg);
