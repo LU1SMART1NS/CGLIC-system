@@ -44,22 +44,18 @@ describe('painel e telas leem pela mesma chave (18/11/2026)', () => {
     expect([leituras.avisos, leituras.alocacoes, leituras.saldo.length]).toEqual([1, 1, 1]);
   });
 
-  it('o saldo só com as colunas da carteira sai do saldo completo já lido, sem nova consulta', async () => {
-    await client.fetchQuery(getSaldosCompletosQueryOptions('200331'));
+  it('carteira e painel são uma leitura só do saldo, em qualquer ordem (04/12/2026)', async () => {
     const carteira = await client.fetchQuery(getCarteiraSaldosQueryOptions('200331'));
-    expect(leituras.saldo).toHaveLength(1);
-    expect(carteira[0]).toMatchObject({ numero_ata: '00010/2024', quantidade_homologada: 10 });
-    expect(carteira[0]).not.toHaveProperty('descricao_item');
+    expect(await fontesDoPainelNoCache(client).saldoItens('200331')).toBe(carteira);
+    await client.fetchQuery(getSaldosCompletosQueryOptions('200331'));
+    expect(leituras.saldo).toEqual([{ uasg: '200331', colunas: undefined }]);
   });
 
-  it('sem o completo no cache, ou com ele invalidado, a carteira lê as colunas dela', async () => {
-    await client.fetchQuery(getCarteiraSaldosQueryOptions('200331'));
-    expect(leituras.saldo.at(-1)?.colunas?.length).toBeGreaterThan(0);
-
-    await client.fetchQuery(getSaldosCompletosQueryOptions('200330'));
-    await client.invalidateQueries({ queryKey: ['ata-item-saldos'] });
-    leituras.saldo = [];
+  it('com o saldo invalidado, a próxima tela lê de novo uma vez', async () => {
     await client.fetchQuery(getCarteiraSaldosQueryOptions('200330'));
-    expect(leituras.saldo.map((l) => Boolean(l.colunas?.length))).toEqual([true]);
+    await client.invalidateQueries({ queryKey: ['ata-item-saldos'] });
+    await client.fetchQuery(getSaldosCompletosQueryOptions('200330'));
+    await client.fetchQuery(getCarteiraSaldosQueryOptions('200330'));
+    expect(leituras.saldo).toHaveLength(2);
   });
 });
