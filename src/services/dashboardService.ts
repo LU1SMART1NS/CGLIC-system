@@ -1863,6 +1863,10 @@ export async function fetchManagementDashboardData(
   const lerSemUasg = <T,>(nome: string, rotulo: string, buscar: () => Promise<T>, vazio: T) =>
     lerFonte(`todas:${nome}`, rotulo, lerUmaVez(nome, buscar), vazio, falhas);
 
+  // Os ciclos de pagamento dependem só dos contratos: saem assim que eles chegam, sem esperar as demais leituras
+  // (medição de 04/12/2026: esperavam os empenhos e fechavam o painel ~3 s depois).
+  const contratosLidos = ler('contratos', 'contratos', () => (cache ? cache.contratos(cleanUasg) : fetchContratosParaTela(cleanUasg)), [] as ContractDashboardRecord[]);
+  const ciclosLidos = contratosLidos.then((lista) => ler('ciclos', 'ciclos de pagamento', () => fetchAllPaymentCyclesForDashboard(lista), [] as PaymentFollowUpCycle[]));
   const [
     contracts,
     arpsRes,
@@ -1883,7 +1887,7 @@ export async function fetchManagementDashboardData(
     registradoAcimaDecididos,
     contratosExecutados
   ] = await Promise.all([
-    ler('contratos', 'contratos', () => (cache ? cache.contratos(cleanUasg) : fetchContratosParaTela(cleanUasg)), [] as ContractDashboardRecord[]),
+    contratosLidos,
     ler('arps', 'atas (ARPs)', () => (cache ? cache.atas(cleanUasg) : fetchArpsFromDb(cleanUasg)), { arps: [], syncInfo: { isCachedInDb: false } }),
     // Rótulos iguais aos das leituras da tela (ROTULO_GESTORES_CONTRATOS, ROTULO_AVISOS_RESOLVIDOS): a faixa junta numa linha.
     ler('gestores', 'gestores dos contratos', () => (cache ? cache.gestores(cleanUasg) : fetchAllContractManagers(cleanUasg)), {} as Record<string, ContractManager>),
@@ -1906,7 +1910,7 @@ export async function fetchManagementDashboardData(
   // Marca nos saldos os itens que já têm unidade alocada (pendência de contratado sem unidade, migration 103).
   const arpItemsSaldoComAlocacao = arpItemsSaldo.map((r: any) => ({ ...r, tem_alocacao: itensComAlocacao.has(r.item_key) }));
 
-  const paymentCycles = await ler('ciclos', 'ciclos de pagamento', () => fetchAllPaymentCyclesForDashboard(contracts), [] as PaymentFollowUpCycle[]);
+  const paymentCycles = await ciclosLidos;
 
   const readModel = buildManagementDashboardReadModel({
     uasg: cleanUasg,
@@ -2044,35 +2048,42 @@ export async function fetchEmpenhosResumoFromDb(): Promise<any[]> {
   const db = supabase;
   const PAGINA = 1000;
 
-  const allEmpenhos: any[] = [];
-  for (let from = 0; ; from += PAGINA) {
-    const { data, error } = await db
-      .from('v_empenhos_resumo')
-      .select(COLUNAS_EMPENHOS_PAINEL.join(','))
-      .order('empenho_id', { ascending: true })
-      .range(from, from + PAGINA - 1);
-    if (error) throw new Error(`Não foi possível ler os empenhos: ${error.message}`);
-    allEmpenhos.push(...(data ?? []));
-    if (!data || data.length < PAGINA) break;
-  }
-  if (allEmpenhos.length === 0) return [];
-
-  const linksByEmpenho = new Map<string, string[]>();
-  for (let from = 0; ; from += PAGINA) {
-    const { data: links, error } = await db
-      .from('contrato_empenhos')
-      .select('empenho_id, contract_key')
-      .order('id', { ascending: true })
-      .range(from, from + PAGINA - 1);
-    if (error) throw new Error(`Não foi possível ler os vínculos dos empenhos aos contratos: ${error.message}`);
-    for (const l of links ?? []) {
-      const key = String(l.empenho_id);
-      const lista = linksByEmpenho.get(key) ?? [];
-      if (l.contract_key && !lista.includes(l.contract_key)) lista.push(l.contract_key);
-      linksByEmpenho.set(key, lista);
+  // As duas leituras saem juntas (antes os vínculos esperavam a última página dos empenhos).
+  const lerEmpenhos = async () => {
+    const lista: any[] = [];
+    for (let from = 0; ; from += PAGINA) {
+      const { data, error } = await db
+        .from('v_empenhos_resumo')
+        .select(COLUNAS_EMPENHOS_PAINEL.join(','))
+        .order('empenho_id', { ascending: true })
+        .range(from, from + PAGINA - 1);
+      if (error) throw new Error(`Não foi possível ler os empenhos: ${error.message}`);
+      lista.push(...(data ?? []));
+      if (!data || data.length < PAGINA) break;
     }
-    if (!links || links.length < PAGINA) break;
-  }
+    return lista;
+  };
+  const lerVinculos = async () => {
+    const porEmpenho = new Map<string, string[]>();
+    for (let from = 0; ; from += PAGINA) {
+      const { data: links, error } = await db
+        .from('contrato_empenhos')
+        .select('empenho_id, contract_key')
+        .order('id', { ascending: true })
+        .range(from, from + PAGINA - 1);
+      if (error) throw new Error(`Não foi possível ler os vínculos dos empenhos aos contratos: ${error.message}`);
+      for (const l of links ?? []) {
+        const key = String(l.empenho_id);
+        const lista = porEmpenho.get(key) ?? [];
+        if (l.contract_key && !lista.includes(l.contract_key)) lista.push(l.contract_key);
+        porEmpenho.set(key, lista);
+      }
+      if (!links || links.length < PAGINA) break;
+    }
+    return porEmpenho;
+  };
+  const [allEmpenhos, linksByEmpenho] = await Promise.all([lerEmpenhos(), lerVinculos()]);
+  if (allEmpenhos.length === 0) return [];
 
   return allEmpenhos.map((item: any) => {
     const contractKeys = linksByEmpenho.get(String(item.empenho_id || '')) || [];
