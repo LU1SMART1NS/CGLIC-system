@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { avancarDe, ETAPA_DO_MENU, etapaLiberadaDoMenu, zerarEtapasDoMenu } from '../useTelaCarregada';
+import { avancarDe, ETAPA_DO_MENU, etapaLiberadaDoMenu, posicaoDaEtapa, zerarEtapasDoMenu } from '../useTelaCarregada';
 
 describe('etapas dos números do menu', () => {
   beforeEach(() => zerarEtapasDoMenu());
@@ -27,6 +27,12 @@ describe('etapas dos números do menu', () => {
 
   it('para na última etapa', () => {
     for (let i = -1; i < 10; i++) avancarDe(i);
-    expect(etapaLiberadaDoMenu()).toBe(ETAPA_DO_MENU.carteira);
+    expect(etapaLiberadaDoMenu()).toBe(ETAPA_DO_MENU.carteira + 1);
+  });
+
+  it('com o Com você na tela, a carteira sai primeiro e as demais andam uma casa', () => {
+    expect(posicaoDaEtapa(ETAPA_DO_MENU.carteira, true)).toBe(0);
+    expect([ETAPA_DO_MENU.financeiro, ETAPA_DO_MENU.vinculos, ETAPA_DO_MENU.emendas].map((e) => posicaoDaEtapa(e, true))).toEqual([1, 2, 3]);
+    expect(posicaoDaEtapa(ETAPA_DO_MENU.carteira, false)).toBe(ETAPA_DO_MENU.carteira);
   });
 });

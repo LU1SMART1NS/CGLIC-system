@@ -53,6 +53,7 @@ import { enviosParaContratar } from '../../utils/emendasCcga';
 import { contarFaixas, criticasPorInstrumento, resumoPorGestor, type InstrumentoNoPainel } from './painelResumo';
 import { formatNumber } from '../../utils/format';
 import { ComVoce, type ItemComVoce } from './ComVoce';
+import { useCarteiraNaFrente } from '../layout/useTelaCarregada';
 import { ROTAS_VINCULACAO } from '../vinculacao/vinculacaoConfig';
 
 type TipoFilter = 'TODOS' | 'ARP' | 'CONTRATO';
@@ -485,6 +486,7 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
   // "Com você" do coordenador (decisão de 11/11/2026): as decisões que são só dele. O gestor já vê só a carteira dele,
   // e as Pendências são o "com você" dele. Escolhido um gestor, o Painel é o daquele gestor: sem o bloco.
   const comVoceVisivel = role === 'admin' && !gestorNome;
+  useCarteiraNaFrente(comVoceVisivel);
   const qtd = (n: number, um: string, varios: string) => `${formatNumber(n)} ${n === 1 ? um : varios}`;
   const comVoce: ItemComVoce[] = [];
   if (comVoceVisivel && (extras.atasSemGestor ?? 0) > 0) {
