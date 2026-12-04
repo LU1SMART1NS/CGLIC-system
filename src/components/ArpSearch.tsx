@@ -365,6 +365,7 @@ export const ArpSearch: React.FC<ArpSearchProps> = ({
           }
         }}
         onResetFilters={handleResetFilters}
+        soAtasAtribuidas={!showGestorFilter}
       />
       )}
       </>

@@ -152,4 +152,12 @@ describe('Ata360Header: itens em risco', () => {
     expect(riscoValor(html)).toBe('0 de 1');
     expect(html).toContain('nenhum acima de 80% consumido');
   });
+
+  it('saldo que não carregou não vira "Sem saldo registrado"', () => {
+    const html = renderToStaticMarkup(
+      <Ata360Header arp={arp} itens={[]} saldos={[]} saldoNaoCarregou linkedContractsCount={0} onOpenActions={vi.fn()} onOpenItens={vi.fn()} onOpenContratos={vi.fn()} />
+    );
+    expect(html).toContain('não carregou');
+    expect(html).not.toContain('Sem saldo registrado');
+  });
 });

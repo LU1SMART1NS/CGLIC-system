@@ -289,6 +289,15 @@ describe('ContractsRoute & Componentes — FASE 9-F: Carteira de Contratos', () 
     expect(html).toContain('Ver detalhes do contrato');
   });
 
+  it('5a. pendências carregando ou que não carregaram não viram "—"', () => {
+    const tabela = (situacao: 'carregando' | 'nao-carregou') =>
+      renderToStaticMarkup(
+        <ContractsPortfolioTable rows={toRows(mockContracts)} totalContracts={3} onResetFilters={vi.fn()} situacaoDasPendencias={situacao} />
+      );
+    expect(tabela('carregando')).toContain('carregando…');
+    expect(tabela('nao-carregou')).toContain('não carregou');
+  });
+
   it('5b. mostra a ata de origem ao lado do número: uma ata pelo número, várias pela contagem, nenhuma sem nada', () => {
     const [um, varios, nenhum] = toRows(mockContracts);
     const html = renderToStaticMarkup(

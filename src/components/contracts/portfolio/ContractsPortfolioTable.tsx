@@ -58,6 +58,8 @@ interface ContractsPortfolioTableProps {
   onFilter?: <K extends keyof ContractsPortfolioFilterState>(key: K, value: ContractsPortfolioFilterState[K]) => void;
   /** Abre a confirmação de escopo cumprido (gestor do contrato e coordenador). */
   onConfirmarExecucao?: (row: ContractPortfolioRow) => void;
+  /** Pendências ainda chegando ou que não carregaram: a linha sem pendência não vira "—" nem "nenhuma". */
+  situacaoDasPendencias?: 'carregando' | 'nao-carregou';
 }
 
 const SORT_COLUMNS: Record<string, CarteiraSortColumn<ContractPortfolioRow>> = {
@@ -114,7 +116,8 @@ export const ContractsPortfolioTable: React.FC<ContractsPortfolioTableProps> = (
   canAssign = false,
   destinoSemGestor,
   onFilter,
-  onConfirmarExecucao
+  onConfirmarExecucao,
+  situacaoDasPendencias
 }) => {
   const navigate = useNavigateWithOrigin();
   // A consulta lê as pendências com rótulos "Ver …" (não informa nem indica nada).
@@ -291,6 +294,10 @@ export const ContractsPortfolioTable: React.FC<ContractsPortfolioTableProps> = (
                           {pendencias.length} {pendencias.length === 1 ? 'pendência' : 'pendências'}
                         </span>
                         </CarteiraCellFilter>
+                      ) : situacaoDasPendencias ? (
+                        <span data-testid={`contracts-pendencias-${situacaoDasPendencias}-${contractKey}`} style={{ color: '#64748b', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                          {situacaoDasPendencias === 'carregando' ? 'carregando…' : 'não carregou'}
+                        </span>
                       ) : (
                         <span style={{ color: '#94a3b8' }}>—</span>
                       )}
@@ -363,7 +370,13 @@ export const ContractsPortfolioTable: React.FC<ContractsPortfolioTableProps> = (
                         <div style={{ marginTop: '0.9rem' }}>
                           <CarteiraDetailLabel>Pendências abertas</CarteiraDetailLabel>
                           {pendencias.length === 0 ? (
-                            <div style={{ color: '#64748b', fontSize: '0.8rem' }}>Nenhuma pendência em aberto.</div>
+                            <div style={{ color: '#64748b', fontSize: '0.8rem' }}>
+                              {situacaoDasPendencias === 'carregando'
+                                ? 'Carregando as pendências…'
+                                : situacaoDasPendencias === 'nao-carregou'
+                                  ? 'As pendências não carregaram.'
+                                  : 'Nenhuma pendência em aberto.'}
+                            </div>
                           ) : (
                             <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', overflowX: 'auto' }}>
                               <table className="carteira-stack" style={{ width: '100%', borderCollapse: 'collapse' }}>
