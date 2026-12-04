@@ -296,6 +296,8 @@ export const EmendasPedidosPage: React.FC = () => {
       // O que foi pedido e para quem: uma linha por item ("10× Carabina 5,56 mm → PMMG"); a ata fica no Pedido 360 e no aviso (decisão de 28/10/2026).
       key: 'linhas',
       header: 'Itens e beneficiários',
+      // No cartão do celular ficam pedido, valor e andamento; os itens ficam no Pedido 360.
+      priority: 'tertiary',
       minWidth: '280px',
       render: (l) => <ItensEBeneficiarios pedido={l} itens={itens} beneficiarios={beneficiarios} />
     },
@@ -303,6 +305,7 @@ export const EmendasPedidosPage: React.FC = () => {
     {
       key: 'captacao',
       header: 'Captação principal',
+      priority: 'tertiary',
       sortValue: ordem.captacao.value,
       sortFirstDir: 'desc',
       render: (l) => <CelulaCaptacao fatias={l.captacao} testId={`emendas-pedido-captacao-${l.id}`} />
