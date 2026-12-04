@@ -1833,6 +1833,9 @@ export interface FontesDoPainelNoCache {
   alocacoes: () => Promise<Array<{ itemKey: string }>>;
 }
 
+/** Rótulo da fonte "saldo dos itens" em `fontesComFalha`: o Início troca as contagens de saldo por "não carregou". */
+export const ROTULO_FONTE_SALDO_ITENS = 'saldo dos itens';
+
 /**
  * 7. Consulta assíncrona consolidada via Supabase / Serviços oficiais (Promise.all)
  */
@@ -1888,7 +1891,7 @@ export async function fetchManagementDashboardData(
     lerSemUasg('planosAtas', 'planos de gestão das atas', fetchAllAtaTaskPlans, {} as Record<string, AtaTaskPlan>),
     lerSemUasg('avisosResolvidos', 'avisos resolvidos e notas deixadas como estão', () => (cache ? cache.avisosResolvidos() : fetchAvisosResolvidos()).then((lista) => new Set(lista.map((a) => a.chave))), new Set<string>()),
     lerSemUasg('empenhos', 'empenhos', fetchEmpenhosResumoFromDb, [] as any[]),
-    ler('saldoItens', 'saldo dos itens', () => (cache ? cache.saldoItens(cleanUasg) : fetchArpItemSaldosFromDb(cleanUasg)), [] as any[]),
+    ler('saldoItens', ROTULO_FONTE_SALDO_ITENS, () => (cache ? cache.saldoItens(cleanUasg) : fetchArpItemSaldosFromDb(cleanUasg)), [] as any[]),
     lerSemUasg('alocacao', 'alocação interna dos itens', () => (cache ? cache.alocacoes().then((lista) => new Set(lista.map((a) => a.itemKey).filter(Boolean))) : fetchItensComAlocacao()), new Set<string>()),
     lerSemUasg('fornecedorPncp', 'atas sem fornecedor no PNCP', fetchRegistrosFornecedorPncp, [] as RegistroFornecedorPncp[]),
     lerSemUasg('prazosAta', 'prazo de entrega das atas', fetchPrazosAConfirmar, [] as PrazoDaAta[]),

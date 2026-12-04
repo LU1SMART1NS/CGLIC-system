@@ -27,16 +27,19 @@ interface GestaoInstrumentosCategoryTabsProps {
   counts: Record<GestaoInstrumentosCategoryTab, number>;
   active: GestaoInstrumentosCategoryTab;
   onSelect: (tab: GestaoInstrumentosCategoryTab) => void;
+  /** Painel ainda lendo: o trilho fica sem números em vez de mostrar 0. */
+  carregando?: boolean;
 }
 
 /** Categorias do Início no mesmo trilho das carteiras. */
 export const GestaoInstrumentosCategoryTabs: React.FC<GestaoInstrumentosCategoryTabsProps> = ({
   counts,
   active,
-  onSelect
+  onSelect,
+  carregando = false
 }) => (
   <CarteiraSegmentTabs
-    segments={TABS.map((tab) => ({ ...tab, count: counts[tab.id] ?? 0 }))}
+    segments={TABS.map((tab) => ({ ...tab, count: carregando ? undefined : counts[tab.id] ?? 0 }))}
     active={active}
     onSelect={onSelect}
     testIdPrefix="instrumentos-tab"

@@ -8,7 +8,7 @@ import { ROTULO_SALDO_ITENS, useAtasPortfolio } from '../../hooks/useAtasPortfol
 import { useCarteiraItens } from '../../hooks/useCarteiraItens';
 import { usePendenciasVinculoAta } from '../atas/distribuicao/usePendenciasVinculoAta';
 import { useDistribuicaoDaCarteira } from '../atas/distribuicao/useDistribuicaoDaCarteira';
-import { contarItensAAlocar, definirContagemExtra } from './contagemExtras';
+import { contarItensAAlocar, definirContagemExtra, definirFalhaDaContagem } from './contagemExtras';
 import { carregarCarteiraParaOMenu } from './cargaDaCarteiraDoMenu';
 import { ETAPA_DO_MENU, useEtapaDoMenu } from '../layout/useTelaCarregada';
 import { ROTULO_GESTORES_ATAS } from '../../hooks/useAssignedManagementScope';
@@ -31,12 +31,19 @@ const CalculoDaCarteira: React.FC<{ contaDistribuicao: boolean }> = ({ contaDist
     definirContagemExtra('contratosAta', isBusy || filaIndisponivel ? null : contratosAta);
     definirContagemExtra('atasSemGestor', isBusy || !contaDistribuicao || gestoresDasAtasFalharam ? null : atasSemGestor);
     definirContagemExtra('gestorDiferente', isBusy || !contaDistribuicao || gestoresDasAtasFalharam || filaIndisponivel ? null : divergencias.length);
+    // Sem número por falha (não por estar contando): o "Com você" diz "não carregou".
+    definirFalhaDaContagem('contratosAta', !isBusy && filaIndisponivel);
+    definirFalhaDaContagem('atasSemGestor', !isBusy && contaDistribuicao && gestoresDasAtasFalharam);
+    definirFalhaDaContagem('gestorDiferente', !isBusy && contaDistribuicao && (gestoresDasAtasFalharam || filaIndisponivel));
   }, [isBusy, filaIndisponivel, gestoresDasAtasFalharam, contratosAta, contaDistribuicao, atasSemGestor, divergencias.length]);
   React.useEffect(
     () => () => {
       definirContagemExtra('contratosAta', null);
       definirContagemExtra('atasSemGestor', null);
       definirContagemExtra('gestorDiferente', null);
+      definirFalhaDaContagem('contratosAta', false);
+      definirFalhaDaContagem('atasSemGestor', false);
+      definirFalhaDaContagem('gestorDiferente', false);
     },
     []
   );

@@ -43,8 +43,36 @@ export function useContagensExtras(): ContagensExtras {
   );
 }
 
+/**
+ * Contagens que ficaram sem número porque uma leitura falhou (não porque ainda estão contando). O menu continua sem
+ * número; o "Com você" do Início diz "não carregou" em vez de "Contando…" sem fim.
+ */
+export type ContagensQueFalharam = Readonly<Partial<Record<keyof ContagensExtras, true>>>;
+let falhas: ContagensQueFalharam = {};
+
+export function definirFalhaDaContagem(chave: keyof ContagensExtras, falhou: boolean) {
+  if (Boolean(falhas[chave]) === falhou) return;
+  const proximas = { ...falhas };
+  if (falhou) proximas[chave] = true;
+  else delete proximas[chave];
+  falhas = proximas;
+  ouvintes.forEach((o) => o());
+}
+
+export function useContagensQueFalharam(): ContagensQueFalharam {
+  return useSyncExternalStore(
+    (ouvinte) => {
+      ouvintes.add(ouvinte);
+      return () => ouvintes.delete(ouvinte);
+    },
+    () => falhas,
+    () => falhas
+  );
+}
+
 /** Para os testes. */
 export function zerarContagensExtras() {
   estado = VAZIO;
+  falhas = {};
   ouvintes.forEach((o) => o());
 }

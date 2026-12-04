@@ -5,6 +5,8 @@ import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Boxes, Check, ClipboardList, LayoutDashboard } from 'lucide-react';
 import { PageContainer } from '../../design-system/components/PageContainer';
 import { PageHeader } from '../../design-system/components/PageHeader';
+import { FontesComFalhaAviso } from '../fonte/FontesComFalhaAviso';
+import { naoCarregou, useLeiturasComFalha } from '../fonte/useLeiturasComFalha';
 import { HeaderRefreshAction } from '../../design-system/components/HeaderRefreshAction';
 import { DataTable, type Column } from '../../design-system/components/DataTable';
 import { StatusBadge, type StatusBadgeVariant } from '../../design-system/components/StatusBadge';
@@ -114,10 +116,12 @@ export const EmendasInicioPage: React.FC = () => {
   const { data: itensLista = [], isLoading: carregandoItens, refetch: recarregarItens } = useItensCaep();
   const { data: autores = [] } = useAutoresEmendas();
   const { consulta: consultaEmpenho, conferencia, diferencas } = useDiferencasDeEmpenho();
-  const { porPedido: credor } = useCredorDiferente();
-  const { data: notasSemPedido = SEM_NOTAS_SEM_PEDIDO, isLoading: carregandoSemPedido } = useNotasSemPedido();
+  const { porPedido: credor, consulta: consultaCredor } = useCredorDiferente();
+  const consultaSemPedido = useNotasSemPedido();
+  const { data: notasSemPedido = SEM_NOTAS_SEM_PEDIDO, isLoading: carregandoSemPedido } = consultaSemPedido;
   // Emendas vistas no SIOP e ainda sem pedido (migration 205): avisam desde o registro.
-  const { data: emendasSiop, isLoading: carregandoEmendas } = useEmendasSiop();
+  const consultaEmendasSiop = useEmendasSiop();
+  const { data: emendasSiop, isLoading: carregandoEmendas } = consultaEmendasSiop;
   const { data: contatosDasEmendas } = useContatosDasEmendas();
   const { abrir: abrirResolvido, dialog: dialogResolvido, porChave: resolvidos, reexibir } = useResolverAviso();
   const hoje = hojeEmBrasilia();
@@ -164,7 +168,18 @@ export const EmendasInicioPage: React.FC = () => {
   const contaSemPedido = contaEmendasSemPedido(emendasSemPedido);
   const { precos } = usePrecosParaEmenda();
   // Só os avisos de entrega (atrasada, no Exército) entram nas pendências; a etapa da entrega fica na lista de Pedidos.
-  const { porLinha: entregas } = useEntregasDasEmendas();
+  const { porLinha: entregas, consulta: consultaEntregas } = useEntregasDasEmendas();
+  // Leituras secundárias: se falham, a faixa diz o que não carregou e as gavetas dizem "não carregou" em vez de "em dia".
+  const leiturasSecundarias = useLeiturasComFalha([
+    { rotulo: 'conferência de empenho', query: consultaEmpenho },
+    { rotulo: 'notas sem pedido', query: consultaSemPedido },
+    { rotulo: 'credor diferente', query: consultaCredor },
+    { rotulo: 'emendas do SIOP', query: consultaEmendasSiop },
+    { rotulo: 'entregas da fiscalização', query: consultaEntregas }
+  ]);
+  const empenhoNaoCarregou = naoCarregou(consultaEmpenho);
+  const semPedidoNaoCarregou = naoCarregou(consultaSemPedido);
+  const siopNaoCarregou = naoCarregou(consultaEmendasSiop);
   const r = useMemo(() => resumoInicioEmendas(pedidos, itensLista, notas, hoje, diferencas, credor, precos, entregas), [pedidos, itensLista, notas, hoje, diferencas, credor, precos, entregas]);
   // Notas sem pedido agrupadas por emenda (migration 211): as notas da mesma emenda vão juntas para o mesmo pedido.
   const semPedidoPorEmenda = useMemo(() => notasSemPedidoPorEmenda(notasSemPedido, resolvidos), [notasSemPedido, resolvidos]);
@@ -340,7 +355,8 @@ export const EmendasInicioPage: React.FC = () => {
     },
     {
       key: 'prazo',
-      header: 'Prazo',
+      // A coluna traz o prazo ou, sem prazo, o que fazer ("anular os itens da ata e voltar à minuta").
+      header: 'O que fazer / prazo',
       minWidth: '160px',
       render: ({ avisos, itemDoAviso }) => <span style={carteiraValor}>{prazoDoAviso(avisos[0], itemDoAviso, hoje)}</span>
     }
@@ -528,7 +544,9 @@ export const EmendasInicioPage: React.FC = () => {
         id: 'emendasSemPedido',
         resumo: carregandoEmendas
           ? undefined
-          : contaSemPedido.total === 0
+          : siopNaoCarregou
+            ? 'não carregou'
+            : contaSemPedido.total === 0
             ? 'em dia'
             : `${plural(contaSemPedido.total, 'emenda', 'emendas')}${contaSemPedido.urgentes ? ` · ${formatNumber(contaSemPedido.urgentes)} ${contaSemPedido.urgentes === 1 ? 'urgente' : 'urgentes'}` : ''}`,
         atencao: contaSemPedido.total > 0
@@ -562,12 +580,12 @@ export const EmendasInicioPage: React.FC = () => {
       },
       {
         id: 'empenhoAConferir',
-        resumo: consultaEmpenho.isLoading ? undefined : aConferir.length === 0 ? 'em dia' : plural(aConferir.length, 'emenda', 'emendas'),
+        resumo: consultaEmpenho.isLoading ? undefined : empenhoNaoCarregou ? 'não carregou' : aConferir.length === 0 ? 'em dia' : plural(aConferir.length, 'emenda', 'emendas'),
         atencao: false
       },
       {
         id: 'notasSemPedido',
-        resumo: carregandoSemPedido ? undefined : semPedido.length === 0 ? 'em dia' : `${plural(semPedido.length, 'nota', 'notas')} · ${formatCurrencyCompact(valorSemPedido)}`,
+        resumo: carregandoSemPedido ? undefined : semPedidoNaoCarregou ? 'não carregou' : semPedido.length === 0 ? 'em dia' : `${plural(semPedido.length, 'nota', 'notas')} · ${formatCurrencyCompact(valorSemPedido)}`,
         atencao: semPedido.length > 0
       },
       {
@@ -600,6 +618,14 @@ export const EmendasInicioPage: React.FC = () => {
         hint={`Os avisos são os mesmos da lista de Pedidos, do mais urgente ao menos urgente. Os prazos de indicação (${avisoIndicacaoDias()} e ${corteIndicacaoDias()} dias antes do fim da ata) ficam em Ajustes › Regras de Alertas.`}
         icon={<LayoutDashboard size={26} color="var(--primary)" aria-hidden="true" />}
         actions={<HeaderRefreshAction onRefresh={recarregar} isRefreshing={isFetching} lastUpdated={dataUpdatedAt || null} dataTestId="emendas-inicio-atualizar" tooltipTitle="Recarregar pedidos, notas e saldo" />}
+      />
+
+      <FontesComFalhaAviso
+        falhas={leiturasSecundarias.falhas}
+        onTentar={() => void leiturasSecundarias.tentarDeNovo()}
+        tentando={leiturasSecundarias.tentando}
+        onde="do Início"
+        testIdPrefix="emendas-inicio-fontes"
       />
 
       <PainelComFaixa
@@ -705,7 +731,7 @@ export const EmendasInicioPage: React.FC = () => {
               onFechar={fecharGaveta}
             >
               {emendasSemPedido.length === 0 ? (
-                <EmptyState title={carregandoEmendas ? 'Carregando…' : 'Nenhuma emenda sem pedido.'} testId="emendas-inicio-sem-pedido-vazio" />
+                <EmptyState title={carregandoEmendas ? 'Carregando…' : siopNaoCarregou ? 'As emendas do SIOP não carregaram.' : 'Nenhuma emenda sem pedido.'} testId="emendas-inicio-sem-pedido-vazio" />
               ) : (
                 <DataTable<EmendaNaLista>
                   testId="emendas-inicio-sem-pedido"
@@ -841,7 +867,7 @@ export const EmendasInicioPage: React.FC = () => {
               onFechar={fecharGaveta}
             >
               {aConferir.length === 0 ? (
-                <EmptyState title={consultaEmpenho.isLoading ? 'Carregando…' : 'Nenhuma emenda esperando nota.'} testId="emendas-inicio-a-conferir-vazio" />
+                <EmptyState title={consultaEmpenho.isLoading ? 'Carregando…' : empenhoNaoCarregou ? 'A conferência de empenho não carregou.' : 'Nenhuma emenda esperando nota.'} testId="emendas-inicio-a-conferir-vazio" />
               ) : (
                 <DataTable<EmendaAConferir>
                   testId="emendas-inicio-a-conferir"
@@ -862,7 +888,7 @@ export const EmendasInicioPage: React.FC = () => {
               onFechar={fecharGaveta}
             >
               {semPedido.length === 0 ? (
-                <EmptyState title={carregandoSemPedido ? 'Carregando…' : 'Toda nota de emenda do ano tem pedido no sistema.'} testId="emendas-inicio-sem-pedido-vazio" />
+                <EmptyState title={carregandoSemPedido ? 'Carregando…' : semPedidoNaoCarregou ? 'As notas sem pedido não carregaram.' : 'Toda nota de emenda do ano tem pedido no sistema.'} testId="emendas-inicio-sem-pedido-vazio" />
               ) : (
                 <DataTable<EmendaSemPedido>
                   testId="emendas-inicio-sem-pedido"
