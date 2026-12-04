@@ -162,7 +162,7 @@ export const ContractSuggestionsPanel: React.FC<ContractSuggestionsPanelProps> =
         title="Sugeridos"
         subtitle="Encontrados nas APIs oficiais e ainda não vinculados a este item. Confirme antes de vincular ou descarte os que não pertencem a ele."
         icon={<Sparkles size={16} />}
-        countBadge={suggestions.length}
+        countBadge={loading || error ? undefined : suggestions.length}
       />
       )}
 

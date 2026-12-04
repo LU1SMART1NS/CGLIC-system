@@ -201,6 +201,14 @@ describe('ItemHero — topo do Item da Ata: indicadores e atualização', () => 
     expect(sem).not.toContain('Atenção');
   });
 
+  it('15a. notas que não carregaram não viram 0; carregando também não', () => {
+    const falha = renderToStaticMarkup(<ItemHero {...baseProps} metrics={{ ...baseProps.metrics, notasAVincular: null }} />);
+    expect(falha).toContain('não carregou');
+    expect(falha).not.toContain('Atenção');
+    const carregando = renderToStaticMarkup(<ItemHero {...baseProps} metrics={{ ...baseProps.metrics, notasAVincular: 0, notasCarregando: true }} />);
+    expect(carregando).toContain('carregando…');
+  });
+
   it('15b. gestor de saldo (sem contratos): some "Notas a vincular" e o saldo não leva à aba de contratos', () => {
     const onGoTo = vi.fn();
     const html = renderToStaticMarkup(<ItemHero {...baseProps} onGoTo={onGoTo} verContratos={false} metrics={{ ...baseProps.metrics, notasAVincular: 3 }} />);

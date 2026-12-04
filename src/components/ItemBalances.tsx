@@ -93,6 +93,7 @@ import { adesoesNoLimite, usadoNoLimite } from '../utils/remanejamentoNaoPartici
 import { AdesoesTab } from './item-balances/AdesoesTab';
 import { EmendasDoItemTab } from './item-balances/EmendasDoItemTab';
 import { formatNumber, formatDate, isGerenciadoraUasg, getContractPncpUrl } from './item-balances/itemBalanceUtils';
+import { formatCnpj } from '../utils/format';
 import { abrirAoClicarNaLinha, CarteiraIdLink } from './carteira/CarteiraRowLink';
 import type { ArpRecord, ArpItemRecord, InternalAllocation, PncpContract, UnidadeItemRecord } from '../types';
 import { STATUS_A_VENCER, formatStatusVigencia } from '../utils/statusVigencia';
@@ -788,7 +789,8 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
           limiteAdesao: totalLimiteAdesao,
           valorFinanceiroDisponivel,
           valorFinanceiroConsumido,
-          notasAVincular: executionSummary.notasAVincular,
+          notasAVincular: leiturasDoEmpenho.some((l) => naoCarregou(l.query)) ? null : executionSummary.notasAVincular,
+          notasCarregando: vinculosLoading,
           quantidadeAlocada: alocacoesComErro ? null : totalAllocatedSum,
           quantidadeTotalAta: item.quantidadeHomologadaItem || totalRegistrado,
           orgaosParticipantes: unidades.length,
@@ -1010,8 +1012,6 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                               <tr>
                                 <th style={{ width: '40px' }}></th>
                                 <th>Número do contrato</th>
-                                <th>Unidade</th>
-                                <th>Fornecedor</th>
                                 <th>Unidades internas</th>
                                 <th>Qtd. contratada</th>
                                 <th>Empenhado</th>
@@ -1042,6 +1042,14 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                                   ? (arp.nomeOrgao || arp.nomeUnidadeGerenciadora || c.orgaoNome)
                                   : (cadastroDoOrgao?.nome || matchedUnit?.nomeUnidade || (c.orgaoNome && !c.orgaoNome.includes('SECRETARIA NACIONAL') ? c.orgaoNome : `Órgão Participante`));
                                 const localDoOrgao = cadastroDoOrgao ? localDaUasg(cadastroDoOrgao) : null;
+                                // Matriz e filial contam como o mesmo fornecedor: compara a raiz do CNPJ (8 primeiros dígitos).
+                                const raizCnpj = (ni: unknown) => String(ni ?? '').replace(/\D/g, '').slice(0, 8);
+                                const raizContrato = raizCnpj(c.niFornecedor);
+                                const raizItem = raizCnpj(item.niFornecedor);
+                                // Sem CNPJ de um dos lados, compara o nome; na dúvida, mostra o fornecedor.
+                                const fornecedorDiferente = raizContrato && raizItem
+                                  ? raizContrato !== raizItem
+                                  : !!c.nomeRazaoSocialFornecedor && c.nomeRazaoSocialFornecedor.trim().toUpperCase() !== String(item.nomeRazaoSocialFornecedor ?? '').trim().toUpperCase();
                                 const qtdDoContrato = c._isOfficialLink && c.contractKey ? quantidadePorContrato.get(c.contractKey) : undefined;
 
                                 return (
@@ -1071,32 +1079,20 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                                         ) : (
                                           displayNumeroContrato
                                         )}
-                                      </td>
-                                      <td data-label="Unidade" style={{ fontSize: '0.85rem' }}>
-                                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                                          {contractUasg && !cadastroDoOrgao ? null : resolvedOrgaoName}
-                                          {contractUasg && !cadastroDoOrgao ? (
-                                            <span style={{ fontSize: '0.75rem', color: 'var(--color-info-text)', fontWeight: 600, background: 'var(--color-info-bg)', padding: '0.1rem 0.35rem', borderRadius: '4px', border: '1px solid var(--color-info-border)' }}>
-                                              UASG: {contractUasg}
-                                            </span>
-                                          ) : null}
-                                        </div>
-                                        {cadastroDoOrgao && (
-                                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }} data-testid={`vinculado-orgao-local-${idx}`}>
-                                            UASG {contractUasg}{localDoOrgao ? ` · ${localDoOrgao}` : ''}
-                                          </div>
-                                        )}
+                                        {/* Unidade e fornecedor já estão no topo: só aparecem quando diferem (contrato de participante, outra empresa). */}
                                         {!isGer && (
-                                          <div style={{ marginTop: '0.25rem' }}>
-                                            <StatusBadge label="Participante" variant="neutral" size="sm" dot={false} />
+                                          <div style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)', whiteSpace: 'normal', marginTop: '0.15rem' }} data-testid={`vinculado-orgao-local-${idx}`}>
+                                            {cadastroDoOrgao || !contractUasg ? resolvedOrgaoName : ''}{contractUasg ? `${cadastroDoOrgao ? ' · ' : ''}UASG ${contractUasg}` : ''}{localDoOrgao ? ` · ${localDoOrgao}` : ''}
+                                            <span style={{ marginLeft: '0.35rem' }}>
+                                              <StatusBadge label="Participante" variant="neutral" size="sm" dot={false} />
+                                            </span>
                                           </div>
                                         )}
-                                      </td>
-                                      <td data-label="Fornecedor" style={{ fontSize: '0.82rem' }}>
-                                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', textTransform: 'uppercase' }}>{c.nomeRazaoSocialFornecedor}</div>
-                                        <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-                                          CNPJ: {c.niFornecedor?.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") || '-'}
-                                        </div>
+                                        {fornecedorDiferente && (
+                                          <div style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)', whiteSpace: 'normal', marginTop: '0.15rem' }} data-testid={`vinculado-fornecedor-${idx}`}>
+                                            {c.nomeRazaoSocialFornecedor}{c.niFornecedor ? ` · CNPJ ${formatCnpj(c.niFornecedor)}` : ''}
+                                          </div>
+                                        )}
                                       </td>
                                       <td data-label="Unidades internas" style={{ fontSize: '0.8rem' }}>
                                         {qtdDoContrato ? (
@@ -1203,7 +1199,7 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                                     
                                     {isExpanded && (
                                       <tr className="carteira-expanded">
-                                        <td colSpan={10} style={{ padding: '0 0 1rem 0', background: '#f8fafc' }}>
+                                        <td colSpan={8} style={{ padding: '0 0 1rem 0', background: '#f8fafc' }}>
                                           <div className="item-expanded-panel" style={{ padding: '1rem', marginLeft: '2.5rem', marginRight: '1rem', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
                                             <ContractEmpenhosPanel
                                               numeroItem={parseInt(String(item.numeroItem), 10)}
@@ -1239,7 +1235,7 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                             </tbody>
                             <tfoot>
                               <tr style={{ background: '#f8fafc', fontWeight: 700 }} data-testid="vinculados-total">
-                                <td colSpan={5} style={{ textAlign: 'right', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Total</td>
+                                <td colSpan={3} style={{ textAlign: 'right', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Total</td>
                                 <td style={{ fontFamily: 'monospace' }}>{formatNumber(executionSummary.contratado)}</td>
                                 <td style={{ fontFamily: 'monospace' }}>{formatNumber(executionSummary.empenhado)}</td>
                                 <td style={{ fontFamily: 'monospace', color: executionSummary.aEmpenhar < 0 ? 'var(--danger)' : undefined }}>

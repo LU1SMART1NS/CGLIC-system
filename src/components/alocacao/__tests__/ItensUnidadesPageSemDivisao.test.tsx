@@ -16,6 +16,8 @@ const linha = (ata: string, extra: Partial<CarteiraItemRow>): CarteiraItemRow =>
   }) as unknown as CarteiraItemRow;
 
 const rows = [linha('00031/2025', { semDivisaoNaAta: true }), linha('00051/2024', { semDivisaoNaAta: false })];
+// Leituras da execução dos itens (vazias = tudo carregou); cada teste pode simular uma falha.
+let leituras: { rotulo: string; query: { data?: unknown; isError: boolean; error: unknown; refetch: () => Promise<unknown> } }[] = [];
 const divisoes = new Map([
   ['00031/2025-200331', { situacao: 'NAO_DIVIDE', fonte: 'PDF' }],
   ['00051/2024-200331', { situacao: 'DIVIDE', fonte: 'PESSOA', marcadoPorNome: 'Fulano', marcadoEm: '2026-11-13T10:00:00Z' }]
@@ -29,12 +31,13 @@ vi.mock('../../../hooks/useAtasPortfolio', () => ({
 }));
 vi.mock('../../../hooks/useCarteiraItens', () => ({
   ROTULOS_CARTEIRA_ITENS: { alocacoes: 'alocações', saldos: 'saldos' },
-  useCarteiraItens: () => ({ rows, unidades: [], isLoading: false, leituras: [] })
+  useCarteiraItens: () => ({ rows, unidades: [], isLoading: false, leituras })
 }));
 vi.mock('../../../hooks/useAtasAMontar', () => ({ useDivisoesDasAtasMontadas: () => new Map() }));
 vi.mock('../AlocarUnidadeModal', () => ({ AlocarUnidadeModal: () => null }));
 vi.mock('../../../hooks/useProgramasDaAlocacao', () => ({ useProgramasDosItens: () => new Map() }));
 vi.mock('../../../hooks/useDivisaoNaAta', () => ({
+  ROTULO_DIVISAO_NA_ATA: 'divisão das atas entre as unidades',
   useDivisoesNaAta: () => ({ de: (k: string) => divisoes.get(k) ?? { situacao: 'A_CONFERIR' }, mapa: divisoes, query: { isError: false } }),
   useMarcarDivisaoDaAta: () => ({ mutateAsync: vi.fn(), isPending: false })
 }));
@@ -69,5 +72,29 @@ describe('Alocação: ata que não divide entre as unidades', () => {
     expect(html).toContain('data-testid="vinc-atas-sem-divisao-00051/2024-200331"');
     expect(html).toContain('Marcado por Fulano em 13/11/2026.');
     expect(html).not.toContain('Lido do PDF');
+  });
+
+  it('alternador Por ata / Por item mostra a contagem com a lista carregada', () => {
+    leituras = [];
+    const html = render('/alocacao?alocacao=TODOS');
+    expect(html).toMatch(/data-testid="vinc-itens-ver-ATA"[^]*?segment-pill__count">2</);
+  });
+
+  it('lista que não carregou: o alternador fica, sem números', () => {
+    leituras = [{ rotulo: 'saldos', query: { data: undefined, isError: true, error: new Error('500'), refetch: async () => undefined } }];
+    const html = render('/alocacao');
+    expect(html).toContain('data-testid="alocacao-nao-carregou"');
+    expect(html).toContain('data-testid="vinc-itens-ver-ATA"');
+    expect(html).not.toContain('segment-pill__count');
+    leituras = [];
+  });
+
+  it('divisão das atas que não carregou: sem número de pendentes e sem o selo da divisão', () => {
+    leituras = [{ rotulo: 'divisão das atas entre as unidades', query: { data: undefined, isError: true, error: new Error('500'), refetch: async () => undefined } }];
+    const html = render('/alocacao?alocacao=TODOS');
+    expect(html).toContain('Pendências: a divisão das atas não carregou');
+    expect(html).not.toContain('pendente nas atas que dividem');
+    expect(html).not.toContain('data-testid="vinc-atas-divisao-');
+    leituras = [];
   });
 });

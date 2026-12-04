@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { contarItensAAlocar, definirContagemExtra, useContagensExtras, zerarContagensExtras } from '../contagemExtras';
+import { contarItensAAlocar, definirContagemExtra, definirFalhaDaContagem, useContagensExtras, useContagensQueFalharam, zerarContagensExtras } from '../contagemExtras';
 
 vi.mock('../../../context/AuthContext', () => ({ useAuth: vi.fn(() => ({ role: 'admin' })) }));
 vi.mock('../useContagemVinculacao', () => ({ useContagemVinculacao: vi.fn(() => ({ aosItens: 3, aoContrato: 2 })) }));
@@ -24,6 +24,27 @@ import { useContagemEmendas } from '../../emendas/useContagemEmendas';
 import { Sidebar } from '../../layout/Sidebar';
 
 const linha = (o: any) => ({ quantitativoSenasp: 100, faixa: 'REGULAR', nivelAlocacao: 'SEM', ...o });
+
+describe('contagens que falharam', () => {
+  it('guarda a falha separada do número (nulo = contando ou falhou) e zera junto', () => {
+    zerarContagensExtras();
+    definirFalhaDaContagem('atasSemGestor', true);
+    let lido: ReturnType<typeof useContagensQueFalharam> = {};
+    const Ler = () => {
+      lido = useContagensQueFalharam();
+      return null;
+    };
+    renderToStaticMarkup(<Ler />);
+    expect(lido).toEqual({ atasSemGestor: true });
+    definirFalhaDaContagem('atasSemGestor', false);
+    renderToStaticMarkup(<Ler />);
+    expect(lido).toEqual({});
+    definirFalhaDaContagem('contratosAta', true);
+    zerarContagensExtras();
+    renderToStaticMarkup(<Ler />);
+    expect(lido).toEqual({});
+  });
+});
 
 describe('contarItensAAlocar', () => {
   it('conta sem alocação e parcial de atas vigentes; ignora alocados, encerradas e sem quantitativo', () => {

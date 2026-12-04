@@ -12,6 +12,7 @@ import type { EntregaFiscalizacao } from '../../services/fiscalizacaoService';
 import { NOME_SFC } from '../../utils/fiscalizacao';
 import { agrupar, chaveDoBeneficiario, pct, resumir, rotaDoPrograma, type Resumo } from '../../utils/fiscalizacaoResumo';
 import { CelulaContratado, CelulaEntregaResumo, CelulaOnde } from './FiscalizacaoCelulas';
+import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 
 interface LinhaPrograma { id: string; nome: string; es: EntregaFiscalizacao[]; r: Resumo }
 
@@ -55,7 +56,7 @@ export const FiscalizacaoProgramasPage: React.FC = () => {
         isLoading={carregando}
         isError={Boolean(falha)}
         errorTitle="Não foi possível carregar os programas"
-        errorMessage={falha?.message}
+        errorMessage={mensagemDaLeitura(falha)}
         onRetry={() => { void programasQ.refetch(); void entregasQ.refetch(); }}
         isEmpty={!carregando && linhas.length === 0}
         emptyTitle="Nenhum programa ativo."

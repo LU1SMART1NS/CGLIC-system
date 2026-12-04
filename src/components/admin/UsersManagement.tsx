@@ -266,7 +266,15 @@ export const UsersManagement: React.FC = () => {
               priority: 'primary',
               render: (user) => (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{user.nome}</span>
+                  {/* Situação só na exceção (convite pendente ou inativo), junto ao nome: "Ativo" é o normal. */}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 700, color: '#0f172a' }}>{user.nome}</span>
+                    {user.status === 'pendente' ? (
+                      <StatusBadge size="sm" variant={COR_DA_SITUACAO.ANDAMENTO} label="Convite pendente" />
+                    ) : user.status === 'inativo' || user.ativo === false ? (
+                      <StatusBadge size="sm" variant={COR_DA_SITUACAO.NEUTRO} label="Inativo" />
+                    ) : null}
+                  </span>
                   <span style={{ fontSize: '0.78rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                     <Mail size={12} /> {user.email}
                   </span>
@@ -303,22 +311,6 @@ export const UsersManagement: React.FC = () => {
                       {getPerfilDisplayLabel(user.perfil, roles)}
                     </span>
                   </div>
-                );
-              }
-            },
-            {
-              key: 'situacao',
-              header: 'Situação',
-              align: 'center',
-              sortValue: (user) => (user.status === 'pendente' ? 'Convite pendente' : user.status === 'inativo' || user.ativo === false ? 'Inativo' : 'Ativo'),
-              render: (user) => {
-                const isInactive = user.status === 'inativo' || user.ativo === false;
-                return user.status === 'pendente' ? (
-                  <StatusBadge variant={COR_DA_SITUACAO.ANDAMENTO} label="Convite pendente" />
-                ) : isInactive ? (
-                  <StatusBadge variant={COR_DA_SITUACAO.NEUTRO} label="Inativo" />
-                ) : (
-                  <StatusBadge variant={COR_DA_SITUACAO.CONCLUIDO} label="Ativo" />
                 );
               }
             }

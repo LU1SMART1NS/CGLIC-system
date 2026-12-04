@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ActionButton, EmptyState, NoticeBar, StatusBadge, useToast, AvisoCarregando } from '../../design-system';
+import { ActionButton, EmptyState, InfoHint, NoticeBar, StatusBadge, useToast, AvisoCarregando } from '../../design-system';
 import { SkeletonLoader } from '../../design-system/components/SkeletonLoader';
 import { useAuth } from '../../context/AuthContext';
 import { usePrevisaoMensal } from '../../hooks/usePrevisaoMensal';
@@ -12,6 +12,8 @@ import { CarteiraFilterBar, carteiraCounter } from '../carteira/CarteiraFilterBa
 import { hasActiveCarteiraFilters, useCarteiraFilters, type CarteiraFilterSchema } from '../carteira/carteiraFilters';
 import { formatCurrency, formatCurrencyCompact } from '../carteira/carteiraFormat';
 import { carteiraFornecedor, carteiraTableShell, carteiraTd, carteiraTh } from '../carteira/carteiraStyles';
+import { CarteiraPagination } from '../carteira/CarteiraPagination';
+import { useCarteiraPagination } from '../carteira/useCarteiraPagination';
 import { useContratosDoFinanceiro } from './useContratosDoFinanceiro';
 import { dataBR, normalizarBusca, rotuloDoMes } from './financeiroFormat';
 import { AjustarLinhaModal, IncluirLinhaModal, RegistrarEnvioModal } from './PrevisaoMesModais';
@@ -41,6 +43,7 @@ const ORIGEM: Record<OrigemPrevisao, { label: string; variant: 'info' | 'neutral
   ENTREGA: { label: 'Entrega prevista', variant: COR_DA_SITUACAO.ANDAMENTO },
   MANUAL: { label: 'Incluída', variant: COR_DA_SITUACAO.CONCLUIDO }
 };
+const LINHAS_POR_PAGINA = 20;
 const subtle: React.CSSProperties = { fontSize: '0.75rem', color: '#64748b', fontWeight: 600 };
 
 /**
@@ -104,6 +107,8 @@ export const PrevisaoMes: React.FC = () => {
       })
       .sort((a, b) => contrato(a.contractKey).numero.localeCompare(contrato(b.contractKey).numero) || b.valor - a.valor);
   }, [linhas, filters, contrato]);
+  // A tela mostra 20 linhas por página; copiar para o SEI e registrar o envio continuam com todas.
+  const { currentPage, setPage, pageItems } = useCarteiraPagination(lista, useCallback((l: LinhaPrevisao) => l.chave, []), LINHAS_POR_PAGINA);
 
   // Prazo (último dia útil do mês anterior) e situação.
   const prazo = prazoDaPrevisao(mes);
@@ -114,6 +119,17 @@ export const PrevisaoMes: React.FC = () => {
   // Previsto × pago: só quando o mês já começou e a previsão dele foi enviada.
   const mesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
   const mostrarPrevistoPago = Boolean(envio) && mes <= mesAtual;
+  // A regra do prazo e as emendas ficam no "?"; na tela, uma linha só.
+  const ajudaPrazo =
+    `O prazo é o último dia útil de ${rotuloDoMes(somarMes(mes, -1))} (Portaria 50, art. 5º, § 2º, III).` +
+    (totalEmendas > 0
+      ? ` Emendas parlamentares nesta previsão: ${formatCurrency(totalEmendas)}` +
+        (prazoEmenda
+          ? `, com prazo próprio até ${dataBR(prazoEmenda.dataLimite)} (${prazoEmenda.portaria}, Portaria 50, art. 5º, § 3º).`
+          : ', sem prazo próprio cadastrado para este mês.') +
+        ' Use o filtro Emenda para copiar só essas linhas.'
+      : '');
+  const ajuda = <InfoHint label="Sobre o prazo da previsão" content={ajudaPrazo} testId="previsao-prazo-ajuda" />;
 
   const copiar = async () => {
     const paraCopiar = lista.filter((l) => !l.retirada && !l.semValor);
@@ -158,25 +174,24 @@ export const PrevisaoMes: React.FC = () => {
         <NoticeBar tone="success" testId="previsao-enviada">
           Previsão de {rotuloDoMes(mes)} enviada em {dataBR(envio.enviadoEm)} (<NumeroSeiEtiqueta numero={envio.sei} testId="previsao-envio-sei" />
           {envio.enviadoPorNome ? `, por ${envio.enviadoPorNome}` : ''}) · {envio.linhas.length} linhas · {formatCurrency(envio.total)}. Se mudar algo,
-          {podeRegistrarEnvio ? 'registre o envio de novo.' : 'avise o coordenador para registrar o envio de novo.'}
+          {podeRegistrarEnvio ? 'registre o envio de novo.' : 'avise o coordenador para registrar o envio de novo.'} {ajuda}
         </NoticeBar>
       ) : (
         <NoticeBar tone={prazoPassou ? 'danger' : diasAtePrazo <= 3 ? 'warning' : 'info'} testId="previsao-prazo">
-          Previsão de {rotuloDoMes(mes)}: informar até {dataBR(prazo)} (último dia útil de {rotuloDoMes(somarMes(mes, -1))}, Portaria 50, art. 5º, § 2º, III) ·{' '}
-          {prazoPassou ? 'o prazo passou' : diasAtePrazo === 0 ? 'vence hoje' : `faltam ${diasAtePrazo} ${diasAtePrazo === 1 ? 'dia útil' : 'dias úteis'}`} · ainda não enviada{podeRegistrarEnvio ? '' : ' (o coordenador registra o envio)'}.
+          Previsão de {rotuloDoMes(mes)}: informar até {dataBR(prazo)} ·{' '}
+          {prazoPassou ? 'o prazo passou' : diasAtePrazo === 0 ? 'vence hoje' : `faltam ${diasAtePrazo} ${diasAtePrazo === 1 ? 'dia útil' : 'dias úteis'}`} · ainda não enviada{podeRegistrarEnvio ? '' : ' (o coordenador registra o envio)'}
+          {totalEmendas > 0 && prazoEmenda ? ` · emendas até ${dataBR(prazoEmenda.dataLimite)}` : ''}. {ajuda}
         </NoticeBar>
       )}
       {mostrarPrevistoPago && envio && <PrevistoPagoMes mes={mes} envio={envio} contrato={contrato} escopo={escopo} />}
-      {totalEmendas > 0 && (
-        <NoticeBar tone={prazoEmenda ? 'info' : 'warning'} testId="previsao-emendas">
-          Emendas parlamentares nesta previsão: {formatCurrency(totalEmendas)}.{' '}
-          {prazoEmenda
-            ? `Prazo próprio: ${dataBR(prazoEmenda.dataLimite)} (${prazoEmenda.portaria}, Portaria 50, art. 5º, § 3º).`
-            : 'O prazo das emendas deste mês não está cadastrado: o coordenador cadastra em Regras de Alertas.'}{' '}
-          Use o filtro Emenda para copiar só essas linhas.
+      {/* Só o coordenador cadastra o prazo das emendas: a faixa fica só para ele. */}
+      {podeRegistrarEnvio && totalEmendas > 0 && !prazoEmenda && (
+        <NoticeBar tone="warning" testId="previsao-emendas">
+          O prazo das emendas de {rotuloDoMes(mes)} não está cadastrado: cadastre em Regras de Alertas.
         </NoticeBar>
       )}
-      {sugeridosSemMarca > 0 && (
+      {/* Marcar o contrato como mensal é do gestor e do coordenador; o perfil consulta não vê o pedido. */}
+      {podeEditar && sugeridosSemMarca > 0 && (
         <NoticeBar tone="warning" testId="previsao-sugeridos-sem-marca">
           {sugeridosSemMarca} {sugeridosSemMarca === 1 ? 'contrato parece mensal e ainda não foi marcado' : 'contratos parecem mensais e ainda não foram marcados'}:
           não entram na previsão. Marque em "Como cada contrato é pago".
@@ -196,6 +211,7 @@ export const PrevisaoMes: React.FC = () => {
             ariaLabel="Origem da linha"
             active={filters.origem}
             onSelect={(v) => setFilter('origem', v)}
+            // Grupos com 0 saem do trilho (menos Previstas e o grupo aberto).
             segments={[
               { id: 'MANTIDAS', label: 'Previstas', count: n('MANTIDAS') },
               { id: 'FATURA', label: 'Faturas', count: n('FATURA'), title: 'Faturas do Contratos.gov.br ainda não pagas' },
@@ -204,7 +220,7 @@ export const PrevisaoMes: React.FC = () => {
               { id: 'ENTREGA', label: 'Entregas', count: n('ENTREGA'), title: 'Entregas previstas para o mês e, da Fiscalização, as previstas para o mês anterior (o pagamento vem depois da entrega)' },
               { id: 'MANUAL', label: 'Incluídas', count: n('MANUAL') },
               { id: 'RETIRADAS', label: 'Retiradas', count: n('RETIRADAS') }
-            ]}
+            ].filter((s) => s.id === 'MANTIDAS' || s.id === filters.origem || s.count > 0)}
             meta={`${formatCurrencyCompact(total)} previstos`}
           />
 
@@ -234,7 +250,7 @@ export const PrevisaoMes: React.FC = () => {
             {podeEditar && <ActionButton action="adicionar" size="sm" onClick={() => setIncluindo(true)} label="Incluir linha" data-testid="previsao-incluir" />}
             <ActionButton action="copiar" size="sm" onClick={() => void copiar()} label={soMinhasLinhas ? 'Copiar minhas linhas' : 'Copiar para o SEI'} title={soMinhasLinhas ? 'Copia só as linhas dos seus contratos' : undefined} data-testid="previsao-copiar" disabled={filters.origem === 'RETIRADAS'} />
             {podeRegistrarEnvio && (
-              <ActionButton action="confirmar" size="sm" onClick={() => setRegistrando(true)} label={envio ? 'Registrar envio de novo' : 'Registrar envio'} disabled={mantidas.length === 0} data-testid="previsao-registrar" />
+              <ActionButton action="registrarEnvio" size="sm" onClick={() => setRegistrando(true)} label={envio ? 'Registrar envio de novo' : 'Registrar envio'} disabled={mantidas.length === 0} data-testid="previsao-registrar" />
             )}
           </div>
 
@@ -249,14 +265,13 @@ export const PrevisaoMes: React.FC = () => {
                       <th style={carteiraTh}>Contrato</th>
                       <th style={carteiraTh}>UG</th>
                       <th style={carteiraTh}>Empenho</th>
-                      <th style={carteiraTh}>Subitem</th>
                       <th style={{ ...carteiraTh, textAlign: 'right' }}>Valor</th>
                       <th style={carteiraTh}>Origem</th>
                       {podeEditar && <th style={{ ...carteiraTh, textAlign: 'right' }}>Ações</th>}
                     </tr>
                   </thead>
                   <tbody>
-                    {lista.map((l) => {
+                    {pageItems.map((l) => {
                       const c = contrato(l.contractKey);
                       const o = ORIGEM[l.origem];
                       return (
@@ -265,17 +280,16 @@ export const PrevisaoMes: React.FC = () => {
                             <div style={{ fontWeight: 800, color: 'var(--primary)' }}>{c.numero}</div>
                             <div title={c.fornecedorNome} style={carteiraFornecedor}>
                               {c.fornecedorNome}
-                              {c.fornecedorCnpj ? ` · ${c.fornecedorCnpj}` : ''}
                             </div>
                           </td>
                           <td data-label="UG" style={carteiraTd}>{l.ug}</td>
                           <td data-label="Empenho" style={{ ...carteiraTd, whiteSpace: 'nowrap' }}>
                             <div>
                               <div>{l.empenho ?? <span style={{ color: '#94a3b8' }}>—</span>}</div>
+                              {l.subitem && <div style={subtle}>subitem {l.subitem}</div>}
                               {l.semSaldo && <div style={{ ...subtle, color: 'var(--color-danger-text)' }}>saldo não cobre</div>}
                             </div>
                           </td>
-                          <td data-label="Subitem" style={carteiraTd}>{l.subitem ?? <span style={{ color: '#94a3b8' }}>—</span>}</td>
                           <td data-label="Valor" style={{ ...carteiraTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
                             <div>
                               <strong>{l.semValor ? 'informe o valor' : formatCurrency(l.valor)}</strong>
@@ -314,6 +328,7 @@ export const PrevisaoMes: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+              <CarteiraPagination page={currentPage} pageSize={LINHAS_POR_PAGINA} total={lista.length} onChange={setPage} testIdPrefix="previsao-mes" />
             </div>
           )}
         </>

@@ -30,7 +30,6 @@ vi.mock('../useAta', async (importOriginal) => ({
 
 import { useCarteiraItens } from '../useCarteiraItens';
 import { getCarteiraSaldosQueryOptions } from '../useAta';
-import { COLUNAS_SALDO_CARTEIRA } from '../../services/dashboardService';
 import { AlocacoesFalhaNotice } from '../../components/carteira/AlocacoesFalhaNotice';
 import { CARTEIRA_ALOCACOES_KEY, ROTULOS_CARTEIRA_ITENS } from '../useCarteiraItens';
 import { falhasDasLeituras } from '../../components/fonte/useLeiturasComFalha';
@@ -77,12 +76,12 @@ describe('useCarteiraItens — saldo dos itens', () => {
 });
 
 describe('getCarteiraSaldosQueryOptions', () => {
-  it('chave sob o prefixo ata-item-saldos e só as colunas da carteira', async () => {
+  it('mesma chave do saldo completo (uma leitura por UASG), sob o prefixo ata-item-saldos', async () => {
     const opcoes = getCarteiraSaldosQueryOptions(' 200331 ');
-    expect(opcoes.queryKey).toEqual(['ata-item-saldos', '200331', 'carteira']);
+    expect(opcoes.queryKey).toEqual(['ata-item-saldos', '200331']);
     fetchSaldos.mockResolvedValueOnce([]);
     await opcoes.queryFn();
-    expect(fetchSaldos).toHaveBeenCalledWith('200331', COLUNAS_SALDO_CARTEIRA);
+    expect(fetchSaldos).toHaveBeenCalledWith('200331');
   });
 
   it('a falha da leitura chega ao React Query como erro', async () => {

@@ -62,6 +62,8 @@ interface ArpPortfolioListProps {
   onSelectArp: (arp: ArpRecord) => void;
   onSelectItem: (arp: ArpRecord, item: ArpItemRecord) => void;
   onResetFilters: () => void;
+  /** Perfil que só vê as atas atribuídas a ele (gestor): a lista vazia diz isso, não que o banco está vazio. */
+  soAtasAtribuidas?: boolean;
   pageSize?: number;
   /** Coordenador: "Sem gestor" vira atalho para a Central de Distribuição (a atribuição é feita só lá). */
   canAssign?: boolean;
@@ -94,6 +96,7 @@ export const ArpPortfolioList: React.FC<ArpPortfolioListProps> = ({
   busca = '',
   onSelectItem,
   onResetFilters,
+  soAtasAtribuidas = false,
   pageSize = 15,
   canAssign = false,
   onFilter
@@ -154,8 +157,12 @@ export const ArpPortfolioList: React.FC<ArpPortfolioListProps> = ({
   if (totalAtas === 0) {
     return (
       <EmptyState
-        title="Nenhuma ata de registro de preços encontrada."
-        description="Não há atas sincronizadas ou cadastradas para a unidade gerenciadora atual."
+        title={soAtasAtribuidas ? 'Nenhuma ata atribuída a você.' : 'Nenhuma ata de registro de preços encontrada.'}
+        description={
+          soAtasAtribuidas
+            ? 'Quando o coordenador atribuir uma ata a você, ela aparece aqui.'
+            : 'Não há atas sincronizadas ou cadastradas para a unidade gerenciadora atual.'
+        }
       />
     );
   }

@@ -21,7 +21,15 @@ const LIMITE = 5;
  * (distribuir, definir, conferir). O Painel do gestor já mostra só a carteira dele, então a lista de Pendências é o
  * "com você" do gestor. Desenho do Pedido 360 › Andamento.
  */
-export const ComVoce: React.FC<{ itens: ItemComVoce[]; testId: string; id?: string; carregando?: boolean }> = ({ itens, testId, id, carregando = false }) => {
+export const ComVoce: React.FC<{
+  itens: ItemComVoce[];
+  testId: string;
+  id?: string;
+  carregando?: boolean;
+  /** Parte da contagem não carregou (leitura falhou): diz isso em vez de "Contando…" sem fim ou "Nada com você". */
+  naoCarregou?: boolean;
+  onTentar?: () => void;
+}> = ({ itens, testId, id, carregando = false, naoCarregou = false, onTentar }) => {
   const [todas, setTodas] = useState(false);
   const visiveis = todas ? itens : itens.slice(0, LIMITE);
   return (
@@ -29,7 +37,7 @@ export const ComVoce: React.FC<{ itens: ItemComVoce[]; testId: string; id?: stri
       <CarteiraDetailLabel>Com você{itens.length ? ` · ${itens.length}` : ''}</CarteiraDetailLabel>
       <div style={lista}>
         <div style={{ marginTop: '-1px' }}>
-          {itens.length === 0 ? (
+          {itens.length === 0 && !naoCarregou ? (
             <div style={{ ...linhaDaLista, gridTemplateColumns: '1fr' }}><span style={{ fontWeight: 600 }}>{carregando ? 'Contando…' : 'Nada com você agora.'}</span></div>
           ) : (
             visiveis.map((l) => (
@@ -46,6 +54,12 @@ export const ComVoce: React.FC<{ itens: ItemComVoce[]; testId: string; id?: stri
                 </div>
               </div>
             ))
+          )}
+          {naoCarregou && (
+            <div style={{ ...linhaDaLista, gridTemplateColumns: '1fr', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }} data-testid={`${testId}-nao-carregou`}>
+              <span style={{ fontWeight: 600 }}>{itens.length ? 'Parte da contagem não carregou.' : 'Não carregou.'}</span>
+              {onTentar && <AppButton size="xs" variant="secondary" onClick={onTentar}>Tentar novamente</AppButton>}
+            </div>
           )}
           {!todas && itens.length > LIMITE && (
             <div style={{ padding: '0.5rem 0.75rem', borderTop: '1px solid var(--border)' }}>

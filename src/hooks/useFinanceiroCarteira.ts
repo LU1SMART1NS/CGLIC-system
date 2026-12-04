@@ -8,9 +8,10 @@ import {
   aplicarConferenciaTesouro,
   fetchCiclosEmAberto,
   fetchConferenciaTesouro,
-  fetchEmpenhosCarteira,
+  fetchBaseDosEmpenhos,
   fetchFaturasCarteira,
   fetchLigacoesCicloFatura,
+  montarEmpenhosDaBase,
   montarPagamentosCarteira
 } from '../services/financeiroCarteiraService';
 import type { LeituraDaTela } from '../components/fonte/useLeiturasComFalha';
@@ -43,52 +44,59 @@ export async function invalidarFinanceiro(queryClient: QueryClient): Promise<voi
 /**
  * Faturas de todos os contratos, com o aviso do Tesouro das que estão a conferir. São duas leituras: se a do Tesouro
  * falhar, as faturas saem sem o aviso e `tesouro` fica em erro (a tela avisa em vez de zerar os contadores).
+ * `semTesouro`: para as telas que não mostram o aviso (Empenhos, Previsão). A conferência pelo Tesouro
+ * (v_fatura_conferencia_tesouro) é uma das leituras que mais esgotavam o tempo do banco (04/12/2026) e só serve aos
+ * Pagamentos.
  */
-export function useFaturasCarteira(opts: { enabled?: boolean } = {}) {
+export function useFaturasCarteira(opts: { enabled?: boolean; semTesouro?: boolean } = {}) {
   const enabled = opts.enabled ?? true;
   const faturas = useQuery({ queryKey: FINANCEIRO_QUERY_KEYS.faturas, queryFn: fetchFaturasCarteira, enabled, ...OPCOES });
-  const tesouro = useQuery({ queryKey: FINANCEIRO_QUERY_KEYS.tesouro, queryFn: fetchConferenciaTesouro, enabled, ...OPCOES });
+  const tesouro = useQuery({ queryKey: FINANCEIRO_QUERY_KEYS.tesouro, queryFn: fetchConferenciaTesouro, enabled: enabled && !opts.semTesouro, ...OPCOES });
   const data = useMemo(() => (faturas.data ? aplicarConferenciaTesouro(faturas.data, tesouro.data) : undefined), [faturas.data, tesouro.data]);
   return { ...faturas, data, tesouro };
 }
 
-/** As duas leituras das faturas (lista e aviso do Tesouro), para a faixa "não carregou". */
-export function leiturasDasFaturas(faturas: ReturnType<typeof useFaturasCarteira>): LeituraDaTela[] {
+/** As leituras das faturas (lista e, se lido, o aviso do Tesouro), para a faixa "não carregou". */
+export function leiturasDasFaturas(faturas: ReturnType<typeof useFaturasCarteira>, { semTesouro = false } = {}): LeituraDaTela[] {
   return [
     { rotulo: ROTULOS_FINANCEIRO.faturas, query: faturas },
-    { rotulo: ROTULOS_FINANCEIRO.tesouro, query: faturas.tesouro }
+    ...(semTesouro ? [] : [{ rotulo: ROTULOS_FINANCEIRO.tesouro, query: faturas.tesouro }])
   ];
 }
 
 /**
- * Empenhos dos contratos, com o pago somado pelas faturas com OB. Se as faturas falharem, os empenhos carregam assim
- * mesmo (o pago pelo Tesouro não depende delas) e a falha das faturas vai para a faixa.
+ * Empenhos dos contratos, com o pago somado pelas faturas com OB. Os empenhos são lidos ao mesmo tempo que as
+ * faturas (antes esperavam por elas) e a conta junta os dois na tela. Se as faturas falharem, os empenhos aparecem
+ * assim mesmo (o pago pelo Tesouro não depende delas) e a falha das faturas vai para a faixa.
  */
 export function useEmpenhosCarteira() {
-  const faturas = useFaturasCarteira();
-  const empenhos = useQuery({
-    queryKey: [...FINANCEIRO_QUERY_KEYS.empenhos, faturas.dataUpdatedAt],
-    queryFn: () => fetchEmpenhosCarteira(faturas.data ?? []),
-    enabled: faturas.data !== undefined || faturas.isError,
-    ...OPCOES
-  });
+  const faturas = useFaturasCarteira({ semTesouro: true });
+  const base = useQuery({ queryKey: FINANCEIRO_QUERY_KEYS.empenhos, queryFn: fetchBaseDosEmpenhos, ...OPCOES });
+  const faturasProntas = faturas.data !== undefined || faturas.isError;
+  const rows = useMemo(
+    () => (base.data && faturasProntas ? montarEmpenhosDaBase(base.data, faturas.data ?? []) : []),
+    [base.data, faturas.data, faturasProntas]
+  );
   return {
-    rows: empenhos.data ?? [],
-    isLoading: faturas.isLoading || empenhos.isLoading,
-    isFetching: faturas.isFetching || empenhos.isFetching,
-    error: (empenhos.error || faturas.error) as Error | null,
-    refetch: () => Promise.all([faturas.refetch(), empenhos.refetch()]),
+    rows,
+    isLoading: faturas.isLoading || base.isLoading,
+    isFetching: faturas.isFetching || base.isFetching,
+    error: (base.error || faturas.error) as Error | null,
+    refetch: () => Promise.all([faturas.refetch(), base.refetch()]),
     leituras: [
-      { rotulo: ROTULOS_FINANCEIRO.empenhos, query: empenhos },
+      { rotulo: ROTULOS_FINANCEIRO.empenhos, query: base },
       { rotulo: ROTULOS_FINANCEIRO.faturas, query: faturas }
     ] as LeituraDaTela[]
   };
 }
 
-/** Ciclos de pagamento em aberto e todas as faturas, cada um na sua linha. */
-export function usePagamentosCarteira(opts: { enabled?: boolean } = {}) {
+/**
+ * Ciclos de pagamento em aberto e todas as faturas, cada um na sua linha. `semTesouro`: para quem só conta o "Precisa
+ * de ação" (número do menu, carga da Distribuição), que não depende do aviso do Tesouro.
+ */
+export function usePagamentosCarteira(opts: { enabled?: boolean; semTesouro?: boolean } = {}) {
   const enabled = opts.enabled ?? true;
-  const faturas = useFaturasCarteira({ enabled });
+  const faturas = useFaturasCarteira({ enabled, semTesouro: opts.semTesouro });
   const ciclos = useQuery({ queryKey: FINANCEIRO_QUERY_KEYS.ciclos, queryFn: fetchCiclosEmAberto, enabled, ...OPCOES });
   const ligacoes = useQuery({ queryKey: FINANCEIRO_QUERY_KEYS.ligacoes, queryFn: fetchLigacoesCicloFatura, enabled, ...OPCOES });
   const rows = useMemo(
@@ -102,7 +110,7 @@ export function usePagamentosCarteira(opts: { enabled?: boolean } = {}) {
     error: (faturas.error || ciclos.error) as Error | null,
     refetch: () => Promise.all([faturas.refetch(), ciclos.refetch(), ligacoes.refetch()]),
     leituras: [
-      ...leiturasDasFaturas(faturas),
+      ...leiturasDasFaturas(faturas, { semTesouro: opts.semTesouro }),
       { rotulo: ROTULOS_FINANCEIRO.ciclos, query: ciclos },
       { rotulo: ROTULOS_FINANCEIRO.ligacoes, query: ligacoes }
     ] as LeituraDaTela[]

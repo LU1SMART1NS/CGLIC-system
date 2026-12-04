@@ -28,6 +28,7 @@ vi.mock('../VincularAosItensDialog', () => ({ VincularAosItensDialog: () => null
 vi.mock('../../alocacao/AlocarUnidadeModal', () => ({ AlocarUnidadeModal: () => null }));
 vi.mock('../../../hooks/useProgramasDaAlocacao', () => ({ useProgramasDosItens: () => new Map() }));
 vi.mock('../../../hooks/useDivisaoNaAta', () => ({
+  ROTULO_DIVISAO_NA_ATA: 'divisão das atas entre as unidades',
   useDivisoesNaAta: () => ({ de: () => ({ situacao: 'A_CONFERIR' }), mapa: new Map(), query: { isError: false } }),
   useMarcarDivisaoDaAta: () => ({ mutateAsync: vi.fn(), isPending: false })
 }));
@@ -122,6 +123,18 @@ describe('Vínculos → Empenhos aos itens', () => {
     expect(html).not.toContain('vinc-empenhos-row-2024NE000340');
     expect(html).not.toContain('Distribu');
     expect(html).toContain('Vinculadas pelo valor');
+  });
+
+  it('aba "A vincular" sem a coluna Situação: na linha só a exceção (revisar)', () => {
+    const html = render(<EmpenhosItensPage />);
+    expect(html).not.toMatch(/<th[^>]*>(<[^>]+>)*Situação/);
+    expect(html).toContain('Revisar');
+    expect(html).toContain('valor da nota mudou');
+  });
+
+  it('aba "Vinculadas pela equipe" mantém a coluna Situação', () => {
+    const html = render(<EmpenhosItensPage />, '/?fila=EQUIPE');
+    expect(html).toMatch(/<th[^>]*>(<[^>]+>)*Situação/);
   });
 
   it('consulta não vê botões nem seleção', () => {

@@ -42,7 +42,8 @@ export function usePrazosEmendas() {
  */
 export function usePrevisaoMensal(mes: string, contratosVigentes: Set<string>) {
   const queryClient = useQueryClient();
-  const faturas = useFaturasCarteira();
+  // Sem a conferência pelo Tesouro: a previsão não mostra o aviso dela.
+  const faturas = useFaturasCarteira({ semTesouro: true });
   const empenhos = useEmpenhosCarteira();
   const ciclos = useQuery({ queryKey: FINANCEIRO_QUERY_KEYS.ciclos, queryFn: fetchCiclosEmAberto, ...OPCOES });
   const ligacoes = useQuery({ queryKey: FINANCEIRO_QUERY_KEYS.ligacoes, queryFn: fetchLigacoesCicloFatura, ...OPCOES });
@@ -107,7 +108,7 @@ export function usePrevisaoMensal(mes: string, contratosVigentes: Set<string>) {
     isLoading: faturas.isLoading || empenhos.isLoading || ciclos.isLoading || ligacoes.isLoading || expectativas.isLoading || ajustes.isLoading || envio.isLoading || entregasFisc.isLoading,
     /** Cada fonte da previsão: se uma falhar, a tela avisa em vez de dizer "nada a pagar". */
     leituras: [
-      ...leiturasDasFaturas(faturas),
+      ...leiturasDasFaturas(faturas, { semTesouro: true }),
       ...empenhos.leituras.filter((l) => l.rotulo !== ROTULOS_FINANCEIRO.faturas),
       { rotulo: ROTULOS_FINANCEIRO.ciclos, query: ciclos },
       { rotulo: ROTULOS_FINANCEIRO.ligacoes, query: ligacoes },

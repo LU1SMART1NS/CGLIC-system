@@ -20,6 +20,7 @@ import type { EntregaFiscalizacao } from '../../services/fiscalizacaoService';
 import { foiEntregue } from '../../utils/fiscalizacaoEntregas';
 import { agrupar, chaveDoBeneficiario, contratosDe, numero, pct, programasDe, qtdTexto, resumir, semCadastro, enderecoDeEntrega, rotaDoBeneficiario } from '../../utils/fiscalizacaoResumo';
 import { ItensPorContrato, type GrupoDeItens } from './FiscalizacaoCelulas';
+import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 
 // ── Beneficiário 360: o que ele recebe, por contrato ─────────────────────────────────────────────
 
@@ -38,7 +39,7 @@ export const FiscalizacaoBeneficiario360Page: React.FC = () => {
   const navigate = useNavigate();
   const podeLigar = role === 'admin' || role === 'gestor_fiscalizacao';
   if (isLoading) return <Instrument360Page><InstrumentPageState kind="loading" title="Carregando o beneficiário" /></Instrument360Page>;
-  if (isError) return <Instrument360Page><InstrumentPageState kind="error" title="Não foi possível carregar o beneficiário" message={error?.message} onRetry={() => void refetch()} backLabel={back.label} onBack={back.back} /></Instrument360Page>;
+  if (isError) return <Instrument360Page><InstrumentPageState kind="error" title="Não foi possível carregar o beneficiário" message={mensagemDaLeitura(error)} onRetry={() => void refetch()} backLabel={back.label} onBack={back.back} /></Instrument360Page>;
   if (todos.length === 0) return <Instrument360Page><InstrumentPageState kind="notFound" title="Beneficiário sem itens na Fiscalização" message="O endereço não corresponde a nenhum beneficiário com itens acompanhados pela SFC/CGLIC." backLabel={back.label} onBack={back.back} /></Instrument360Page>;
   const aEntregar = (e: EntregaFiscalizacao) => e.responsavel === 'SFC' && !foiEntregue(e);
   const noSeg = (e: EntregaFiscalizacao, s: SegItens) => s === 'TODOS' || (s === 'A_ENTREGAR' ? aEntregar(e) : !aEntregar(e));
@@ -52,6 +53,8 @@ export const FiscalizacaoBeneficiario360Page: React.FC = () => {
   const endereco = enderecoDeEntrega(e0);
   const emendas = [...new Set(todos.map((e) => e.emenda).filter((x): x is string => Boolean(x)))];
   const progs = programasDe(todos);
+  // Todos os itens com a mesma emenda (ou o mesmo programa), já mostrada no topo: não se repete em cada item.
+  const origemUnica = new Set(todos.map((e) => (e.emenda ? `E${e.emenda}` : `P${e.programaTexto ?? ''}`))).size <= 1;
   const grupos: GrupoDeItens[] = [...agrupar(es, (e) => e.contractKey).entries()].map(([k, l]) => ({ chave: k, contrato: contratos.find((x) => x.contractKey === k), es: l }));
 
   return (
@@ -114,7 +117,7 @@ export const FiscalizacaoBeneficiario360Page: React.FC = () => {
             ]}
           />
         </div>
-        <ItensPorContrato grupos={grupos} abrir={setAberto} testId="fisc-benef-360-itens" />
+        <ItensPorContrato grupos={grupos} abrir={setAberto} testId="fisc-benef-360-itens" semOrigem={origemUnica} />
       </div>
       {aberto && <JanelaDoItem e={aberto} onClose={() => setAberto(null)} />}
       {ligando && <LigarBeneficiarioModal foco={todos[0]?.id} onClose={() => setLigando(false)} onLigado={(id) => navigate(rotaDoBeneficiario(id), { replace: true })} />}
