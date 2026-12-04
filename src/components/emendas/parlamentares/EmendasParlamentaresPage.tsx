@@ -22,7 +22,7 @@ import { GRUPOS_CAPTACAO, fatiasDaCaptacao, lerFiltroCaptacao, lerModoCaptacao }
 import { CelulaCaptacao, FiltroCaptacao } from '../CaptacaoDoPedido';
 import { formatCurrency, formatNumber } from '../../../utils/format';
 import { AUTOR_A_DEFINIR, AUTOR_A_DEFINIR_CHAVE } from '../../../utils/emendasPedidos';
-import { ROTULO_SITUACAO_SOBRA, type SobraDoAutor } from '../../../utils/emendasSobra';
+import { ROTULO_SITUACAO_SOBRA, type SituacaoDaSobra, type SobraDoAutor } from '../../../utils/emendasSobra';
 import { pagoPorParlamentar, type ExecucaoDoParlamentar } from '../../../utils/emendasParlamentar';
 import type { AutorEmenda, NotaDaLinha, PedidoEmenda, TipoAutor } from '../../../services/emendasService';
 import { AutorDoPedido, LARGURA_AUTOR } from '../emendasPartes';
@@ -58,6 +58,9 @@ const chaveDaLinha = (l: Linha) => l.autorId ?? AUTOR_A_DEFINIR_CHAVE;
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 /** Sobra no ano corrente; "Não empenhado" (crédito perdido) num ano encerrado. */
 const restoDa = (e: SobraDoAutor | undefined, encerrado: boolean) => (e ? (encerrado ? e.naoEmpenhado : e.sobra) : undefined);
+/** Situações que pedem ação e que o valor e a barra não mostram sozinhos. */
+const SITUACAO_EXCECAO = new Set<SituacaoDaSobra>(['conferir', 'informar', 'acima', 'semValor']);
+
 const ordem = (encerrado: boolean): Record<string, CarteiraSortColumn<Linha>> => ({
   autor: { value: (l) => (l.autorId ? l.autor?.nome ?? l.autorId : null) },
   pedidos: { value: (l) => l.pedidos, firstDir: 'desc' },
@@ -186,10 +189,12 @@ export const EmendasParlamentaresPage: React.FC = () => {
 
   const colunas: Column<Linha>[] = [
     { key: 'autor', header: 'Parlamentar', priority: 'primary', width: LARGURA_AUTOR, minWidth: LARGURA_AUTOR, sortValue: ORDEM.autor.value, render: (l) => <AutorDoPedido autor={l.autor} autorId={l.autorId} destaque /> },
-    { key: 'pedidos', header: 'Pedidos', align: 'right', nowrap: true, sortValue: ORDEM.pedidos.value, sortFirstDir: 'desc', render: (l) => <span style={carteiraNumero}>{formatNumber(l.pedidos)}</span> },
+    { key: 'pedidos', header: 'Pedidos', priority: 'tertiary', align: 'right', nowrap: true, sortValue: ORDEM.pedidos.value, sortFirstDir: 'desc', render: (l) => <span style={carteiraNumero}>{formatNumber(l.pedidos)}</span> },
     {
       key: 'captacao',
       header: 'Captação principal',
+      // No cartão do celular: parlamentar, emendas, empenhado e a indicar; o resto no Parlamentar 360.
+      priority: 'tertiary',
       render: (l) => (l.captacao ? <CelulaCaptacao fatias={l.captacao} testId={`emendas-parlamentares-captacao-${chaveDaLinha(l)}`} /> : vazio)
     },
     {
@@ -212,12 +217,13 @@ export const EmendasParlamentaresPage: React.FC = () => {
       }
     },
     { key: 'empenhado', header: 'Empenhado', align: 'right', nowrap: true, sortValue: ORDEM.empenhado.value, sortFirstDir: 'desc', render: (l) => valorOu(l.emendas?.empenhado) },
-    { key: 'pago', header: 'Pago', align: 'right', nowrap: true, sortValue: ORDEM.pago.value, sortFirstDir: 'desc', render: (l) => valorOu(l.execucao && l.execucao.notas > 0 ? l.execucao.pago : undefined) },
+    { key: 'pago', header: 'Pago', priority: 'tertiary', align: 'right', nowrap: true, sortValue: ORDEM.pago.value, sortFirstDir: 'desc', render: (l) => valorOu(l.execucao && l.execucao.notas > 0 ? l.execucao.pago : undefined) },
     {
+      // Situação junta ao valor (03/12/2026): a etiqueta só nas exceções; "Valor a indicar", "Executada" e "Não
+      // empenhado" o valor e a barra já dizem.
       key: 'sobra',
       header: encerrado ? 'Não empenhado' : 'A indicar',
       align: 'right',
-      nowrap: true,
       minWidth: '140px',
       sortValue: ORDEM.sobra.value,
       sortFirstDir: 'desc',
@@ -226,17 +232,12 @@ export const EmendasParlamentaresPage: React.FC = () => {
           <>
             <span style={{ ...carteiraValor, ...carteiraNumero, ...(encerrado ? { color: '#64748b' } : {}) }}>{formatCurrency(restoDa(l.emendas, encerrado) ?? 0)}</span>
             <BarraDaEmenda valor={l.emendas.valor} empenhado={l.emendas.empenhado} emAndamento={l.emendas.emAndamento} sobra={restoDa(l.emendas, encerrado) ?? 0} encerrado={encerrado} />
+            {l.emendas.situacao && SITUACAO_EXCECAO.has(l.emendas.situacao) && (
+              <div style={{ marginTop: '0.25rem' }} data-testid={`emendas-parlamentares-situacao-${chaveDaLinha(l)}`}>
+                <StatusBadge label={ROTULO_SITUACAO_SOBRA[l.emendas.situacao]} variant={VARIANTE_SOBRA[l.emendas.situacao]} size="sm" dot={false} />
+              </div>
+            )}
           </>
-        ) : (
-          vazio
-        )
-    },
-    {
-      key: 'situacao',
-      header: 'Situação',
-      render: (l) =>
-        l.emendas?.situacao ? (
-          <StatusBadge label={ROTULO_SITUACAO_SOBRA[l.emendas.situacao]} variant={VARIANTE_SOBRA[l.emendas.situacao]} size="sm" dot={false} />
         ) : l.semAno?.emendas ? (
           <StatusBadge label="Informe o ano" variant="warning" size="sm" dot={false} />
         ) : (

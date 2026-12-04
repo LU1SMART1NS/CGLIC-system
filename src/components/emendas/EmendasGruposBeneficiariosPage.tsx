@@ -69,17 +69,7 @@ export const EmendasGruposBeneficiariosPage: React.FC = () => {
   const definir = useDefinirGruposBeneficiarios();
   const [searchParams, setSearchParams] = useSearchParams();
   const paramSituacao = searchParams.get('situacao');
-  const situacao: Situacao = SITUACOES.find((s) => s === paramSituacao) ?? 'A_CONFIRMAR';
-  const setSituacao = (s: Situacao) =>
-    setSearchParams(
-      (atual) => {
-        const proximo = new URLSearchParams(atual);
-        if (s === 'A_CONFIRMAR') proximo.delete('situacao');
-        else proximo.set('situacao', s);
-        return proximo;
-      },
-      { replace: true }
-    );
+  const situacaoDaUrl = SITUACOES.find((s) => s === paramSituacao);
   const [busca, setBusca] = React.useState('');
   /** Grupo do filtro: o confirmado ou, sem confirmação, o sugerido. '' = todos. */
   const [filtroGrupo, setFiltroGrupo] = React.useState<string>('');
@@ -120,6 +110,20 @@ export const EmendasGruposBeneficiariosPage: React.FC = () => {
     for (const l of linhas) c[l.situacao]++;
     return c;
   }, [linhas]);
+
+  // Sem escolha no endereço, abre no primeiro trilho com beneficiários (antes abria em "A confirmar" mesmo zerado).
+  const situacaoPadrao: Situacao = (['A_CONFIRMAR', 'SEM_SUGESTAO', 'CONFIRMADOS'] as const).find((s) => contagem[s] > 0) ?? 'TODOS';
+  const situacao: Situacao = situacaoDaUrl ?? situacaoPadrao;
+  const setSituacao = (s: Situacao) =>
+    setSearchParams(
+      (atual) => {
+        const proximo = new URLSearchParams(atual);
+        if (s === situacaoPadrao) proximo.delete('situacao');
+        else proximo.set('situacao', s);
+        return proximo;
+      },
+      { replace: true }
+    );
 
   const grupoParaFiltro = (l: Linha) => l.grupo ?? l.sugestao;
   const contagemPorGrupo = React.useMemo(() => {
@@ -304,7 +308,6 @@ export const EmendasGruposBeneficiariosPage: React.FC = () => {
             onSelect={setSituacao}
             testIdPrefix="grupos-beneficiarios"
             ariaLabel="Situação do grupo"
-            meta={`${contagem.TODOS} beneficiários ativos`}
           />
 
           <CarteiraFilterBar

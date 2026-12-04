@@ -41,7 +41,7 @@ import { emendasNaLista, NOME_ORGAO_ASPAR, numeroDaEmenda, orgaoDoBeneficiario, 
 import { ROTULO_SITUACAO_SOBRA, type SobraDaEmenda } from '../../../utils/emendasSobra';
 import { execucaoDosPedidos } from '../../../utils/emendasParlamentar';
 import { nomeDoPedido } from '../../../utils/emendasNomeDoPedido';
-import { nomeESigla, type LinhaPainelSiop, type LinhaPedido, type NotaDaLinha, type OrgaoAspar, type PedidoEmenda } from '../../../services/emendasService';
+import { nomeESigla, type ContatoDaEmenda, type LinhaPainelSiop, type LinhaPedido, type NotaDaLinha, type OrgaoAspar, type PedidoEmenda } from '../../../services/emendasService';
 import { linhaDoAutor } from '../emendasPartes';
 import { PedidoModal } from '../PedidoModal';
 import { EmendaSiopModal } from '../EmendaSiopModal';
@@ -58,6 +58,7 @@ import { ReservasParaLigar } from './ReservasParaLigar';
 
 type Aba = 'pedidos' | 'execucao' | 'contatos';
 const SEM_NOTAS = new Map<string, NotaDaLinha>();
+const SEM_CONTATOS: ContatoDaEmenda[] = [];
 const SEM_LINHAS_DO_PAINEL: LinhaPainelSiop[] = [];
 
 interface NotaDaEmenda {
@@ -81,7 +82,8 @@ export const Emenda360Page: React.FC = () => {
   const navegar = useNavigateWithOrigin();
   const { data: pedidos = [], isLoading, isError, error, refetch } = usePedidosEmendas();
   const emendasQ = useEmendasSiop();
-  const { data: contatos = [] } = useContatosDasEmendas();
+  const contatosQ = useContatosDasEmendas();
+  const contatos = contatosQ.data ?? SEM_CONTATOS;
   const { data: notas = SEM_NOTAS } = useNotasDasLinhas();
   const { data: itensLista = [], isLoading: carregandoItens } = useItensCaep();
   const { data: autores = [] } = useAutoresEmendas();
@@ -92,6 +94,8 @@ export const Emenda360Page: React.FC = () => {
   const { diferencas } = useDiferencasDeEmpenho();
   const { porPedido: credorPendente } = useCredorDiferente();
   const podeGerir = usePodeGerirEmendas();
+  // Sem contato e dias sem contato só para quem lê os contatos, e só depois que eles chegam (a Consulta não lê).
+  const contatosLidos = podeGerir && contatosQ.isSuccess;
   const hoje = hojeEmBrasilia();
 
   const itens = useMemo(() => new Map(itensLista.map((i) => [i.itemKey, i])), [itensLista]);
@@ -163,7 +167,9 @@ export const Emenda360Page: React.FC = () => {
   const contatoDoAutor = e.autorId ? ultimoContatoPorAutor(pedidos).get(e.autorId) : undefined;
   const ultimoContato = e.contatos.at(-1) ?? null;
   const primeiroPedido = daEmenda.filter((p) => p.origem !== 'PLANILHA').map((p) => p.reservadoEm).sort()[0] ?? null;
-  const situacao = e.situacao === 'COM_PEDIDO' && e.pedidos.length > 1 ? `${e.pedidos.length} pedidos` : ROTULO_SITUACAO_EMENDA[e.situacao];
+  const situacao =
+    e.situacao === 'COM_PEDIDO' ? (e.pedidos.length > 1 ? `${e.pedidos.length} pedidos` : ROTULO_SITUACAO_EMENDA.COM_PEDIDO) : contatosLidos ? ROTULO_SITUACAO_EMENDA[e.situacao] : 'Sem pedido';
+  const urgente = contatosLidos && e.urgente;
   const tipo = autor?.tipo === 'BANCADA' ? 'de bancada' : 'individual';
   // Quem a emenda atende pelos pedidos (sigla, como nas listas): a emenda que só existe num pedido não tem o
   // beneficiário do SIOP, e o pé dizia "Não informado" mesmo com o pedido indicando para quem vai.
@@ -180,7 +186,7 @@ export const Emenda360Page: React.FC = () => {
   const pagaOs = ativosDaEmenda.length
     ? `Paga ${ativosDaEmenda.length === 1 ? `o ${nomeDoPedido(ativosDaEmenda[0])}` : `${ativosDaEmenda.length} pedidos (${ativosDaEmenda.map((p) => nomeDoPedido(p)).join(', ')})`}${paraQuem ? ` · para ${paraQuem}` : ''}`
     : null;
-  const alerta = e.urgente ? `${e.diasSemContato} dias sem contato` : sobra?.situacao === 'acima' ? 'Empenhado acima do valor' : undefined;
+  const alerta = urgente ? `${e.diasSemContato} dias sem contato` : sobra?.situacao === 'acima' ? 'Empenhado acima do valor' : undefined;
 
   // Notas da emenda: as ligadas às linhas dos pedidos (uma vez cada) e as que o sistema achou sem pedido.
   const notasDaEmenda: NotaDaEmenda[] = [];
@@ -305,14 +311,15 @@ export const Emenda360Page: React.FC = () => {
             ) : undefined
           }
           dates={[
-            ...(registrada ? [{ label: 'Vista no SIOP', value: dataBR(registrada.vistaEm) }] : []),
+            // Registrada pela leitura do SIOP, o nome já traz a data ("Leitura do SIOP (28/10/2026)"): não repete.
+            ...(registrada && !registrada.criadoPorNome?.includes(dataBR(registrada.vistaEm)) ? [{ label: 'Vista no SIOP', value: dataBR(registrada.vistaEm) }] : []),
             ...(ultimoContato ? [{ label: 'Último contato', value: dataBR(ultimoContato.contatoEm) }] : []),
             ...(primeiroPedido ? [{ label: 'Primeiro pedido', value: dataBR(primeiroPedido) }] : []),
             ...(portal?.lidoEm ? [{ label: 'Lida no Portal', value: dataBR(portal.lidoEm) }] : [])
           ]}
           identifiersTestId="emenda-360-identificadores"
+          // O nº do SIOP já está no título ("Emenda 4268 0021").
           identifiers={[
-            { label: 'Nº SIOP', value: e.numero },
             ...(beneficiario
               ? [{ label: 'Beneficiário', value: nomeESigla(beneficiario) }]
               : atendidos.length
@@ -368,7 +375,12 @@ export const Emenda360Page: React.FC = () => {
 
       <Instrument360TabPanel idPrefix="emenda" activeTab={activeTab}>
         {activeTab === 'pedidos' && (
-          <InstrumentSection id="emenda-pedidos" title="Pedidos pagos por esta emenda" subtitle="Inclusive os cancelados; a linha abre o Pedido 360" icon={ListTodo}>
+          <InstrumentSection
+            id="emenda-pedidos"
+            title={daEmenda.length ? 'Pedidos pagos por esta emenda' : 'Emenda no SIOP'}
+            subtitle={daEmenda.length ? 'Inclusive os cancelados; a linha abre o Pedido 360' : 'O que o SIOP mostra desta emenda'}
+            icon={ListTodo}
+          >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
               {sobra && <SobraDaEmendaCartao e={sobra} minimo={minimo} podeGerir={podeGerir} onNovoComSobra={setNovoPedido} />}
               {registrada && autor?.tipo === 'BANCADA' && <SiopDaBancada e={registrada} />}
@@ -383,10 +395,13 @@ export const Emenda360Page: React.FC = () => {
                   testId="emenda-360-reservas"
                 />
               )}
+              {/* "Sem pedido" já está na etiqueta do cartão, com os dias: aqui só o caminho para quem cria o pedido. */}
               {daEmenda.length === 0 ? (
-                <NoticeBar tone={e.urgente ? 'danger' : 'warning'} testId="emenda-360-sem-pedido">
-                  Esta emenda ainda não tem pedido.{podeGerir ? ' Fale com a assessoria ou com a ASPAR (aba Contatos) e use "Criar pedido com esta emenda".' : ''}
-                </NoticeBar>
+                podeGerir && (
+                  <NoticeBar tone="info" testId="emenda-360-sem-pedido">
+                    Para criar o pedido, fale com a assessoria ou com a ASPAR (aba Contatos) e use "Criar pedido com esta emenda".
+                  </NoticeBar>
+                )
               ) : (
                 <TabelaDePedidos pedidos={daEmenda} itens={itens} notas={notas} precos={precos} hoje={hoje} diferencas={diferencas} credor={credorPendente} testId="emenda-360-pedidos" />
               )}

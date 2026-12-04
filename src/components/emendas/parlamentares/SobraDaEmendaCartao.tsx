@@ -36,8 +36,9 @@ export const SobraDaEmendaCartao: React.FC<{ e: SobraDaEmenda; minimo: number | 
       <StatusBadge label={ROTULO_SITUACAO_SOBRA[e.situacao]} variant={VARIANTE_SOBRA[e.situacao]} size="sm" dot={false} />
       <span style={{ flex: 1 }} />
       {podeGerir && !encerrado && (
+        // Ação auxiliar (contorno): o botão primário da tela é o do cabeçalho.
         <ActionButton
-          action="novo"
+          action="adicionar"
           size="sm"
           label="Novo pedido com o valor a indicar"
           disabled={e.situacao !== 'sobra'}
@@ -49,10 +50,8 @@ export const SobraDaEmendaCartao: React.FC<{ e: SobraDaEmenda; minimo: number | 
     </div>
     {e.valor != null && <BarraDaEmenda valor={e.valor} empenhado={e.empenhado} emAndamento={e.emAndamento} sobra={e.sobra} encerrado={encerrado} />}
     <div className="emendas-sobra-emenda__valores">
-      <span>
-        Valor no SIOP <b>{e.valor == null ? '—' : formatCurrency(e.valor)}</b>
-        {e.valorLidoEm && <> (lido em {formatDateBR(e.valorLidoEm)})</>}
-      </span>
+      {/* O valor no SIOP já está no cabeçalho da emenda: aqui fica só a data da leitura. */}
+      {e.valorLidoEm && <span>SIOP lido em {formatDateBR(e.valorLidoEm)}</span>}
       <span>
         Ofícios <b>{formatCurrency(e.oficiado)}</b>
         {e.oficiosAInformar > 0 && <> ({e.oficiosAInformar === 1 ? '1 a informar' : `${e.oficiosAInformar} a informar`})</>}

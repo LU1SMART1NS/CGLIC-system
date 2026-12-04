@@ -57,7 +57,7 @@ vi.mock('../../../hooks/useEmendas', () => ({
   useEmendasSiop: () => ({ data: EMENDAS, isLoading: false, isError: false, error: null, refetch: vi.fn() }),
   useEmendasPainelSemParlamentar: () => ({ data: SEM_PARLAMENTAR }),
   useEmendaNoPainelSiop: (codigo: string | null) => ({ data: PAINEL.filter((l) => l.codigo === codigo) }),
-  useContatosDasEmendas: () => ({ data: CONTATOS }),
+  useContatosDasEmendas: () => (perfil.gerir ? { data: CONTATOS, isSuccess: true } : { data: undefined, isSuccess: false }),
   useNotasDasLinhas: () => ({ data: NOTAS }),
   useNotasSemPedido: () => ({ data: SEM_PEDIDO }),
   useItensCaep: () => ({ data: [item], isLoading: false }),
@@ -119,6 +119,21 @@ describe('Emendas › Emendas (aba)', () => {
       expect(html).not.toContain('Registrar emenda do SIOP');
       expect(html).not.toContain('emendas-painel-sem-parlamentar');
       expect(html).not.toContain('Último contato');
+    } finally {
+      perfil.gerir = true;
+    }
+  });
+
+  it('para a consulta (não lê os contatos): só "Sem pedido", sem "sem contato" e sem os dias em vermelho', () => {
+    perfil.gerir = false;
+    try {
+      const html = render('/emendas/emendas?situacao=sem');
+      expect(html).toContain('>Sem pedido<');
+      expect(html).not.toContain('sem contato');
+      expect(html).not.toContain('em conversa');
+      const emenda = render('/emendas/emendas/2026/42680021');
+      expect(emenda).not.toContain('dias sem contato');
+      expect(emenda).not.toContain('emenda-360-sem-pedido');
     } finally {
       perfil.gerir = true;
     }

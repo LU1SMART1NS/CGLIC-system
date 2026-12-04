@@ -97,7 +97,7 @@ export const DetalheDaEmenda: React.FC<DetalheProps> = ({ l, autor, beneficiario
           </AppButton>
         )}
         {podeGerir && e && (
-          <AppButton size="sm" onClick={() => onCriarPedido(e)} data-testid={`emendas-emenda-criar-pedido-${l.chave}`}>
+          <AppButton size="sm" variant="outline" onClick={() => onCriarPedido(e)} data-testid={`emendas-emenda-criar-pedido-${l.chave}`}>
             {semPedido(l) ? 'Criar pedido com esta emenda' : 'Outro pedido com esta emenda'}
           </AppButton>
         )}
