@@ -141,6 +141,8 @@ export function aplicarRelatorio(
       quantidadeRegistrada: r.quantidade,
       saldoRemanejamentoEmpenho: r.saldo ?? u.saldoRemanejamentoEmpenho,
       dataHoraAtualizacao: r.geradoEm,
+      // O relatório é mais novo que o último número de quem sumiu do Compras.gov.br (migration 329): vale ele.
+      ausenteDesde: null,
       doRelatorio: true
     });
   }

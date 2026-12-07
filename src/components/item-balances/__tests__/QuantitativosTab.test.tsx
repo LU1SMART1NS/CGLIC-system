@@ -71,6 +71,17 @@ const html = (over: Partial<typeof base> = {}) =>
   );
 
 describe('QuantitativosTab', () => {
+  it('órgão que sumiu do Compras.gov.br mostra o último número com a nota (migration 329)', () => {
+    const unidades = UNIDADES.map((u) => (u.codigoUnidade === '200109' ? { ...u, ausenteDesde: new Date(Date.now() - 3 * 86_400_000).toISOString() } : u));
+    const h = html({ unidades });
+    expect(h).toContain('data-testid="nota-ausente-da-fonte"');
+    expect(h).toContain('mantido o último número');
+    expect(h).not.toContain('confira no relatório da ata');
+    const longa = UNIDADES.map((u) => (u.codigoUnidade === '200109' ? { ...u, ausenteDesde: new Date(Date.now() - 40 * 86_400_000).toISOString() } : u));
+    expect(html({ unidades: longa })).toContain('confira no relatório da ata');
+    expect(html()).not.toContain('nota-ausente-da-fonte');
+  });
+
   it('ata assinada informada: faixa da SENASP com a cota própria e o saldo dela', () => {
     const h = html();
     expect(h).toContain('SENASP neste item');

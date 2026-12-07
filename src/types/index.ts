@@ -119,6 +119,11 @@ export interface UnidadeItemRecord {
   codigoUnidade: string;
   nomeUnidade: string;
   tipoUnidade: string;
+  /**
+   * O órgão não veio na leitura do Compras.gov.br desde esta data e o número é o último conhecido (migration 329).
+   * Só na lista montada pelo sistema; a fonte nunca traz este campo.
+   */
+  ausenteDesde?: string | null;
 }
 
 export interface FilterParams {

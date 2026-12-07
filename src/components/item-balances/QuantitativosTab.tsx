@@ -46,6 +46,7 @@ import { GtiTag } from '../gti/GtiVisual';
 import type { GrupoDaFatia } from '../../config/gruposGti';
 import { NumeroSeiEtiqueta } from '../../design-system/components/NumeroSeiEtiqueta';
 import type { OrgaoDoRelatorioImportado } from '../../services/relatorioAtaContratosService';
+import { DIAS_AUSENTE_PARA_CONFERIR, diasDesde } from '../../services/ausenciasOrgaosService';
 
 export interface QuantitativosTabProps {
   itemKey: string;
@@ -116,6 +117,23 @@ const ORDEM: Record<SituacaoOrgao, number> = {
 };
 const TOM_BADGE = { neutral: 'neutral', info: 'info', warning: 'warning', danger: 'danger' } as const;
 const pequeno: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)' };
+
+/** Nota do órgão que não veio na leitura do Compras.gov.br: o número é o último conhecido (migration 329). */
+export function NotaAusente({ desde }: { desde: string }) {
+  const dias = diasDesde(desde);
+  const longa = dias >= DIAS_AUSENTE_PARA_CONFERIR;
+  const data = new Date(desde).toLocaleDateString('pt-BR');
+  return (
+    <div
+      style={{ ...pequeno, ...(longa ? { color: 'var(--warning-text)', fontWeight: 600 } : null) }}
+      title="O Compras.gov.br deixou de devolver este órgão na leitura do item. Participante não sai da ata por sumir da fonte: fica valendo o último número registrado."
+      data-testid="nota-ausente-da-fonte"
+    >
+      não veio do Compras.gov.br desde {data}; mantido o último número
+      {longa ? ' · confira no relatório da ata (Ata 360, aba Itens)' : ''}
+    </div>
+  );
+}
 const mono: React.CSSProperties = { fontFamily: 'monospace', fontWeight: 600 };
 const painel: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: '0.6rem', borderLeft: '3px solid var(--primary)', paddingLeft: '0.75rem', fontSize: '0.84rem', color: 'var(--text-secondary)' };
 
@@ -132,6 +150,11 @@ export const QuantitativosTab: React.FC<QuantitativosTabProps> = (p) => {
   const [desfazendoNp, setDesfazendoNp] = React.useState<RemanejamentoNaoParticipante | null>(null);
 
   const nomesVivos = React.useMemo(() => new Map(p.unidades.map((u) => [digitos(u.codigoUnidade), u.nomeUnidade])), [p.unidades]);
+  // Órgãos que sumiram do Compras.gov.br e seguem com o último número (migration 329).
+  const ausentesDaFonte = React.useMemo(
+    () => new Map(p.unidades.filter((u) => u.ausenteDesde).map((u) => [digitos(u.codigoUnidade), String(u.ausenteDesde)])),
+    [p.unidades]
+  );
   const cadastro = useCadastroUasgs([...q.orgaos.map((o) => o.uasg), ...p.unidades.map((u) => digitos(u.codigoUnidade)), ...q.remanejamentosNaoParticipante.map((r) => r.uasgDestino)]);
   const linhas: Linha[] = React.useMemo(() => {
     const identidade = (uasg: string, nomeNaAta: string) => {
@@ -362,7 +385,14 @@ export const QuantitativosTab: React.FC<QuantitativosTabProps> = (p) => {
         if (l.np) return <><span style={mono}>{formatNumber(l.np.quantidade)}</span><div style={pequeno}>remanejado</div></>;
         const aguarda = l.orgao && !l.ehSenasp ? l.orgao.naoParticipanteAguardaFonte : 0;
         if (l.registrado == null) return <><span style={{ color: 'var(--text-muted)' }}>—</span><div style={pequeno}>sem registro</div></>;
-        return <><span style={mono}>{formatNumber(l.registrado)}</span>{aguarda > 0 && <div style={pequeno}>− {formatNumber(aguarda)} a não participante</div>}</>;
+        const ausente = ausentesDaFonte.get(l.uasg);
+        return (
+          <>
+            <span style={mono}>{formatNumber(l.registrado)}</span>
+            {aguarda > 0 && <div style={pequeno}>− {formatNumber(aguarda)} a não participante</div>}
+            {ausente && <NotaAusente desde={ausente} />}
+          </>
+        );
       }
     },
     ...(q.informado ? [{ key: 'situacao', header: 'Situação', render: celulaSituacao }] : []),

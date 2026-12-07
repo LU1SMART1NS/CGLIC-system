@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchUnidadesItem } from '../services/api';
 import { lerCopiaDoItem, lerCopiaUnidadesItem, type CopiaDoItem } from '../services/unidadesItensSyncService';
 import { aplicarRelatorio, lerRelatorioDoItem, type OrgaoDoRelatorioImportado } from '../services/relatorioAtaContratosService';
+import { aplicarAusencias, lerAusenciasDoItem, type AusenciaDoOrgao } from '../services/ausenciasOrgaosService';
 import { normalizeItemKey } from '../utils/itemKeyUtils';
 import type { UnidadeItemRecord } from '../types';
 
@@ -33,6 +34,24 @@ export function getRelatorioDoItemQueryOptions(itemKey: string) {
     staleTime: 5 * 60 * 1000,
     retry: 1
   };
+}
+
+/** Órgãos que sumiram do Compras.gov.br e seguem com o último número (migration 329). */
+export function getAusenciasDoItemQueryOptions(itemKey: string) {
+  return {
+    queryKey: ['item-ausencias', itemKey] as const,
+    queryFn: () => lerAusenciasDoItem(itemKey),
+    enabled: Boolean(itemKey),
+    staleTime: 5 * 60 * 1000,
+    retry: 1
+  };
+}
+
+/** A lista da tela com os órgãos ausentes da fonte no último número conhecido (mesma regra do banco). */
+export function comAusencias(lista: UnidadesDoItem | undefined, ausencias: AusenciaDoOrgao[] | undefined): UnidadesDoItem | undefined {
+  if (!lista || !ausencias || ausencias.length === 0) return lista;
+  const unidades = aplicarAusencias(lista.unidades, ausencias);
+  return unidades === lista.unidades ? lista : { ...lista, unidades };
 }
 
 /** A lista da tela com o relatório aplicado órgão a órgão (mesma regra do banco). */
@@ -121,7 +140,11 @@ export function useItemUnidades(numeroAta?: string, uasg?: string, numeroItem?: 
   // O relatório que falhou também não atrapalha: a lista fica como a do Compras.gov.br.
   const relatorio = useQuery<OrgaoDoRelatorioImportado[], Error>(getRelatorioDoItemQueryOptions(itemKey));
   const relatorioLido = relatorio.isError ? undefined : relatorio.data;
-  const data = comRelatorio(escolherUnidades(aoVivo.data, copiaLida), relatorioLido);
+  // Ausências que falharam também não atrapalham: a lista fica como a do Compras.gov.br.
+  const ausencias = useQuery<AusenciaDoOrgao[], Error>(getAusenciasDoItemQueryOptions(itemKey));
+  const ausenciasLidas = ausencias.isError ? undefined : ausencias.data;
+  // Mesma ordem do banco (registrado_efetivo): fonte + último número de quem sumiu, depois o relatório importado.
+  const data = comRelatorio(comAusencias(escolherUnidades(aoVivo.data, copiaLida), ausenciasLidas), relatorioLido);
   return {
     data,
     relatorio: relatorioLido ?? [],
