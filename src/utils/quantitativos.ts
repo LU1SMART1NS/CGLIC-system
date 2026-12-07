@@ -180,10 +180,18 @@ export function textoDaSituacao(o: OrgaoQuantitativo, q: QuantitativosDoItem, no
     case 'IGUAL':
       return { rotulo: 'Igual à ata assinada', tom: 'neutral', detalhe: null };
     case 'GERENCIADO':
+      // Órgão que sumiu do Compras.gov.br: a quantidade não voltou para a SENASP (fora_da_fonte, migrations 296 e 329).
+      if (o.foraDaFonte > 0 && o.gerenciado <= 0) {
+        return {
+          rotulo: `Sumiu do Compras.gov.br · ${fmt(o.foraDaFonte)}`,
+          tom: 'warning',
+          detalhe: juntar('órgão fora da lista da fonte; confira no Contratos.gov.br ou importe o relatório da ata', textoConfirmado)
+        };
+      }
       return {
         rotulo: `Gerenciado pela SENASP · ${fmt(o.gerenciado)}`,
         tom: 'info',
-        detalhe: juntar(o.semRegistro ? 'órgão sem registro no Compras.gov' : 'desde o registro da ata', o.continuaDoOrgao ? 'confirmado que continua do órgão' : null, textoConfirmado)
+        detalhe: juntar(o.semRegistro ? 'órgão sem registro no Compras.gov' : 'desde o registro da ata', o.foraDaFonte > 0 ? `${fmt(o.foraDaFonte)} sumiram do Compras.gov.br` : null, o.continuaDoOrgao ? 'confirmado que continua do órgão' : null, textoConfirmado)
       };
     case 'REMANEJADO_A_MENOS': {
       const def = definitivoAutomatico(o);

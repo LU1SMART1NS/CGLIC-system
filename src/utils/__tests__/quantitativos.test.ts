@@ -108,6 +108,13 @@ describe('textoDaSituacao', () => {
     expect(t('926969')).toMatchObject({ rotulo: 'Remanejado · 60 a mais', detalhe: 'em 24/03/2026 · 20 de UASG 927134 · 40 da cota da SENASP' });
     expect(t('200109').rotulo).toBe('Igual à ata assinada');
   });
+
+  it('avisa o órgão que sumiu do Compras.gov.br em vez de "gerenciado"', () => {
+    const sumiu = org({ uasg: '927119', situacao: 'GERENCIADO', quantidadeAssinada: 3000, quantidadeRegistrada: null, semRegistro: true, falta: 3000, resto: 3000, gerenciado: 0, foraDaFonte: 3000 });
+    expect(textoDaSituacao(sumiu, ITEM, nome)).toMatchObject({ rotulo: 'Sumiu do Compras.gov.br · 3.000', tom: 'warning' });
+    const parte = org({ uasg: '927119', situacao: 'GERENCIADO', quantidadeAssinada: 2000, quantidadeRegistrada: null, semRegistro: true, falta: 2000, resto: 2000, gerenciado: 792, foraDaFonte: 1208 });
+    expect(textoDaSituacao(parte, ITEM, nome)).toMatchObject({ rotulo: 'Gerenciado pela SENASP · 792', detalhe: 'órgão sem registro no Compras.gov · 1.208 sumiram do Compras.gov.br' });
+  });
 });
 
 describe('contratadoDoOrgao', () => {
