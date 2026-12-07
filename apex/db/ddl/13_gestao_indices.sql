@@ -1,0 +1,23 @@
+-- Índices (gerado)
+CREATE INDEX idx_arp_item_contract_dismissals_dismissed_by ON arp_item_contract_dismissals (dismissed_by);
+CREATE INDEX idx_arp_item_contract_dismissals_item_key ON arp_item_contract_dismissals (item_key);
+CREATE INDEX arp_item_contract_links_ajustado_por_idx ON arp_item_contract_links (ajustado_por_user_id);
+CREATE INDEX arp_item_contract_links_contract_idx ON arp_item_contract_links (contract_key);
+CREATE INDEX idx_arp_item_contract_links_contract_key ON arp_item_contract_links (contract_key);
+CREATE INDEX idx_arp_item_contract_links_criado_por ON arp_item_contract_links (criado_por);
+CREATE INDEX idx_arp_item_contract_links_item_key ON arp_item_contract_links (item_key);
+CREATE INDEX idx_ata_managers_gestor_user_id ON ata_managers (gestor_user_id);
+CREATE INDEX idx_contract_managers_gestor_user_id ON contract_managers (gestor_user_id);
+CREATE INDEX idx_distribuicao_avisos_feito_por_user_id ON distribuicao_avisos (feito_por_user_id);
+CREATE INDEX idx_distribuicao_avisos_lido_por_user_id ON distribuicao_avisos (lido_por_user_id);
+CREATE INDEX idx_distribuicao_avisos_nao_lidos ON distribuicao_avisos (created_at DESC);
+CREATE INDEX idx_gestor_niveis_historico_user ON gestor_niveis_historico (user_id, criado_em DESC);
+CREATE INDEX idx_instrument_complexity_overrides_ajustado_por_user_id ON instrument_complexity_overrides (ajustado_por_user_id);
+CREATE INDEX idx_transferencias_temporarias_criado_por ON transferencias_temporarias (criado_por_user_id);
+CREATE INDEX idx_transferencias_temporarias_desfeita_por ON transferencias_temporarias (desfeita_por_user_id);
+CREATE UNIQUE INDEX uq_transferencia_temporaria_em_curso ON transferencias_temporarias (CASE WHEN ((desfeita_em IS NULL)) THEN ausente_user_id END);
+CREATE INDEX idx_transferencias_temporarias_itens_destino ON transferencias_temporarias_itens (destino_user_id);
+CREATE INDEX idx_transferencias_temporarias_itens_origem ON transferencias_temporarias_itens (origem_user_id);
+CREATE INDEX vinculo_automatico_decisoes_autor_idx ON vinculo_automatico_decisoes (decidido_por);
+CREATE INDEX vinculo_automatico_decisoes_par_idx ON vinculo_automatico_decisoes (item_key, contract_key, decidido_em DESC);
+CREATE INDEX vinculo_automatico_execucoes_quando_idx ON vinculo_automatico_execucoes (executado_em DESC);

@@ -1,0 +1,21 @@
+-- Índices (gerado)
+CREATE INDEX adesao_quantidade_informada_user_idx ON adesao_quantidade_informada (informado_por_user_id);
+CREATE INDEX ata_item_adesao_conferida_rem_idx ON ata_item_adesao_conferida (remanejamento_id);
+CREATE INDEX ata_item_adesao_conferida_user_idx ON ata_item_adesao_conferida (decidido_por_user_id);
+CREATE INDEX ata_item_assinada_registros_item_idx ON ata_item_assinada_registros (item_key, informado_em DESC);
+CREATE INDEX ata_item_assinada_registros_user_idx ON ata_item_assinada_registros (informado_por_user_id);
+CREATE INDEX ata_item_continua_orgao_user_idx ON ata_item_continua_orgao (marcado_por_user_id);
+CREATE INDEX ata_item_remanejamentos_ativos_idx ON ata_item_remanejamentos (item_key, uasg_origem);
+CREATE INDEX ata_item_remanejamentos_user_idx ON ata_item_remanejamentos (confirmado_por_user_id);
+CREATE INDEX ata_item_rem_np_ativos_idx ON ata_item_remanejamentos_nao_participante (item_key, uasg_origem);
+CREATE INDEX ata_item_rem_np_destino_idx ON ata_item_remanejamentos_nao_participante (item_key, uasg_destino);
+CREATE INDEX ata_item_rem_np_user_idx ON ata_item_remanejamentos_nao_participante (registrado_por_user_id);
+CREATE INDEX ix_ata_reajustes_ata ON ata_reajustes (ata_id, efeito_inicio);
+CREATE UNIQUE INDEX uq_ata_reajustes_documento ON ata_reajustes (CASE WHEN ((documento_pncp_sequencial IS NOT NULL)) THEN ata_id END, CASE WHEN ((documento_pncp_sequencial IS NOT NULL)) THEN documento_pncp_sequencial END);
+CREATE INDEX idx_atas_fornecedor_pncp_ata ON atas_fornecedor_pncp (numero_ata, codigo_uasg);
+CREATE INDEX idx_atas_participacao_compra ON atas_participacao (id_compra);
+CREATE INDEX idx_atas_participacao_senasp ON atas_participacao (uasg_senasp, data_vigencia_final);
+CREATE INDEX idx_atas_registro_preco_carteira ON atas_registro_preco (uasg_carteira);
+CREATE INDEX idx_itens_ata_ata_id ON itens_ata (ata_id);
+CREATE INDEX itens_ata_unidades_historico_item_idx ON itens_ata_unidades_historico (item_key, uasg, lido_em DESC);
+CREATE INDEX registrado_acima_decisoes_item ON registrado_acima_decisoes (item_key);

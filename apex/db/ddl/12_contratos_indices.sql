@@ -1,0 +1,13 @@
+-- Índices (gerado)
+CREATE INDEX idx_contract_ata_descartes_descartado_por_user_id ON contract_ata_descartes (descartado_por_user_id);
+CREATE INDEX idx_contract_sem_ata_confirmacoes_confirmado_por_user_id ON contract_sem_ata_confirmacoes (confirmado_por_user_id);
+CREATE INDEX idx_contract_sem_ata_desfeitos_desfeito_por_user_id ON contract_sem_ata_desfeitos (desfeito_por_user_id);
+CREATE INDEX contrato_item_divisao_unidades_item_unit_idx ON contrato_item_divisao_unidades (item_key, unit_name);
+CREATE INDEX contrato_item_divisao_unidades_unit_idx ON contrato_item_divisao_unidades (unit_name);
+CREATE INDEX contrato_item_divisoes_autor_idx ON contrato_item_divisoes (dividido_por_user_id);
+CREATE INDEX contrato_item_divisoes_contract_idx ON contrato_item_divisoes (contract_key);
+CREATE INDEX contrato_item_quantidade_ajustes_autor_idx ON contrato_item_quantidade_ajustes (feito_por_user_id);
+CREATE INDEX contrato_item_quantidade_ajustes_contrato_idx ON contrato_item_quantidade_ajustes (contract_key);
+CREATE INDEX contrato_item_quantidade_ajustes_vinculo_idx ON contrato_item_quantidade_ajustes (item_key, contract_key, feito_em DESC);
+CREATE INDEX contratos_oficiais_contract_key_idx ON contratos_oficiais (contract_key);
+CREATE INDEX contratos_oficiais_id_compra_idx ON contratos_oficiais (id_compra);

@@ -1,0 +1,21 @@
+-- Índices (gerado)
+CREATE INDEX idx_ata_task_macrotasks_modulo ON ata_task_macrotasks (plan_id, modulo_id);
+CREATE INDEX idx_ata_task_macrotasks_plan_id ON ata_task_macrotasks (plan_id);
+CREATE INDEX idx_ata_task_modulos_plan ON ata_task_modulos (plan_id);
+CREATE INDEX idx_ata_task_plans_template_id ON ata_task_plans (template_id);
+CREATE INDEX idx_att_macrotasks_template_id ON ata_task_template_macrotasks (template_id);
+CREATE INDEX idx_att_tasks_macrotask_id ON ata_task_template_tasks (macrotask_id);
+CREATE INDEX idx_ata_tasks_concluido_por_user ON ata_tasks (concluido_por_user_id, concluido_em);
+CREATE INDEX idx_ata_tasks_macrotask_id ON ata_tasks (macrotask_id);
+CREATE INDEX idx_ata_tasks_responsavel_user_id ON ata_tasks (responsavel_user_id);
+CREATE INDEX idx_ata_tasks_status ON ata_tasks (status);
+CREATE INDEX idx_contract_task_macrotasks_modulo ON contract_task_macrotasks (plan_id, modulo_id);
+CREATE INDEX idx_contract_task_macrotasks_plan_id ON contract_task_macrotasks (plan_id);
+CREATE INDEX idx_contract_task_modulos_plan ON contract_task_modulos (plan_id);
+CREATE INDEX idx_contract_task_plans_template_id ON contract_task_plans (template_id);
+CREATE INDEX idx_ctt_macrotasks_template_id ON contract_task_template_macrotasks (template_id);
+CREATE INDEX idx_ctt_tasks_macrotask_id ON contract_task_template_tasks (macrotask_id);
+CREATE INDEX idx_contract_tasks_concluido_por_user ON contract_tasks (concluido_por_user_id, concluido_em);
+CREATE INDEX idx_contract_tasks_macrotask_id ON contract_tasks (macrotask_id);
+CREATE INDEX idx_contract_tasks_responsavel_user_id ON contract_tasks (responsavel_user_id);
+CREATE INDEX idx_contract_tasks_status ON contract_tasks (status);
