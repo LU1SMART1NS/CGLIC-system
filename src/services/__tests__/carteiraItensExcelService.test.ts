@@ -29,7 +29,7 @@ const row = (over: Partial<CarteiraItemRow> = {}): CarteiraItemRow => ({
   ...over
 });
 const FATIAS = resumirFatias([{ grupo: 'CNPC', quantidade: 80, orgaos: 2 }]);
-const ctx = { fatiasDaLinha: () => FATIAS };
+const ctx = { fatiasDaLinha: () => FATIAS, nomeDaLinha: (r: CarteiraItemRow) => (r.item.numeroItem === '00001' ? 'Colete nível III-A' : undefined) };
 const valor = (ids: string[], r = row()) => planilhaCarteiraItens([r], ids, ctx, '2026-10-28', 'todos os itens')!.linhas[0];
 
 describe('Excel da Carteira › Itens', () => {
@@ -43,6 +43,11 @@ describe('Excel da Carteira › Itens', () => {
 
   it('identificação: ata, situação, papel, CNPJ e interesse por GTI', () => {
     expect(valor(['ata', 'situacao', 'papel', 'cnpj', 'gti', 'descricao'])).toEqual(['00001/2025', 'Gerenciadora', 'Atenção', 'Colete balístico', '12.345.678/0001-90', 'CNPC 100%']);
+  });
+
+  it('nome do item na ata vem da mesma leitura da tela; sem nome, em branco', () => {
+    expect(valor(['item', 'nome'])).toEqual([1, 'Colete nível III-A']);
+    expect(valor(['nome'], row({ item: { ...row().item, numeroItem: '00002' } }))).toEqual(['']);
   });
 
   it('colunas na ordem da lista e nenhuma coluna = sem aba', () => {
