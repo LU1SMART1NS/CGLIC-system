@@ -182,7 +182,7 @@ export const ItensPortfolio: React.FC = () => {
     [setFilter]
   );
 
-  const exportarCtx = useMemo(() => ({ fatiasDaLinha }), [fatiasDaLinha]);
+  const exportarCtx = useMemo(() => ({ fatiasDaLinha, nomeDaLinha }), [fatiasDaLinha, nomeDaLinha]);
 
   const abrirItem = (row: CarteiraItemRow) =>
     navigateToDetail(buildAtaItemPath(row.arp.numeroAtaRegistroPreco, row.arp.codigoUnidadeGerenciadora, row.item.numeroItem));
