@@ -22,8 +22,16 @@ async function lerNomes(tabela: 'emenda_itens_dados' | 'itens_nome_na_ata', colu
   return nomes;
 }
 
+/** As duas fontes separadas, por item (chave "{numeroAta}-{uasg}-{00001}"). */
+export async function fetchNomesCurtosPorFonte(): Promise<{ caep: Map<string, string>; ata: Map<string, string> }> {
+  const [ata, caep] = await Promise.all([lerNomes('itens_nome_na_ata', 'nome'), lerNomes('emenda_itens_dados', 'nome_curto')]);
+  return { caep, ata };
+}
+
+/** Junta as duas fontes: o nome da CAEP primeiro; sem ele, o da ata assinada. */
+export const juntarNomesCurtos = ({ caep, ata }: { caep: Map<string, string>; ata: Map<string, string> }) => new Map([...ata, ...caep]);
+
 /** Nome por item (chave "{numeroAta}-{uasg}-{00001}"): o da CAEP primeiro; sem ele, o da ata assinada. */
 export async function fetchNomesCurtosItens(): Promise<Map<string, string>> {
-  const [daAta, daCaep] = await Promise.all([lerNomes('itens_nome_na_ata', 'nome'), lerNomes('emenda_itens_dados', 'nome_curto')]);
-  return new Map([...daAta, ...daCaep]);
+  return juntarNomesCurtos(await fetchNomesCurtosPorFonte());
 }
