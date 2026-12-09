@@ -14,8 +14,12 @@ export function useContagemOrdemAEmitir(): number | null {
   const telaCarregada = useEtapaDoMenu(ETAPA_DO_MENU.financeiro);
   // Só o fiscal lê (a lista é grande); espera a tela aberta encher, como as outras contagens do menu.
   const consulta = useEntregasFiscalizacao(null, { enabled: telaCarregada && role === 'gestor_fiscalizacao' });
+  // Depende dos dados, não do objeto da consulta (novo a cada render): a conta só é refeita quando a lista muda.
+  const es = consulta.data;
+  const falhou = naoCarregou(consulta);
+  const userId = user?.id ?? null;
   return useMemo(() => {
-    if (role !== 'gestor_fiscalizacao' || !user || !consulta.data || naoCarregou(consulta)) return null;
-    return consulta.data.filter((e) => e.responsavel === 'SFC' && e.etapa === 'INFO_ENVIADA' && e.fiscalUserId === user.id).length;
-  }, [role, user, consulta]);
+    if (role !== 'gestor_fiscalizacao' || !userId || !es || falhou) return null;
+    return es.filter((e) => e.responsavel === 'SFC' && e.etapa === 'INFO_ENVIADA' && e.fiscalUserId === userId).length;
+  }, [role, userId, es, falhou]);
 }

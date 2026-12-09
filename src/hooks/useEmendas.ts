@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { hojeEmBrasilia as hojeEmBrasiliaComum } from '../utils/fiscalizacao';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAvisosResolvidos } from './useAvisosResolvidos';
 import { conferenciaPorItem, diferencasPorPedido } from '../utils/emendasEmpenho';
@@ -448,5 +449,5 @@ export function useSalvarAspar() {
 
 /** Hoje no horário de Brasília (AAAA-MM-DD). */
 export function hojeEmBrasilia(): string {
-  return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  return hojeEmBrasiliaComum();
 }
