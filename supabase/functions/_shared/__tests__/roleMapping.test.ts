@@ -28,6 +28,11 @@ describe('mapPerfilToDbRole — Fase 0.1 (fail-closed RBAC)', () => {
     expect(mapPerfilToDbRole('gestor_fiscal')).toBeNull();
   });
 
+  it('PCA: perfil "gestor_pca" -> "gestor_pca"', () => {
+    expect(mapPerfilToDbRole('gestor_pca')).toBe('gestor_pca');
+    expect(mapPerfilToDbRole('pca')).toBeNull();
+  });
+
   it('Caso 3: perfil customizado explicitamente não mapeado -> null (nenhuma role)', () => {
     expect(mapPerfilToDbRole('custom-1700000000-123')).toBeNull();
     expect(mapPerfilToDbRole('gestor_saldo')).toBeNull();

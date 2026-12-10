@@ -8,7 +8,7 @@ function flatLabels(items: ReturnType<typeof filterNavigationByRole>): string[] 
 
 describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', () => {
   describe('Menu chave com 4 áreas e páginas como abas', () => {
-    it('deve conter as 8 áreas do menu chave, com Ajustes no pé', () => {
+    it('deve conter as 9 áreas do menu chave, com Ajustes no pé', () => {
       expect(navigationConfig.map((item) => item.id)).toEqual([
         'visao-geral',
         'carteira',
@@ -16,10 +16,11 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
         'vinculacao',
         'emendas',
         'fiscalizacao',
+        'pca',
         'execucao-financeira',
         'configuracoes'
       ]);
-      expect(navigationConfig.map((item) => item.label)).toEqual(['Início', 'Atas e Contratos', 'Alocação', 'Vínculos', 'Emendas', 'Fiscalização', 'Financeiro', 'Ajustes']);
+      expect(navigationConfig.map((item) => item.label)).toEqual(['Início', 'Atas e Contratos', 'Alocação', 'Vínculos', 'Emendas', 'Fiscalização', 'PCA', 'Financeiro', 'Ajustes']);
       expect(navigationConfig.find((i) => i.id === 'configuracoes')?.placement).toBe('bottom');
       expect(navigationConfig.every((i) => (i.children?.length ?? 0) > 0)).toBe(true);
     });
@@ -354,6 +355,18 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
       expect(findAreaForTabs(visible, '/emendas/beneficiarios')?.id).toBe('configuracoes');
     });
 
+    it('Gestor de PCA vê só a área PCA (Consulta DFD · Cargas) e entra pela Consulta DFD; a consulta também vê o PCA', () => {
+      const menu = filterNavigationByRole(navigationConfig, 'gestor_pca');
+      expect(menu.map((i) => i.id)).toEqual(['pca']);
+      expect(menu[0].children?.map((c) => [c.label, c.route])).toEqual([['Consulta DFD', '/pca/consulta'], ['Cargas', '/pca/cargas']]);
+      expect(rotaInicialDoPerfil('gestor_pca')).toBe('/pca/consulta');
+      expect(filterNavigationByRole(navigationConfig, 'leitor').some((i) => i.id === 'pca')).toBe(true);
+      expect(filterNavigationByRole(navigationConfig, 'admin').some((i) => i.id === 'pca')).toBe(true);
+      for (const role of ['gestor', 'gestor_saldos', 'gestor_emendas', 'gestor_fiscalizacao'] as const) {
+        expect(filterNavigationByRole(navigationConfig, role).some((i) => i.id === 'pca')).toBe(false);
+      }
+    });
+
     it('ao entrar, o gestor de emendas vai ao Início dele e os demais a Atas e Contratos', () => {
       expect(rotaInicialDoPerfil('gestor_emendas')).toBe('/emendas/inicio');
       for (const role of ['admin', 'gestor', 'gestor_saldos', 'leitor', null] as const) expect(rotaInicialDoPerfil(role)).toBe('/instrumentos');
@@ -422,7 +435,7 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
       const areas = visible.map((i) => i.id);
       expect(areas).not.toContain('vinculacao');
       expect(areas).not.toContain('alocacao');
-      expect(areas).toEqual(['visao-geral', 'carteira', 'emendas', 'fiscalizacao', 'execucao-financeira', 'configuracoes']);
+      expect(areas).toEqual(['visao-geral', 'carteira', 'emendas', 'fiscalizacao', 'pca', 'execucao-financeira', 'configuracoes']);
 
       expect(labels).not.toContain('Modelos de Gestão');
       // Ajustes aparece para o leitor só com as consultas dos grupos das UASGs, das unidades internas e dos beneficiários (e dos grupos deles)

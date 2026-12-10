@@ -23,7 +23,10 @@ import {
   ClipboardList,
   Building,
   Contact,
-  ClipboardCheck
+  ClipboardCheck,
+  CalendarRange,
+  Search,
+  Upload
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppRole } from '../types/rbac';
@@ -85,6 +88,7 @@ export interface NavItem {
  * - Vínculos: Contratos à ata · Empenhos ao contrato (citadas em fatura · sem contrato) · Empenhos aos itens (na ordem do caminho: ata → contrato → empenho → item)
  * - Emendas: Parlamentares (/emendas/parlamentares) · Emendas (/emendas/emendas) · Pedidos (/emendas/pedidos) · Itens
  *   (/emendas/itens: Por item · Por kit). Cada linha abre a tela 360 (Pedido, Parlamentar, Emenda), como na Carteira.
+ * - PCA: Consulta DFD (/pca/consulta: em que contratação entrou cada item do DFD) · Cargas (/pca/cargas: importar o CSV do PGC)
  * - Financeiro (última área antes de Ajustes): Empenhos (/empenhos) · Pagamentos (/pagamentos; a previsão do mês fica em /pagamentos/previsao)
  * - Ajustes (no pé do menu), em três grupos: Gestão (Modelos de Gestão · Regras de Alertas ·
  *   Feriados · Unidades Internas), Emendas (Beneficiários) e Acesso (Usuários e Servidores · Perfis e Permissões)
@@ -389,6 +393,35 @@ export const navigationConfig: NavItem[] = [
     ]
   },
   {
+    // Plano de Contratações Anual (migration 331; plano em docs/pca/plano-do-modulo.md): o gestor de PCA e o coordenador
+    // importam o CSV do PGC; a consulta lê. Abre na Consulta DFD, o trabalho do dia a dia.
+    id: 'pca',
+    label: 'PCA',
+    icon: CalendarRange,
+    status: 'active',
+    entradaId: 'pca-consulta',
+    children: [
+      {
+        id: 'pca-consulta',
+        label: 'Consulta DFD',
+        icon: Search,
+        route: '/pca/consulta',
+        status: 'active',
+        matchPrefixes: ['/pca/consulta'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        id: 'pca-cargas',
+        label: 'Cargas',
+        icon: Upload,
+        route: '/pca/cargas',
+        status: 'active',
+        matchPrefixes: ['/pca/cargas'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      }
+    ]
+  },
+  {
     id: 'execucao-financeira',
     label: 'Financeiro',
     icon: Landmark,
@@ -548,6 +581,7 @@ export const navigationConfig: NavItem[] = [
 export function rotaInicialDoPerfil(role: AppRole | null): string {
   if (role === 'gestor_emendas') return '/emendas/inicio';
   if (role === 'gestor_fiscalizacao') return '/fiscalizacao/inicio';
+  if (role === 'gestor_pca') return '/pca/consulta';
   return '/instrumentos';
 }
 

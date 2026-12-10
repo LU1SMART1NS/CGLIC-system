@@ -95,6 +95,10 @@ O Decreto aceita o nível da classe (art. 8º, par. único). A regra interna (Po
 
 Catálogo de material: grupo > classe > PDM > item. Catálogo de serviço: seção > divisão > grupo > classe > subclasse > item. A busca do PGC acha classe e PDM pela descrição e o item pelo código.
 
+### 4.3 Numeração dos itens
+
+No PGC, a numeração dos itens do DFD recomeça entre material e serviço. O DFD 121/2026 da UASG 200331 tem o item 1 de serviço (CATSER 25631, contratação 64/2027) e o item 1 de material (PDM 10293, contratação 23/2027). O item do DFD é identificado por UASG + DFD + classificação (material ou serviço) + número do item. O ano do DFD também não é o ano do PCA: o DFD 102/2026 está no PCA 2027.
+
 ## 5. Regras de qualidade (detector)
 
 Base comum: Decreto 10.947, art. 5º, I e IV, e art. 11, I; Portaria 405/2020, art. 14; manual, seção 9.2.
@@ -134,7 +138,7 @@ Medição no PCA 2027 da UASG 200331 (CSV exportado do PGC): 758 itens, 129 DFDs
 | Dados abertos, `/2_consultarPgcDetalheCatalogo` | público, por ano, tipo e classe ou grupo | os mesmos campos, para todos os órgãos da classe | o mesmo |
 | Dados abertos, `/3_consultarPgcAgregacao` | público, por CNPJ e ano | totais e data de atualização | os totais não batem com o detalhe; usar só a data como gatilho |
 | Dados abertos, catálogo (`/modulo-material`, `/modulo-servico`) | público | grupo, classe, PDM, item, unidade, natureza de despesa | – |
-| CSV do PGC ("exportar PCA") | manual, pela responsável logada | 25 colunas: contratação, situação, título, categoria, UASG, datas, área, nº DFD, prioridade, nº do item, classe, PDM, código e descrição do item, unidade, valores, quantidade | justificativa; datas de atualização; Latin-1, separador `;` |
+| CSV do PGC ("exportar PCA") | manual, pela responsável logada | 25 colunas: contratação, situação, título, categoria, UASG, datas, área, nº DFD, prioridade, nº do item, classe, PDM, código e descrição do item, unidade, valores, quantidade | justificativa; datas de atualização; coluna do ano do PCA (sai da data de conclusão ou do número da contratação). Windows-1252, separador `;`. Lido por `src/utils/pcaCsv.ts` |
 | PNCP, API de consulta `/v1/pca/` | público | PCA publicado | o mesmo que os dados abertos |
 | PNCP, API de integração `POST /v1/orgaos/{cnpj}/pca` | autenticada, escrita | – | não serve ao módulo: o PCA nasce e é publicado pelo PGC |
 | Telas e PDF do DFD no PGC | só logado, um DFD por vez | tudo, inclusive a justificativa | – |

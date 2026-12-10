@@ -126,6 +126,8 @@ Cada entrega é uma PR para a `main`, com migration, RPC, telas e testes. As dat
 
 Decidido em 10/12/2026: a consolidação (entrega 3) vem antes do PCA publicado (entrega 4).
 
+**Andamento da entrega 1 (10/12/2026):** feitos o perfil Gestor de PCA, as tabelas, a importação do CSV com prévia e a Consulta DFD (migration 331, área PCA com Consulta DFD e Cargas). O CSV do PCA 2027 da UASG 200331 (758 itens, 129 DFDs, 112 contratações) é a base de testes: uma amostra de 18 linhas está em `src/utils/__tests__/fixtures/`, e o arquivo inteiro passou no ensaio da migration em banco local. Faltam o mapa de áreas, a carga do PCA 2026 como histórico e a aba Ciclo. A migration ainda não foi aplicada no banco real.
+
 ## 9. Testes
 
 - **Funções puras:** leitura do CSV, nível do item, cada regra do detector, diferença entre cargas, texto do despacho. Usam o CSV real do PCA 2027 com os dados pessoais trocados.
@@ -157,6 +159,7 @@ Tomadas em 10/12/2026:
 1. Perfil próprio **Gestor de PCA** (`gestor_pca`).
 2. Consolidação (entrega 3) antes do PCA publicado (entrega 4).
 3. As áreas requisitantes não usam o módulo na primeira versão.
-4. Tela **Consulta DFD** na entrega 1.
+4. Tela **Consulta DFD** na entrega 1: a pessoa escolhe a UASG (unidade), pode filtrar pela área requisitante e informa o número e o ano do DFD; a resposta mostra em que contratação entrou cada item. A leitura de "Unidade" como UASG espera confirmação.
+5. O CSV do PCA 2027 é a base de testes.
 
 Pendente: quem faz o teste da entrega 0 e quando.
