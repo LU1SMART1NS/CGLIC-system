@@ -522,6 +522,8 @@ export interface LinhaPedido {
   ccgaPorNome?: string | null;
   /** Item acrescentado pelo ofício retificador depois do empenho (migration 251): pede empenho complementar. */
   complementar?: boolean;
+  /** O ofício retificador passou este item empenhado ao preço de hoje (migration 336): anular a nota e empenhar de novo. */
+  reempenharPrecoDeHoje?: boolean;
 }
 
 export type SituacaoNaCcga = 'ENVIADA' | 'DEVOLVIDA';
@@ -947,7 +949,8 @@ export async function fetchPedidosEmendas(): Promise<PedidoEmenda[]> {
       ccgaMotivo: l.ccga_motivo ?? null,
       ccgaExplicacao: l.ccga_explicacao ?? null,
       ccgaPorNome: l.ccga_por_nome ?? null,
-      complementar: l.complementar === true
+      complementar: l.complementar === true,
+      reempenharPrecoDeHoje: l.reempenhar_preco_de_hoje === true
     });
     porPedido.set(l.pedido_id, lista);
   }
@@ -1176,7 +1179,7 @@ export async function registrarAnulacaoEmpenho(v: {
   documentoSei: string;
   data: string;
   motivo: string;
-  destino: 'INTERLOCUCAO' | 'CANCELAR';
+  destino: 'INTERLOCUCAO' | 'CANCELAR' | 'REEMPENHAR';
 }): Promise<{ id: string; versao: number; total: boolean; novoPedidoId: string | null; novoNumero: number | null }> {
   const { data, error } = await db().rpc('registrar_anulacao_empenho', {
     p_id: v.pedidoId,
@@ -1886,6 +1889,10 @@ export async function registrarOficioRetificador(v: {
   linhas: LinhaParaSalvar[] | null;
   /** Depois do empenho (migration 251): os itens novos, complementares; os empenhados não mudam. */
   acrescimos?: Array<{ itemKey: string; quantidade: number; beneficiarioId: string }>;
+  /** Itens empenhados que passam ao preço de hoje: anular a nota e empenhar de novo (migration 336). */
+  reempenhar?: string[];
+  /** O preço do empenho de cada linha, para o histórico (migration 336). */
+  precosDoEmpenho?: Array<{ linhaId: string; preco: number; fonte: string; detalhe: string | null }>;
 }): Promise<{ id: string; versao: number }> {
   const { data, error } = await db().rpc('registrar_oficio_retificador', {
     p_id: v.id,
@@ -1895,7 +1902,11 @@ export async function registrarOficioRetificador(v: {
       data: v.data,
       valor_oficio: v.valorOficio,
       ajustes: v.ajustes,
-      ...(v.acrescimos ? { acrescimos: v.acrescimos.map((a) => ({ tipo: 'ITEM', item_key: a.itemKey, quantidade: a.quantidade, beneficiario_id: a.beneficiarioId })) } : {})
+      ...(v.acrescimos ? { acrescimos: v.acrescimos.map((a) => ({ tipo: 'ITEM', item_key: a.itemKey, quantidade: a.quantidade, beneficiario_id: a.beneficiarioId })) } : {}),
+      ...(v.reempenhar ? { reempenhar: v.reempenhar } : {}),
+      ...(v.precosDoEmpenho
+        ? { precos_do_empenho: v.precosDoEmpenho.map((x) => ({ linha_id: x.linhaId, preco: x.preco, fonte: x.fonte, detalhe: x.detalhe })) }
+        : {})
     },
     p_linhas: v.linhas
       ? v.linhas.map((l) => ({ id: l.id ?? null, tipo: l.tipo, item_key: l.itemKey ?? null, kit_id: l.kitId ?? null, quantidade: l.quantidade, beneficiario_id: l.beneficiarioId }))
@@ -1931,4 +1942,17 @@ export async function salvarAsparEmenda(a: { uf: string; orgao: OrgaoAspar; nome
     p: { uf: a.uf, orgao: a.orgao, nome: a.nome, cargo: a.cargo, telefone: a.telefone, whatsapp: a.whatsapp, email: a.email }
   });
   if (error) throw new Error(mensagemDoBanco(error));
+}
+
+/**
+ * Preço unitário do item na nota ligada a cada linha de pedido (migration 336), para o retificador depois do empenho.
+ * Antes da migration a view não existe: volta vazio e a tela pede o preço da nota.
+ */
+export async function fetchPrecosDaNota(pedidoId: string): Promise<Map<string, { nota: string | null; unitario: number }>> {
+  const { data, error } = await db().from('v_emenda_linha_preco_nota').select('linha_id, nota, preco_unitario').eq('pedido_id', pedidoId);
+  if (error) {
+    if (/v_emenda_linha_preco_nota/.test(error.message ?? '')) return new Map();
+    throw new Error(mensagemDoBanco(error));
+  }
+  return new Map(((data ?? []) as Record<string, any>[]).map((r) => [r.linha_id as string, { nota: r.nota ?? null, unitario: Number(r.preco_unitario) }]));
 }

@@ -303,7 +303,8 @@ export type TipoAviso =
   | 'prazoDoOficio'
   | 'reajusteProximo'
   | 'entregaAtrasada'
-  | 'noExercito';
+  | 'noExercito'
+  | 'empenharDeNovo';
 
 export interface AvisoPedido {
   tipo: TipoAviso;
@@ -318,6 +319,7 @@ export interface AvisoPedido {
 /** Do mais grave ao mais leve: na lista aparece só o primeiro, com "+N" para os outros. */
 export const GRAVIDADE_DO_AVISO: Record<TipoAviso, number> = {
   empenhoAnulado: 0,
+  empenharDeNovo: 0.5,
   reajusteAntesDoContrato: 1,
   ataVencida: 2,
   ataNoCorte: 3,
@@ -367,7 +369,8 @@ export const ROTULO_AVISO: Record<TipoAviso, string> = {
   semBeneficiario: 'Item sem beneficiário',
   pedidoParado: 'Parado além do prazo da etapa',
   entregaAtrasada: 'Entrega atrasada',
-  noExercito: 'Aguardando o Exército'
+  noExercito: 'Aguardando o Exército',
+  empenharDeNovo: 'Empenhar de novo'
 };
 
 /** Avisos que pedem ação já (vermelho); os demais são de atenção (amarelo). */
@@ -490,6 +493,18 @@ export function avisosDoPedido(
       curto: 'Empenho anulado',
       texto: `${listaEmTexto(ns)} ${ns.length === 1 ? 'está' : 'estão'} com empenhado zero no Tesouro e ${anuladas.length === 1 ? '1 item não tem' : `${anuladas.length} itens não têm`} outra nota: registre a anulação para ${anuladas.length === 1 ? 'o item voltar' : 'os itens voltarem'} à interlocução com o parlamentar`,
       linhaId: anuladas[0].id
+    });
+  }
+  // Migration 336: o ofício retificador passou itens empenhados ao preço de hoje; a nota tem de ser anulada e o item
+  // empenhado de novo. Sai quando a anulação "Anular e empenhar de novo" é registrada.
+  const aReempenhar = linhasAtivas(p).filter((l) => l.reempenharPrecoDeHoje);
+  if (aReempenhar.length && jaEmpenhado(p.etapa)) {
+    const ns = notas ? notasDasLinhas(aReempenhar, notas) : [];
+    avisos.push({
+      tipo: 'empenharDeNovo',
+      curto: 'Empenhar de novo',
+      texto: `O ofício retificador passou ${aReempenhar.length === 1 ? '1 item empenhado' : `${aReempenhar.length} itens empenhados`} ao preço de hoje${ns.length ? ` (${listaEmTexto(ns)})` : ''}: peça a anulação e registre-a com "Anular e empenhar de novo"`,
+      linhaId: aReempenhar[0].id
     });
   }
   if (p.etapa === 'RESERVADO' || p.etapa === 'MINUTA') {

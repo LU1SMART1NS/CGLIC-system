@@ -127,7 +127,7 @@ describe('conferência do ofício no Pedido 360 (protótipo aprovado em 28/10/20
     expect(html).toContain('Tudo confere com o ofício SEI 37091178 (R$');
   });
 
-  it('retificador depois do empenho (migration 251): soma = ofício anterior + acréscimos; empenhado não sai nem desce', () => {
+  it('retificador depois do empenho (migration 336): empenhado pelo preço da nota, sem nota pede o preço; empenhado não sai nem desce', () => {
     const html = renderToStaticMarkup(
       <ConferenciaDoOficio
         pedido={pedido({ etapa: 'EMPENHADO', oficioValor: 1234.56, oficioValorDocumentoSei: '37091178' })}
@@ -142,16 +142,54 @@ describe('conferência do ofício no Pedido 360 (protótipo aprovado em 28/10/20
         reservadoFora={new Map()}
         hoje="2026-10-28"
         retificador
+        precosDaNota={new Map([['l1', { nota: '2026NE000010', unitario: 90 }]])}
         onSair={() => {}}
         onNovaMinuta={() => {}}
       />
     );
-    expect(html).toContain('Ofício anterior + acréscimos');
+    expect(html).toContain('Empenhado + acréscimos');
+    expect(html).toContain('pela nota 2026NE000010');
+    // 8 carabinas a R$ 90 (nota), não a R$ 100 (hoje); a mira sem nota lida pede o preço e o SEI da nota.
+    expect(html).toContain('720,00');
+    expect(html).toMatch(/hoje R\$.100,00/);
+    expect(html).toContain('retificador-usar-hoje-l1');
+    expect(html).toContain('retificador-informar-l2');
     expect(html).toContain('1.234,56');
     expect(html).toContain('os itens empenhados não mudam');
     expect(html).not.toContain('conferencia-retirar-l1');
     expect(html).toContain('>empenhado<');
     expect(html).toContain('conferencia-abrir-acrescentar');
+  });
+
+  it('retificador depois do empenho: item marcado para empenhar de novo vale o preço de hoje e o ofício anterior que não bate com o empenhado avisa', () => {
+    const p = pedido({ etapa: 'CONTRATACAO', oficioValor: 1234.56, oficioValorDocumentoSei: '37091178' });
+    p.linhas = [{ ...p.linhas[0], reempenharPrecoDeHoje: true }, p.linhas[1]];
+    const html = renderToStaticMarkup(
+      <ConferenciaDoOficio
+        pedido={p}
+        pedidos={[]}
+        itens={itens}
+        itensLista={itensLista}
+        beneficiarios={new Map()}
+        beneficiariosLista={[]}
+        autor={undefined}
+        nomeDoAutor="Deputado"
+        precos={undefined}
+        reservadoFora={new Map()}
+        hoje="2026-10-28"
+        retificador
+        precosDaNota={new Map([['l1', { nota: '2026NE000010', unitario: 90 }], ['l2', { nota: '2026NE000011', unitario: 50 }]])}
+        onSair={() => {}}
+        onNovaMinuta={() => {}}
+      />
+    );
+    // 8 × 100 (hoje) + 3 × 50 (nota) = 950; empenhado = 8 × 90 + 3 × 50 = 870.
+    expect(html).toContain('950,00');
+    expect(html).toContain('870,00');
+    expect(html).toContain('anular e empenhar de novo');
+    expect(html).toContain('retificador-reempenhar-aviso');
+    expect(html).toContain('Manter o valor do empenho');
+    expect(html).toContain('retificador-oficio-x-empenhado');
   });
 
   it('retificador: pede o SEI, mostra o ofício anterior e esconde o SIOP e as marcas', () => {

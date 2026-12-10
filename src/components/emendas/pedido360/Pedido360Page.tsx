@@ -24,6 +24,7 @@ import {
   usePedidosEmendas,
   usePodeGerirEmendas,
   usePodeVerContratos,
+  usePrecosDaNota,
   useMapaGruposBeneficiarios
 } from '../../../hooks/useEmendas';
 import { fatiasDaCaptacao } from '../../../config/captacaoEmendas';
@@ -102,6 +103,8 @@ export const Pedido360Page: React.FC = () => {
   const [conferindo, setConferindo] = useState<{ devolvendo: boolean } | null>(null);
   // Ofício retificador (migration 249): o pedido inteiro abre no mesmo lugar da conferência.
   const [retificando, setRetificando] = useState(false);
+  // Preço do item na nota de cada linha (migration 336): só com o retificador aberto.
+  const { data: precosDaNota } = usePrecosDaNota(retificando && pedido ? pedido.id : null);
   // Captação principal (migration 218): botão no cartão e gaveta entre o cartão e as abas, como na Ata 360.
   const gruposDosBeneficiarios = useMapaGruposBeneficiarios();
   const [captacaoAberta, setCaptacaoAberta] = useState(false);
@@ -222,6 +225,7 @@ export const Pedido360Page: React.FC = () => {
           hoje={hoje}
           iniciarDevolvendo={conferindo?.devolvendo}
           retificador={retificando && podeRetificar}
+          precosDaNota={precosDaNota}
           onSair={() => {
             setConferindo(null);
             setRetificando(false);
