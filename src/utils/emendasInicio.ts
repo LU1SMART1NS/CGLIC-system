@@ -249,6 +249,8 @@ export function prazoDoAviso(a: AvisoPedido, item: ItemCaep | null, hoje: string
       return 'acompanhar com a SFC/CGLIC';
     case 'noExercito':
       return 'aguardar a autorização do Exército';
+    case 'empenharDeNovo':
+      return 'anular a nota e empenhar de novo';
     case 'semNota':
     default:
       return 'procurar a nota pelo contrato';

@@ -66,6 +66,7 @@ vi.mock('../../../hooks/useEmendas', () => ({
   hojeEmBrasilia: () => '2026-10-23',
   usePedidosEmendas: () => ({ data: PEDIDOS, isLoading: false, isFetching: false, isError: false, error: null, refetch: vi.fn(), dataUpdatedAt: 0 }),
   useNotasDasLinhas: () => ({ data: new Map() }),
+  usePrecosDaNota: () => ({ data: undefined }),
   useDiferencasDeEmpenho: () => ({ conferencia: [], diferencas: new Map(), porItem: new Map(), resolvidos: new Set<string>() }),
   useCredorDiferente: () => ({ porPedido: new Map(), todosPorPedido: new Map(), resolvidos: new Set<string>() }),
   useItensCaep: () => ({ data: [item(`${A}-00001`, '00031/2025', 'Carabina', 'FORNECEDOR A'), item(`${B}-00001`, '00048/2025', 'Mira', 'FORNECEDOR B')], isLoading: false }),
