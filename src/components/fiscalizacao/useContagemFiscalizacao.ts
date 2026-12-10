@@ -31,8 +31,15 @@ export function useContagemFiscalizacao(): { total: number; vencidos: number } |
   // Mesmas consultas da tela Contratos e do Início do fiscal (cache compartilhado); esperam a etapa do menu.
   const contratos = useContratosFiscalizacao({ enabled: telaCarregada && ativo });
   const entregas = useEntregasFiscalizacao(null, { enabled: telaCarregada && ativo });
+  // Depende dos dados, não do objeto da consulta: o React Query devolve um objeto novo a cada render e a conta sobre
+  // todas as entregas era refeita a cada leitura que começava ou terminava em qualquer tela (09/12/2026).
+  const cs = contratos.data;
+  const es = entregas.data;
+  const falhou = naoCarregou(contratos) || naoCarregou(entregas);
+  const userId = user?.id ?? null;
+  const hoje = hojeEmBrasilia();
   return useMemo(() => {
-    if (!ativo || !user || !contratos.data || !entregas.data || naoCarregou(contratos) || naoCarregou(entregas)) return null;
-    return contarFiscalizacaoDoMenu(linhasDosContratos(contratos.data, entregas.data, hojeEmBrasilia()), fiscal ? user.id : null);
-  }, [ativo, fiscal, user, contratos, entregas]);
+    if (!ativo || !userId || !cs || !es || falhou) return null;
+    return contarFiscalizacaoDoMenu(linhasDosContratos(cs, es, hoje), fiscal ? userId : null);
+  }, [ativo, fiscal, userId, cs, es, falhou, hoje]);
 }
