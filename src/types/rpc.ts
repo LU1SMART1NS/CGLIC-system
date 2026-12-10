@@ -570,6 +570,8 @@ export interface RpcPaymentCycleEventRow {
   registrado_por_nome?: string | null;
   /** Registrado pela conciliação do sistema (migration 87). */
   automatico?: boolean | null;
+  /** Desfeito pelo Voltar etapa (migration 335). */
+  desfeito?: boolean | null;
   created_at: string;
 }
 

@@ -29,6 +29,7 @@ import { useEmpenhosDoContrato } from './payment/cicloPagamentoShared';
 import { ConferenciaModal } from './payment/ConferenciaModal';
 import { EnvioCgofiModal } from './payment/EnvioCgofiModal';
 import { EscolherFaturaModal } from './payment/EscolherFaturaModal';
+import { VoltarEtapaCicloModal } from './payment/VoltarEtapaCicloModal';
 import { ExpectativaPagamentoContrato } from './payment/ExpectativaPagamentoContrato';
 import { isoToBR } from './payment/paymentFormUtils';
 import {
@@ -98,7 +99,7 @@ const PrazoDaEtapa: React.FC<{ cycle: PaymentFollowUpCycle }> = ({ cycle }) => {
  * ligado a ela (Portaria 50); a CGLIC acompanha e a CGOFI executa o pagamento.
  */
 export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps> = ({ contract, contractKey, abrirFatura, onAbrirEmpenho }) => {
-  const { cycles, registerPaymentCycle, registerMarco, addDocument, removeDocument, deleteCycle, ligarFaturas } = useContractPaymentFollowUp(contractKey);
+  const { cycles, registerPaymentCycle, registerMarco, addDocument, removeDocument, deleteCycle, ligarFaturas, voltarEtapa } = useContractPaymentFollowUp(contractKey);
   const { data: faturasData, isLoading: carregandoFaturas, isError: erroFaturas, refetch: recarregarFaturas } = useFaturasDoContrato(contractKey);
   const { data: syncEmpenhos, isLoading: carregandoEmpenhos } = useSincronizacaoEmpenhosContrato(contractKey);
   const { data: manager } = useContractManager(contractKey);
@@ -505,9 +506,15 @@ export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps>
         registradoPorNome={registradoPorNome}
         onSubmit={ligarFaturas}
       />
+      <VoltarEtapaCicloModal
+        cycle={acaoAberta?.acao === 'VOLTAR' ? acaoCycle : null}
+        onClose={fechar}
+        registradoPorNome={registradoPorNome}
+        onSubmit={voltarEtapa}
+      />
       <MarcoSimplesModal
-        cycle={acaoAberta && !['CONFERIR', 'ENVIAR', 'ESCOLHER_FATURA'].includes(acaoAberta.acao) ? acaoCycle : null}
-        marco={acaoAberta && !['CONFERIR', 'ENVIAR', 'ESCOLHER_FATURA'].includes(acaoAberta.acao) ? (acaoAberta.acao as MarcoSimples) : null}
+        cycle={acaoAberta && !['CONFERIR', 'ENVIAR', 'ESCOLHER_FATURA', 'VOLTAR'].includes(acaoAberta.acao) ? acaoCycle : null}
+        marco={acaoAberta && !['CONFERIR', 'ENVIAR', 'ESCOLHER_FATURA', 'VOLTAR'].includes(acaoAberta.acao) ? (acaoAberta.acao as MarcoSimples) : null}
         onClose={fechar}
         registradoPorNome={registradoPorNome}
         onSubmit={registerMarco}

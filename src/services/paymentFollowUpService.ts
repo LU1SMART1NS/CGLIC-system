@@ -375,6 +375,7 @@ export function rowToPaymentEvent(row: RpcPaymentCycleEventRow): PaymentCycleEve
     regularidadeVerificada: row.regularidade_verificada ?? undefined,
     registradoPorNome: row.registrado_por_nome ?? undefined,
     automatico: row.automatico ?? undefined,
+    desfeito: row.desfeito ?? undefined,
     criadoEm: row.created_at
   };
 }

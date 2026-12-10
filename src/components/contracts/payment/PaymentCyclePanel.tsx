@@ -12,6 +12,7 @@ import { isPaymentCycleEncerrado } from '../../../services/paymentFollowUpServic
 import type { useContractPaymentFollowUp } from '../../../hooks/useContractPaymentFollowUp';
 import { formatCurrency } from '../../../utils/format';
 import { NumeroSeiEtiqueta } from '../../../design-system/components/NumeroSeiEtiqueta';
+import { voltaDoCiclo } from './voltarEtapaCiclo';
 
 /** Marcos do ciclo. Liquidado e Pago entram sozinhos (conciliação com a fatura e a ordem bancária). */
 export const MARCOS: Array<{ id: string; title: string }> = [
@@ -36,7 +37,7 @@ export const MARCOS_CUMPRIDOS: Record<PaymentFollowUpCycle['status'], number> = 
 
 /** Próxima ação do ciclo, conforme a situação. */
 export type AcaoDoCiclo = 'CONFERIR' | 'RETORNO' | 'ENVIAR' | 'RESULTADO_CGOFI';
-export type AcaoAberta = AcaoDoCiclo | MarcoSimples | 'ESCOLHER_FATURA';
+export type AcaoAberta = AcaoDoCiclo | MarcoSimples | 'ESCOLHER_FATURA' | 'VOLTAR';
 
 export function proximaAcao(cycle: PaymentFollowUpCycle): { acao: AcaoDoCiclo; label: string } | null {
   switch (cycle.status) {
@@ -174,6 +175,7 @@ export const PaymentCyclePanel: React.FC<PaymentCyclePanelProps> = ({
   const cologPendente = temBem && !cycle.input.cologEnviadoEm && ['ENVIADO_CGOFI', 'LIQUIDADO', 'PAGO'].includes(cycle.status);
   const escolherFatura = podeEscolherFatura(cycle);
   const semFatura = escolherFatura && (cycle.faturas ?? []).length === 0;
+  const volta = voltaDoCiclo(cycle);
   const alertas = (cycle.alerts ?? []).filter((a) => a.tipo !== 'PRAZO_ETAPA_VENCIDO' && a.tipo !== 'CGOFI_SEM_RESPOSTA');
 
   return (
@@ -260,6 +262,16 @@ export const PaymentCyclePanel: React.FC<PaymentCyclePanelProps> = ({
           <ActionButton action="avancarEtapa" size="sm" onClick={() => onAcao(acao.acao)} title={acao.label}>
             <span className="payment-action-label">{acao.label}</span>
           </ActionButton>
+        )}
+        {canEdit && volta.mostrar && (
+          <ActionButton
+            action="voltar"
+            size="sm"
+            onClick={() => onAcao('VOLTAR')}
+            title={volta.para ? `Desfazer o último passo e voltar para "${volta.para}"` : 'Voltar etapa'}
+            label="Voltar etapa"
+            data-testid={`payment-voltar-${cycle.cycleKey}`}
+          />
         )}
         {canEdit && escolherFatura && (
           <ActionButton
