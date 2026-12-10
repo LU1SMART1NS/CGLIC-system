@@ -4,7 +4,7 @@
 
 O texto se apoia no Decreto nº 10.947/2022, na Lei nº 13.675/2018 (SUSP), na Lei nº 13.756/2018 (FNSP), na Portaria MJSP nº 669/2020 (ComprasSusp) e na Portaria MJSP nº 405/2020 (governança das contratações). A transcrição literal das normas está em [fontes/legislacao.md](fontes/legislacao.md).
 
-Os trechos marcados **[a definir]** ainda dependem de decisão da SENASP. Os marcados **[proposta]** são sugestões desta minuta, a aprovar.
+Os trechos marcados **[a definir]** ainda dependem de decisão da SENASP.
 
 > **Mudança institucional em curso.** A Medida Provisória nº 1.405, de 3/12/2026, criou o **Ministério da Segurança Pública** e transformou o Ministério da Justiça e Segurança Pública em Ministério da Justiça. A coordenação do SUSP e a gestão do FNSP passaram para a nova pasta (art. 45-A, VII, da Lei nº 14.600/2023 e art. 2º, § 1º, da Lei nº 13.756/2018, na redação da MP). O art. 5º da MP prevê um arranjo colaborativo entre os dois ministérios para as atividades de planejamento, serviços gerais e material. Por ora, este manual mantém a estrutura atual: chama as normas pelo nome com que foram editadas ("Portaria MJSP"), adota a Direção da DGFNSP como autoridade competente e a UASG 200331 como UASG do PCA. O texto será revisto quando a estrutura regimental da nova pasta for publicada.
 
@@ -379,7 +379,7 @@ A execução das contratações do PCA ocorre no **Novo Divulgação de Compras*
 
 O Novo DC permite detalhar, adicionar e excluir itens a qualquer tempo. Isso não convalida um DFD genérico. O PCA publicado no PNCP continua a mostrar a classe com quantidade 1, e fica mais difícil comparar o planejado com o executado. Por isso, a regra continua a da seção 7.7: o item é detalhado no DFD.
 
-**Regra da SENASP [proposta]:**
+**Regra da SENASP:**
 
 - **Detalhar no Novo DC** apenas quando o item escolhido pertence à classe ou ao PDM registrado no DFD e o valor total cabe no valor planejado.
 - **Alterar o PCA antes** (seção 11.2) quando a execução muda o objeto, inclui itens de outra classe ou excede o valor planejado. Nesse caso, a contratação é devolvida e o DFD corrigido. O roteiro é:
@@ -395,7 +395,7 @@ O Novo DC tem o botão **"+ Criar"**. A própria tela informa que se destina à 
 
 **O sistema não bloqueia a contratação fora do PCA, mas as normas exigem o plano.** Contratar pelo "+ Criar" não dispensa a demanda de constar do PCA (Decreto, arts. 6º e 17; Portaria nº 405/2020, arts. 24 e 26). As contratações diretas entram no PCA (seção 2). As dispensas por valor (art. 75, I e II, da Lei nº 14.133/2021) **não** estão entre as exceções do art. 7º do Decreto.
 
-**Regra da SENASP [proposta]:**
+**Regra da SENASP:**
 
 | Situação | Caminho |
 |---|---|
@@ -444,4 +444,4 @@ As contratações planejadas e não realizadas são justificadas. Se continuarem
 3. **Norma interna:** a Portaria nº 405/2020 está em revisão. Esta minuta pode servir de base para a parte de PCA da nova norma, ou ser aprovada como orientação da SENASP.
 4. **Procedimento para contratações sigilosas.**
 5. **Área requisitante** das demandas consolidadas do SUSP.
-6. **Novo Divulgação de Compras:** aprovar as regras das seções 12.2 e 12.3 e confirmar quem tem o perfil Divulga1 na UASG 200331.
+6. **Novo Divulgação de Compras:** confirmar quem tem o perfil Divulga1 na UASG 200331.
