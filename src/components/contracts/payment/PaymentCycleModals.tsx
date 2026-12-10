@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActionButton, AppButton, Modal, NoticeBar } from '../../../design-system';
 import type { PaymentFollowUpCycle } from '../../../types/paymentFollowUp';
-import type { CreatePaymentCycleInput, RegisterPaymentMarcoInput } from '../../../adapters/paymentCycleRpcAdapter';
+import type { CorrigirRecebimentoInput, CreatePaymentCycleInput, RegisterPaymentMarcoInput } from '../../../adapters/paymentCycleRpcAdapter';
 import {
   empenhosSemSaldo,
   errorMessage,
@@ -120,6 +120,28 @@ const itemVazio = (empenho = ''): ItemRow => ({
   justificativaJuros: ''
 });
 
+const moeda = (v: number | undefined) => (v ? formatCurrencyInputBR(String(Math.round(v * 100))) : '');
+
+/** Notas do ciclo como linhas do formulário (Corrigir dados do recebimento). */
+const linhasDoCiclo = (cycle: PaymentFollowUpCycle): ItemRow[] =>
+  (cycle.itens ?? []).length === 0
+    ? [itemVazio(cycle.input.empenhoCanonicalKey ?? '')]
+    : (cycle.itens ?? []).map((i) => ({
+        notaFiscal: i.notaFiscal,
+        notaFiscalSei: i.notaFiscalSei ?? '',
+        atestoSei: i.atestoSei,
+        empenho: i.empenhoCanonicalKey,
+        subelemento: i.subelemento ?? '',
+        bruto: moeda(i.valorBruto) || '0,00',
+        juros: moeda(i.jurosMulta),
+        glosa: moeda(i.glosa),
+        desconto: moeda(i.desconto),
+        justificativaJuros: i.justificativaJuros ?? ''
+      }));
+
+/** Mínimo de letras do motivo da correção (o banco confere). */
+const MOTIVO_CORRECAO_MINIMO = 10;
+
 const aPagar = (i: ItemRow) =>
   (parseCurrencyInputBR(i.bruto) ?? 0) + (parseCurrencyInputBR(i.juros) ?? 0) - (parseCurrencyInputBR(i.glosa) ?? 0) - (parseCurrencyInputBR(i.desconto) ?? 0);
 
@@ -131,18 +153,27 @@ export const CreateCycleModal: React.FC<{
   contratos?: ContratoParaCiclo[];
   gestorNome?: string;
   registradoPorNome?: string;
-  onSubmit: (input: CreatePaymentCycleInput) => Promise<void>;
-}> = ({ isOpen, onClose, contractKey: contratoFixo, contratos = [], gestorNome: gestorFixo, registradoPorNome, onSubmit }) => {
+  onSubmit?: (input: CreatePaymentCycleInput) => Promise<void>;
+  /**
+   * Corrigir dados do recebimento: a janela abre preenchida com o ciclo e grava pela correção (migration 336).
+   * Responsável e prazo de conferência não mudam por aqui. Renderize com key={cycleKey} para preencher de novo.
+   */
+  ciclo?: PaymentFollowUpCycle | null;
+  onCorrigir?: (input: CorrigirRecebimentoInput) => Promise<void>;
+}> = ({ isOpen, onClose, contractKey: contratoFixo, contratos = [], gestorNome: gestorFixo, registradoPorNome, onSubmit, ciclo, onCorrigir }) => {
   const hoje = todayISO();
-  const [contrato, setContrato] = React.useState(contratoFixo ?? '');
-  const [processo, setProcesso] = React.useState('');
-  const [dataAtesto, setDataAtesto] = React.useState('');
-  const [dataChegada, setDataChegada] = React.useState(isoToBR(hoje));
-  const [vencimento, setVencimento] = React.useState('');
-  const [itens, setItens] = React.useState<ItemRow[]>([itemVazio()]);
+  const corrigindo = Boolean(ciclo);
+  const [contrato, setContrato] = React.useState(ciclo?.contractKey ?? contratoFixo ?? '');
+  const [processo, setProcesso] = React.useState(ciclo?.input.numeroProcessoPagamentoSei ?? '');
+  const [dataAtesto, setDataAtesto] = React.useState(ciclo ? isoToBR(ciclo.input.dataAssinaturaAtesto) : '');
+  const [dataChegada, setDataChegada] = React.useState(isoToBR(ciclo?.input.dataRecebimento ?? hoje));
+  const [vencimento, setVencimento] = React.useState(ciclo ? isoToBR(ciclo.input.dataVencimentoFatura) : '');
+  const [itens, setItens] = React.useState<ItemRow[]>(() => (ciclo ? linhasDoCiclo(ciclo) : [itemVazio()]));
+  const [motivo, setMotivo] = React.useState('');
   const [responsavel, setResponsavel] = React.useState<ResponsavelValue>({ nome: '' });
-  const [prazo, setPrazo] = React.useState('');
-  const [prazoTocado, setPrazoTocado] = React.useState(false);
+  const [prazo, setPrazo] = React.useState(ciclo?.input.prazoConferenciaAte ? isoToBR(ciclo.input.prazoConferenciaAte) : '');
+  // Na correção o prazo vem do ciclo e não se troca sozinho pelo padrão.
+  const [prazoTocado, setPrazoTocado] = React.useState(Boolean(ciclo?.input.prazoConferenciaAte));
   const [justificativa, setJustificativa] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -151,7 +182,7 @@ export const CreateCycleModal: React.FC<{
     if (contratoFixo) setContrato(contratoFixo);
   }, [contratoFixo]);
 
-  const contractKey = contratoFixo ?? contrato;
+  const contractKey = ciclo?.contractKey ?? contratoFixo ?? contrato;
   const gestorNome = gestorFixo ?? contratos.find((c) => c.contractKey === contractKey)?.gestorNome;
   const { data: empenhos = [], isLoading: carregandoEmpenhos } = useEmpenhosDoContrato(contractKey || undefined);
 
@@ -172,6 +203,8 @@ export const CreateCycleModal: React.FC<{
 
   const prazoISO = parseDateInputBR(prazo);
   const alongado = Boolean(prazoISO && padraoISO && prazoExigeJustificativa({ prazoISO, padraoISO }));
+  // Na correção, a justificativa só é pedida se o prazo mudou (o que já estava foi aceito na abertura).
+  const pedeJustificativaPrazo = alongado && (!ciclo || prazoISO !== (ciclo.input.prazoConferenciaAte ?? ''));
   const margem = chegadaISO && vencimentoISO ? margemDaChegada(chegadaISO, vencimentoISO) : null;
   const foraDoPrazo = margem !== null && margem < PAGAMENTO_RULES.chegadaMinimaDiasUteis;
   const total = itens.reduce((s, i) => s + aPagar(i), 0);
@@ -200,10 +233,46 @@ export const CreateCycleModal: React.FC<{
     if (!processoSeiValido(processo)) return setError('O processo SEI de pagamento tem 17 dígitos (08020.000000/2026-00).');
     if (itens.some((i) => !documentoSeiValido(i.atestoSei) || (i.notaFiscalSei.trim() && !documentoSeiValido(i.notaFiscalSei)))) return setError('SEI da nota e do atesto: só números, de 7 a 10 dígitos.');
     if (itens.some((i) => aPagar(i) < 0)) return setError('Glosa e desconto não podem passar do valor bruto mais juros.');
+    if (corrigindo && motivo.trim().length < MOTIVO_CORRECAO_MINIMO) return setError(`Informe o motivo da correção (${MOTIVO_CORRECAO_MINIMO} letras ou mais).`);
+    const notas = itens.map((i) => ({
+      notaFiscal: i.notaFiscal.trim(),
+      notaFiscalSei: i.notaFiscalSei.trim() || undefined,
+      atestoSei: i.atestoSei.trim(),
+      empenhoCanonicalKey: i.empenho,
+      subelemento: i.subelemento.trim() || undefined,
+      valorBruto: parseCurrencyInputBR(i.bruto) ?? 0,
+      jurosMulta: parseCurrencyInputBR(i.juros) ?? 0,
+      glosa: parseCurrencyInputBR(i.glosa) ?? 0,
+      desconto: parseCurrencyInputBR(i.desconto) ?? 0,
+      justificativaJuros: (parseCurrencyInputBR(i.juros) ?? 0) > 0 ? i.justificativaJuros.trim() : undefined
+    }));
     setSaving(true);
     setError(null);
+    if (ciclo) {
+      try {
+        await onCorrigir?.({
+          cycleKey: ciclo.cycleKey,
+          dataAssinaturaAtesto: atestoISO,
+          dataRecebimento: chegadaISO,
+          dataVencimentoFatura: vencimentoISO,
+          numeroProcessoPagamentoSei: processo.trim(),
+          itens: notas,
+          motivo: motivo.trim(),
+          registradoPorNome,
+          prazoConferenciaAte: prazoISO || undefined,
+          prazoPadrao: padraoISO || undefined,
+          justificativaPrazo: pedeJustificativaPrazo ? justificativa.trim() : undefined
+        });
+        onClose();
+      } catch (err) {
+        setError(errorMessage(err, 'Não foi possível corrigir os dados. Tente novamente.'));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     try {
-      await onSubmit({
+      await onSubmit?.({
         contractKey,
         dataAssinaturaAtesto: atestoISO,
         dataRecebimento: chegadaISO,
@@ -241,15 +310,21 @@ export const CreateCycleModal: React.FC<{
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Abrir ciclo de pagamento"
+      title={corrigindo ? 'Corrigir dados do recebimento' : 'Abrir ciclo de pagamento'}
       size="lg"
       dismissible={!saving}
-      testId="payment-cycle-modal"
-      footer={<FooterButtons formId="payment-cycle-form" onCancel={onClose} saving={saving} submitLabel="Abrir ciclo" />}
+      testId={corrigindo ? 'payment-corrigir-modal' : 'payment-cycle-modal'}
+      footer={<FooterButtons formId="payment-cycle-form" onCancel={onClose} saving={saving} submitLabel={corrigindo ? 'Salvar correção' : 'Abrir ciclo'} />}
     >
       <form id="payment-cycle-form" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {corrigindo && (
+          <NoticeBar tone="info" testId="payment-corrigir-aviso">
+            Corrige o que foi informado na abertura, inclusive o prazo de conferência. O responsável e o checklist ficam como
+            estão; o que mudou e o motivo entram no histórico do ciclo.
+          </NoticeBar>
+        )}
         <div className="form-grid">
-          {!contratoFixo && (
+          {!contratoFixo && !corrigindo && (
             <Field id="payment-contrato" label="Contrato *">
               <select id="payment-contrato" className="form-input" value={contrato} onChange={(e) => { setContrato(e.target.value); setItens([itemVazio()]); }} required>
                 <option value="">Escolha o contrato</option>
@@ -368,6 +443,7 @@ export const CreateCycleModal: React.FC<{
         </div>
 
         <div className="form-grid">
+          {!corrigindo && (
           <Field
             id="payment-cycle-responsavel"
             label="Servidor designado"
@@ -375,6 +451,7 @@ export const CreateCycleModal: React.FC<{
           >
             <ResponsavelField id="payment-cycle-responsavel" value={responsavel} onChange={setResponsavel} gestorNome={gestorNome} gestorLabel="gestor do contrato" />
           </Field>
+          )}
           <DateField
             id="payment-prazo-conferencia"
             label="Conferir a documentação até *"
@@ -386,8 +463,18 @@ export const CreateCycleModal: React.FC<{
             hint={padraoISO ? `Prazo padrão: ${isoToBR(padraoISO)}.` : undefined}
           />
         </div>
-        {alongado && (
+        {pedeJustificativaPrazo && (
           <JustificativaField id="payment-prazo-justificativa" value={justificativa} onChange={setJustificativa} hint="Prazo além do padrão exige justificativa." />
+        )}
+        {corrigindo && (
+          <JustificativaField
+            id="payment-corrigir-motivo"
+            label="Motivo da correção *"
+            placeholder="Ex.: o vencimento informado era o da nota anterior"
+            value={motivo}
+            onChange={setMotivo}
+            hint={`Fica no histórico do ciclo (${MOTIVO_CORRECAO_MINIMO} letras ou mais).`}
+          />
         )}
 
         {error && <NoticeBar tone="danger" testId="payment-cycle-error">{error}</NoticeBar>}

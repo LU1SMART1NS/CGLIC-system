@@ -99,7 +99,7 @@ const PrazoDaEtapa: React.FC<{ cycle: PaymentFollowUpCycle }> = ({ cycle }) => {
  * ligado a ela (Portaria 50); a CGLIC acompanha e a CGOFI executa o pagamento.
  */
 export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps> = ({ contract, contractKey, abrirFatura, onAbrirEmpenho }) => {
-  const { cycles, registerPaymentCycle, registerMarco, addDocument, removeDocument, deleteCycle, ligarFaturas, voltarEtapa } = useContractPaymentFollowUp(contractKey);
+  const { cycles, registerPaymentCycle, registerMarco, addDocument, removeDocument, deleteCycle, ligarFaturas, voltarEtapa, corrigirRecebimento } = useContractPaymentFollowUp(contractKey);
   const { data: faturasData, isLoading: carregandoFaturas, isError: erroFaturas, refetch: recarregarFaturas } = useFaturasDoContrato(contractKey);
   const { data: syncEmpenhos, isLoading: carregandoEmpenhos } = useSincronizacaoEmpenhosContrato(contractKey);
   const { data: manager } = useContractManager(contractKey);
@@ -512,9 +512,23 @@ export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps>
         registradoPorNome={registradoPorNome}
         onSubmit={voltarEtapa}
       />
+      {acaoAberta?.acao === 'CORRIGIR' && acaoCycle && (
+        <CreateCycleModal
+          key={acaoCycle.cycleKey}
+          isOpen
+          onClose={fechar}
+          ciclo={acaoCycle}
+          gestorNome={gestorNome}
+          registradoPorNome={registradoPorNome}
+          onCorrigir={async (input) => {
+            await corrigirRecebimento(input);
+            toast.success('Dados do recebimento corrigidos. O que mudou ficou no histórico do ciclo.');
+          }}
+        />
+      )}
       <MarcoSimplesModal
-        cycle={acaoAberta && !['CONFERIR', 'ENVIAR', 'ESCOLHER_FATURA', 'VOLTAR'].includes(acaoAberta.acao) ? acaoCycle : null}
-        marco={acaoAberta && !['CONFERIR', 'ENVIAR', 'ESCOLHER_FATURA', 'VOLTAR'].includes(acaoAberta.acao) ? (acaoAberta.acao as MarcoSimples) : null}
+        cycle={acaoAberta && !['CONFERIR', 'ENVIAR', 'ESCOLHER_FATURA', 'VOLTAR', 'CORRIGIR'].includes(acaoAberta.acao) ? acaoCycle : null}
+        marco={acaoAberta && !['CONFERIR', 'ENVIAR', 'ESCOLHER_FATURA', 'VOLTAR', 'CORRIGIR'].includes(acaoAberta.acao) ? (acaoAberta.acao as MarcoSimples) : null}
         onClose={fechar}
         registradoPorNome={registradoPorNome}
         onSubmit={registerMarco}

@@ -37,7 +37,10 @@ export const MARCOS_CUMPRIDOS: Record<PaymentFollowUpCycle['status'], number> = 
 
 /** Próxima ação do ciclo, conforme a situação. */
 export type AcaoDoCiclo = 'CONFERIR' | 'RETORNO' | 'ENVIAR' | 'RESULTADO_CGOFI';
-export type AcaoAberta = AcaoDoCiclo | MarcoSimples | 'ESCOLHER_FATURA' | 'VOLTAR';
+export type AcaoAberta = AcaoDoCiclo | MarcoSimples | 'ESCOLHER_FATURA' | 'VOLTAR' | 'CORRIGIR';
+
+/** Os dados da abertura se corrigem enquanto o ciclo está em conferência (migration 336). */
+export const podeCorrigirRecebimento = (cycle: PaymentFollowUpCycle) => ['RECEBIDO', 'COM_PENDENCIA', 'DEVOLVIDO'].includes(cycle.status);
 
 export function proximaAcao(cycle: PaymentFollowUpCycle): { acao: AcaoDoCiclo; label: string } | null {
   switch (cycle.status) {
@@ -271,6 +274,16 @@ export const PaymentCyclePanel: React.FC<PaymentCyclePanelProps> = ({
             title={volta.para ? `Desfazer o último passo e voltar para "${volta.para}"` : 'Voltar etapa'}
             label="Voltar etapa"
             data-testid={`payment-voltar-${cycle.cycleKey}`}
+          />
+        )}
+        {canEdit && podeCorrigirRecebimento(cycle) && (
+          <ActionButton
+            action="editar"
+            size="sm"
+            onClick={() => onAcao('CORRIGIR')}
+            title="Corrigir processo SEI, datas, vencimento, prazo de conferência ou notas"
+            label="Corrigir dados"
+            data-testid={`payment-corrigir-${cycle.cycleKey}`}
           />
         )}
         {canEdit && escolherFatura && (
