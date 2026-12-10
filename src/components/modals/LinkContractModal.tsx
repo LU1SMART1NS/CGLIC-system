@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
 import { Search, Loader2, Sparkles } from 'lucide-react';
 import { useContractsDashboard } from '../../hooks/useContractsDashboard';
 import { useAllAtaManagers, useArpItemContractLinks } from '../../hooks/useAtaManagers';
@@ -76,6 +76,8 @@ const SUGGESTION_LABEL: Record<ContractSuggestionReason, string> = {
   fornecedor: 'Mesmo fornecedor'
 };
 
+/** Contratos desenhados de uma vez na lista (os sugeridos vêm primeiro); o resto aparece pela busca. */
+const LIMITE_DA_LISTA = 50;
 const onlyDigits = (v?: string) => (v || '').replace(/\D/g, '');
 
 function formatDateBR(dateStr?: string): string {
@@ -170,9 +172,10 @@ const LinkContractModalAberto: React.FC<LinkContractModalProps> = ({
 
   const targetItemKey = itemKey || '';
 
-  // 2. Filtragem dos contratos oficiais disponíveis da UASG
+  // 2. Filtragem dos contratos oficiais disponíveis da UASG. A lista acompanha a digitação sem prender o campo.
+  const termoDaLista = useDeferredValue(searchTerm);
   const filteredContracts = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
+    const term = termoDaLista.trim().toLowerCase();
     const existingSet = new Set(existingLinkedContractKeys.map(k => k.toUpperCase()));
 
     const filtered = officialContracts.filter(c => {
@@ -191,7 +194,9 @@ const LinkContractModalAberto: React.FC<LinkContractModalProps> = ({
       const numMatch = (c.numero || '').toLowerCase().includes(term);
       const numFmtMatch = (c.numeroFormatado || '').toLowerCase().includes(term);
       const fornecedorMatch = (c.fornecedorNome || '').toLowerCase().includes(term);
-      const cnpjMatch = (c.fornecedorCnpjCpf || '').replace(/\D/g, '').includes(term.replace(/\D/g, ''));
+      // Só confere o CNPJ com 3 dígitos ou mais: sem dígitos, o termo vazio casava com todos e a busca por nome não filtrava.
+      const termDigits = term.replace(/\D/g, '');
+      const cnpjMatch = termDigits.length >= 3 && (c.fornecedorCnpjCpf || '').replace(/\D/g, '').includes(termDigits);
       const anoMatch = String(c.ano || '').includes(term);
 
       return numMatch || numFmtMatch || fornecedorMatch || cnpjMatch || anoMatch;
@@ -204,7 +209,7 @@ const LinkContractModalAberto: React.FC<LinkContractModalProps> = ({
       naoPertencemAAta,
       descartadosParaEstaAta
     });
-  }, [officialContracts, searchTerm, existingLinkedContractKeys, selectedContract, isAtaMode, suggestionCriteria, ataDeOutroVinculo, tambemEmOutrasAtas, naoPertencemAAta, descartadosParaEstaAta]);
+  }, [officialContracts, termoDaLista, existingLinkedContractKeys, selectedContract, isAtaMode, suggestionCriteria, ataDeOutroVinculo, tambemEmOutrasAtas, naoPertencemAAta, descartadosParaEstaAta]);
 
   const isPending = linkMutation.isPending || linkItemsMutation.isPending || saveContractManager.isPending;
 
@@ -433,7 +438,7 @@ const LinkContractModalAberto: React.FC<LinkContractModalProps> = ({
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', maxHeight: '280px', overflowY: 'auto' }} className="link-contract-list">
-                  {filteredContracts.map(({ contract: c, reasons, vinculadoAOutraAta, tambemEmOutrasAtas: tambem, naoPertenceAAta, descartadoParaEstaAta }) => (
+                  {filteredContracts.slice(0, LIMITE_DA_LISTA).map(({ contract: c, reasons, vinculadoAOutraAta, tambemEmOutrasAtas: tambem, naoPertenceAAta, descartadoParaEstaAta }) => (
                     <div
                       key={contractKeyOf(c)}
                       data-testid="link-contract-option"
@@ -544,6 +549,11 @@ const LinkContractModalAberto: React.FC<LinkContractModalProps> = ({
                       </div>
                     </div>
                   ))}
+                  {filteredContracts.length > LIMITE_DA_LISTA && (
+                    <p data-testid="link-contract-mais" style={{ margin: 0, fontSize: '0.78rem', color: '#64748b', textAlign: 'center' }}>
+                      Mostrando os {LIMITE_DA_LISTA} primeiros de {filteredContracts.length}. Digite na busca para achar os demais.
+                    </p>
+                  )}
                 </div>
               )}
             </div>

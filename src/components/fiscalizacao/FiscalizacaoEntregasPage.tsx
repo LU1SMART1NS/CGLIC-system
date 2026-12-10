@@ -42,6 +42,28 @@ const diasDoPrazo = (e: EntregaFiscalizacao): number => {
   return (r ? r.dias : prazoDaEntrega(e).dias) ?? 99999;
 };
 
+/** Quantos itens há por chave (os sem chave ficam de fora), numa passada só. */
+function contarPor<C extends string>(lista: EntregaFiscalizacao[], chave: (e: EntregaFiscalizacao) => C | null | undefined): Map<C, number> {
+  const m = new Map<C, number>();
+  for (const e of lista) {
+    const k = chave(e);
+    if (k) m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return m;
+}
+
+type Prazos = Map<string, { faixa: string; dias: number }>;
+const prazosDe = (lista: EntregaFiscalizacao[]): Prazos => new Map(lista.map((e) => [e.id, { faixa: faixaDoPrazo(e), dias: diasDoPrazo(e) }]));
+/** Números dos filtros, cada um numa passada pela lista. */
+const numerosDe = (lista: EntregaFiscalizacao[], prazos: Prazos) => ({
+  prazo: contarPor(lista, (e) => prazos.get(e.id)?.faixa),
+  fase: contarPor(lista, (e) => faseDa(e)),
+  programa: contarPor(lista, (e) => e.programaTexto),
+  uf: contarPor(lista, (e) => e.uf),
+  quem: contarPor(lista, (e) => e.responsavel),
+  semItem: lista.filter((e) => !e.itemKey).length
+});
+
 /** Fase da entrega no trilho; a da área requisitante não tem etapa e só aparece em Todas. */
 const faseDa = (e: EntregaFiscalizacao): FaseEntrega | null => (e.responsavel === 'AREA' ? null : etapaDef(e.etapa).fase);
 
@@ -68,18 +90,24 @@ export const FiscalizacaoEntregasPage: React.FC = () => {
   const entregas = useMemo(() => data ?? [], [data]);
 
   const doFiscal = useMemo(() => entregas.filter((e) => !fiscal || e.fiscalUserId === fiscal), [entregas, fiscal]);
+  const porFiscal = useMemo(() => contarPor(entregas, (e) => e.fiscalUserId), [entregas]);
+  const porLado = useMemo(() => contarPor(doFiscal, (e) => LADO[comQuemEstaOItem(e)]), [doFiscal]);
   const fiscais = useMemo(() => fiscaisVisiveis(servidores, new Set(entregas.map((e) => e.fiscalUserId).filter((id): id is string => Boolean(id)))), [servidores, entregas]);
-  const opcoesFiscal = fiscais.map((f) => ({ value: f.id, label: f.id === user?.id ? `${f.nome} (você)` : f.nome, count: entregas.filter((e) => e.fiscalUserId === f.id).length }));
+  const opcoesFiscal = fiscais.map((f) => ({ value: f.id, label: f.id === user?.id ? `${f.nome} (você)` : f.nome, count: porFiscal.get(f.id) ?? 0 }));
   // Sem a leitura (carregando ou falhou), o trilho e o contador ficam sem número: "0" diria que não há item.
   const semNumeros = isLoading || isError;
-  const conta = (s: Segmento) => (semNumeros ? undefined : doFiscal.filter((e) => s === 'TODAS' || LADO[comQuemEstaOItem(e)] === s).length);
+  const conta = (s: Segmento) => (semNumeros ? undefined : s === 'TODAS' ? doFiscal.length : (porLado.get(s) ?? 0));
   const doSeg = useMemo(() => doFiscal.filter((e) => seg === 'TODAS' || LADO[comQuemEstaOItem(e)] === seg), [doFiscal, seg]);
+  // Prazo de cada item calculado uma vez por lista (09/12/2026): a ordenação e os números dos filtros refaziam a conta
+  // do prazo a cada comparação e a cada render, sobre ~4.000 itens, e a tela congelava por segundos.
+  const prazos = useMemo(() => prazosDe(doSeg), [doSeg]);
+  const numeros = useMemo(() => numerosDe(doSeg, prazos), [doSeg, prazos]);
   const filtradas = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return doSeg
       .filter((e) => {
         if (q && !`${e.contratoNumero} ${e.fornecedor ?? ''} ${nomeDoItem(e)} ${rotuloDoBeneficiario(e).principal} ${e.beneficiarioNome ?? ''} ${e.emenda ?? ''} ${e.municipio ?? ''}`.toLowerCase().includes(q)) return false;
-        if (prazo && faixaDoPrazo(e) !== prazo) return false;
+        if (prazo && prazos.get(e.id)?.faixa !== prazo) return false;
         if (quem && e.responsavel !== quem) return false;
         if (uf && e.uf !== uf) return false;
         if (fase && faseDa(e) !== fase) return false;
@@ -88,16 +116,16 @@ export const FiscalizacaoEntregasPage: React.FC = () => {
         return true;
       })
       .sort((a, b) => {
-        const pa = diasDoPrazo(a);
-        const pb = diasDoPrazo(b);
+        const pa = prazos.get(a.id)?.dias ?? 99999;
+        const pb = prazos.get(b.id)?.dias ?? 99999;
         return pa - pb || a.contratoNumero.localeCompare(b.contratoNumero);
       });
-  }, [doSeg, busca, prazo, quem, uf, fase, programa, itemAta]);
+  }, [doSeg, prazos, busca, prazo, quem, uf, fase, programa, itemAta]);
   const ativos = Boolean(busca || prazo || quem || uf || fase || programa || itemAta || (fiscal && !ehFiscal));
   const chave = useCallback((e: EntregaFiscalizacao) => e.id, []);
   const { currentPage, setPage, pageItems } = useCarteiraPagination(filtradas, chave, POR_PAGINA);
   const ufs = useMemo(() => [...new Set(doSeg.map((e) => e.uf).filter((x): x is string => Boolean(x)))].sort(), [doSeg]);
-  const contaPrazo = (t: string) => doSeg.filter((e) => faixaDoPrazo(e) === t).length;
+  const contaPrazo = (t: string) => numeros.prazo.get(t) ?? 0;
   const progs = useMemo(() => [...new Set(doSeg.map((e) => e.programaTexto).filter((x): x is string => Boolean(x)))].sort(), [doSeg]);
 
   return (
@@ -132,11 +160,11 @@ export const FiscalizacaoEntregasPage: React.FC = () => {
       >
         <CarteiraFilterButton label="Fiscal" value={fiscal} emptyValue="" options={opcoesFiscal} onChange={setFiscal} testId="fisc-entregas-filtro-fiscal" />
         <CarteiraFilterButton label="Prazo" value={prazo} emptyValue="" options={[{ value: 'danger', label: 'Vencido', count: contaPrazo('danger') }, { value: 'warning', label: 'Vence em 15 dias', count: contaPrazo('warning') }, { value: 'neutral', label: 'Em dia ou sem prazo', count: contaPrazo('neutral') }, { value: 'entregue', label: 'Entregue', count: contaPrazo('entregue') }]} onChange={setPrazo} testId="fisc-entregas-filtro-prazo" />
-        <CarteiraFilterButton label="Fase" value={fase} emptyValue="" options={FASES_ENTREGA.map((f) => ({ value: f.id, label: f.nome, count: doSeg.filter((e) => faseDa(e) === f.id).length }))} onChange={setFase} testId="fisc-entregas-filtro-fase" />
-        <CarteiraFilterButton label="Programa" value={programa} emptyValue="" options={progs.map((p) => ({ value: p, label: p, count: doSeg.filter((e) => e.programaTexto === p).length }))} onChange={setPrograma} testId="fisc-entregas-filtro-programa" />
-        <CarteiraFilterButton label="Item da ata" value={itemAta} emptyValue="" options={[{ value: 'SEM', label: 'Sem item da ata', count: doSeg.filter((e) => !e.itemKey).length }, { value: 'COM', label: 'Com item da ata', count: doSeg.filter((e) => Boolean(e.itemKey)).length }]} onChange={setItemAta} testId="fisc-entregas-filtro-item-ata" />
-        <CarteiraFilterButton label="UF" value={uf} emptyValue="" options={ufs.map((u) => ({ value: u, label: u, count: doSeg.filter((e) => e.uf === u).length }))} onChange={setUf} testId="fisc-entregas-filtro-uf" />
-        <CarteiraFilterButton label="Quem fiscaliza" value={quem} emptyValue="" options={[{ value: 'SFC', label: NOME_SFC, count: doSeg.filter((e) => e.responsavel === 'SFC').length }, { value: 'AREA', label: 'Área requisitante', count: doSeg.filter((e) => e.responsavel === 'AREA').length }]} onChange={setQuem} testId="fisc-entregas-filtro-quem" />
+        <CarteiraFilterButton label="Fase" value={fase} emptyValue="" options={FASES_ENTREGA.map((f) => ({ value: f.id, label: f.nome, count: numeros.fase.get(f.id) ?? 0 }))} onChange={setFase} testId="fisc-entregas-filtro-fase" />
+        <CarteiraFilterButton label="Programa" value={programa} emptyValue="" options={progs.map((p) => ({ value: p, label: p, count: numeros.programa.get(p) ?? 0 }))} onChange={setPrograma} testId="fisc-entregas-filtro-programa" />
+        <CarteiraFilterButton label="Item da ata" value={itemAta} emptyValue="" options={[{ value: 'SEM', label: 'Sem item da ata', count: numeros.semItem }, { value: 'COM', label: 'Com item da ata', count: doSeg.length - numeros.semItem }]} onChange={setItemAta} testId="fisc-entregas-filtro-item-ata" />
+        <CarteiraFilterButton label="UF" value={uf} emptyValue="" options={ufs.map((u) => ({ value: u, label: u, count: numeros.uf.get(u) ?? 0 }))} onChange={setUf} testId="fisc-entregas-filtro-uf" />
+        <CarteiraFilterButton label="Quem fiscaliza" value={quem} emptyValue="" options={[{ value: 'SFC', label: NOME_SFC, count: numeros.quem.get('SFC') ?? 0 }, { value: 'AREA', label: 'Área requisitante', count: numeros.quem.get('AREA') ?? 0 }]} onChange={setQuem} testId="fisc-entregas-filtro-quem" />
       </CarteiraFilterBar>
       <AdminListShell
         testId="fisc-entregas-lista"
