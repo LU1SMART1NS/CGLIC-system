@@ -218,9 +218,9 @@ function mapearAtasComItens(data: any[]): {
           dataVigenciaInicial: d.data_vigencia_inicial || '',
           dataVigenciaFinal: d.data_vigencia_final || '',
           numeroItem: it.numero_item,
-          codigoItem: parseInt(it.numero_item, 10) || 1,
+          codigoItem: it.codigo_item ?? null,
           descricaoItem: it.descricao_item || '',
-          tipoItem: 'Material',
+          tipoItem: it.tipo_item || 'Material',
           quantidadeHomologadaItem: Number(it.quantidade_homologada) || 0,
           classificacaoFornecedor: '001',
           niFornecedor: it.fornecedor_cnpj_cpf || '',
@@ -354,6 +354,16 @@ export function cnpjCpfParaGravar(valor?: string | null): string | null {
   return texto.slice(0, TAMANHO_IDENTIFICADOR_FORNECEDOR);
 }
 
+/**
+ * Código do item no catálogo e o tipo (Material/Serviço), só quando a fonte traz o código (Compras.gov.br).
+ * Sem código, os dois vão nulos e o gatilho da migration 334 mantém o que já estava gravado.
+ */
+export function codigoDoItemParaGravar(item: Pick<ArpItemRecord, 'codigoItem' | 'tipoItem'>): { codigo_item: number | null; tipo_item: string | null } {
+  const codigo = Number(item.codigoItem);
+  if (!Number.isInteger(codigo) || codigo <= 0) return { codigo_item: null, tipo_item: null };
+  return { codigo_item: codigo, tipo_item: /servi/i.test(item.tipoItem || '') ? 'Serviço' : 'Material' };
+}
+
 export async function cacheArpItemsInDb(ataNumero: string, uasg: string, items: ArpItemRecord[]): Promise<boolean> {
   // No navegador não grava: a escrita em itens_ata é só do servidor (migration 84).
   if (!ehServidor || !isSupabaseConfigured || !supabase || !items || items.length === 0) return false;
@@ -373,6 +383,7 @@ export async function cacheArpItemsInDb(ataNumero: string, uasg: string, items: 
       ata_id: ataData.id,
       numero_item: item.numeroItem,
       codigo_pdm: item.codigoPdm,
+      ...codigoDoItemParaGravar(item),
       // A coluna não aceita vazio: sem descrição na fonte, vale o nome do material (PDM).
       descricao_item: item.descricaoItem || item.nomePdm || 'Descrição não informada pela fonte oficial',
       fornecedor_cnpj_cpf: cnpjCpfParaGravar(item.niFornecedor),

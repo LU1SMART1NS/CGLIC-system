@@ -149,7 +149,7 @@ describe('ItemHero — topo do Item da Ata: indicadores e atualização', () => 
     expect(html).toContain('CNPJ 12.345.678/0001-90');
     // Identificadores do item; o que é da ata (modalidade, compra, Id PNCP) fica na Ata 360
     expect(html).toContain('Tipo');
-    expect(html).toContain('Código do item');
+    expect(html).toContain('CATMAT'); // código do item pelo catálogo (migration 334)
     // PDM: só o código, sem o nome
     expect(html).toContain('4321');
     expect(html).not.toContain('Servidor</dd>');
