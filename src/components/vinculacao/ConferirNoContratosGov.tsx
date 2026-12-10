@@ -68,7 +68,7 @@ const caso: React.CSSProperties = {
   lineHeight: 1.45,
   padding: '0.5rem 0.7rem',
   borderLeft: '3px solid var(--primary)',
-  background: 'var(--surface-2, #f8fafc)',
+  background: 'var(--bg-page)',
   borderRadius: '0 6px 6px 0'
 };
 const OBS_MAX = 500;
@@ -385,7 +385,7 @@ export const ConferirNoContratosGov: React.FC<{
                         data-testid={`vinc-nota-row-${l.numeroOficial}`}
                         className="carteira-row-link"
                         onClick={abrirAoClicarNaLinha(() => alternar(l.contratoEmpenhoId))}
-                        style={aberta ? { background: 'var(--primary-soft, #e0e7f5)' } : undefined}
+                        style={aberta ? { background: 'var(--primary-light)' } : undefined}
                       >
                         <td data-role="id" style={{ ...carteiraTd, minWidth: '150px' }}>
                           <CarteiraIdLink onClick={() => abrirContrato(l)} label={`Ver ${l.numeroOficial} no contrato`} title="Abrir o contrato com esta nota aberta">
@@ -453,7 +453,7 @@ export const ConferirNoContratosGov: React.FC<{
                       </tr>
                       {aberta && (
                         <tr data-testid={`vinc-nota-detalhe-${l.numeroOficial}`}>
-                          <td colSpan={colunasDaTabela} style={{ padding: '0 0.6rem 1rem', background: 'var(--primary-soft, #e0e7f5)', borderBottom: '1px solid var(--border)' }}>
+                          <td colSpan={colunasDaTabela} style={{ padding: '0 0.6rem 1rem', background: 'var(--primary-light)', borderBottom: '1px solid var(--border)' }}>
                             <PainelDaConferenciaDaNota
                               linha={l}
                               contrato={c}

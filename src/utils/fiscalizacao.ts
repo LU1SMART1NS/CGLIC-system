@@ -208,9 +208,20 @@ export function numeroDoContrato(c: Pick<ContratoFiscalizacao, 'numero' | 'contr
   return m ? `${m[1]}/${m[2]}` : c.contractKey;
 }
 
-/** Hoje em Brasília, AAAA-MM-DD (as RPCs conferem "até hoje" no fuso de Brasília). */
-export function hojeEmBrasilia(agora: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora);
+// Um formatador só: criar um Intl.DateTimeFormat custa caro, e esta função é chamada por linha e por comparação nas
+// listas (medição de 09/12/2026: ~4.000 itens ordenados criavam ~100 mil formatadores e congelavam a tela por segundos).
+const FORMATO_DE_BRASILIA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+let hojeGuardado: { minuto: number; dia: string } | null = null;
+
+/**
+ * Hoje em Brasília, AAAA-MM-DD (as RPCs conferem "até hoje" no fuso de Brasília). Sem argumento, a resposta vale pelo
+ * minuto corrente do relógio (a virada do dia aparece no minuto seguinte, sem refazer a conta a cada chamada).
+ */
+export function hojeEmBrasilia(agora?: Date): string {
+  if (agora) return FORMATO_DE_BRASILIA.format(agora);
+  const minuto = Math.floor(Date.now() / 60000);
+  if (hojeGuardado?.minuto !== minuto) hojeGuardado = { minuto, dia: FORMATO_DE_BRASILIA.format(new Date()) };
+  return hojeGuardado.dia;
 }
 
 export function dataBR(iso: string | null | undefined): string {

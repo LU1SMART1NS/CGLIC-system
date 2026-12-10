@@ -7,9 +7,11 @@ import { descricaoItemEmFrase } from '../utils/textCase';
 import { formatCnpj } from '../utils/format';
 import { montarPlanilha, type ColunaDoExcel, type PlanilhaSimples } from './excelSimples';
 
-/** O que a coluna precisa além da linha: o interesse por GTI (a mesma leitura da coluna da tela). */
+/** O que a coluna precisa além da linha: o interesse por GTI (a mesma leitura da tela) e o nome curto da CAEP. */
 export interface ContextoCarteiraItens {
   fatiasDaLinha: (row: CarteiraItemRow) => FatiasDaAta | undefined;
+  /** Nome curto que a CAEP cadastra em Emendas › Itens (lápis); sem ele, em branco. Não usa o nome lido do PDF da ata. */
+  nomeCaepDaLinha: (row: CarteiraItemRow) => string | undefined;
 }
 type Coluna = ColunaDoExcel<CarteiraItemRow, ContextoCarteiraItens>;
 
@@ -45,6 +47,7 @@ export const GRUPOS_CARTEIRA_ITENS: ReadonlyArray<{ id: string; titulo: string; 
     titulo: 'Item e fornecedor',
     colunas: [
       { id: 'item', titulo: 'Item', largura: 7, padrao: true, valor: (r) => Number(r.item.numeroItem) },
+      { id: 'nomeCaep', titulo: 'Nome curto (CAEP)', largura: 32, padrao: true, valor: (r, ctx) => ctx.nomeCaepDaLinha(r) ?? '' },
       { id: 'descricao', titulo: 'Descrição', largura: 60, padrao: true, valor: (r) => descricaoItemEmFrase(r.item.descricaoItem) },
       { id: 'pdm', titulo: 'PDM', largura: 9, valor: (r) => r.item.codigoPdm ?? null },
       { id: 'fornecedor', titulo: 'Fornecedor', largura: 40, padrao: true, valor: (r) => r.item.nomeRazaoSocialFornecedor ?? '' },

@@ -19,6 +19,7 @@ import { CelulaEntregaResumo, CelulaItens, CelulaQuemDestinou } from './Fiscaliz
 import { LigarBeneficiarioModal } from './LigarBeneficiarioModal';
 import { gruposSemCadastro } from '../../utils/fiscalizacaoBeneficiarioLigacao';
 import { useAuth } from '../../context/AuthContext';
+import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 const POR_PAGINA = 25;
 
 // ── Fiscalização › Beneficiários ─────────────────────────────────────────────────────────────────
@@ -53,7 +54,9 @@ export const FiscalizacaoBeneficiariosPage: React.FC = () => {
     [entregas]
   );
   const pendente = (l: LinhaBenef) => l.r.entregues < l.r.acompanhadas;
-  const conta = (s: SegBenef) => linhas.filter((l) => s === 'TODOS' || (s === 'PENDENTES' ? pendente(l) : !pendente(l))).length;
+  // Sem a leitura (carregando ou falhou), o trilho e o contador ficam sem número: "0" diria que não há beneficiário.
+  const semNumeros = entregasQ.isLoading || entregasQ.isError;
+  const conta = (s: SegBenef) => semNumeros ? undefined : linhas.filter((l) => s === 'TODOS' || (s === 'PENDENTES' ? pendente(l) : !pendente(l))).length;
   const doSeg = linhas.filter((l) => seg === 'TODOS' || (seg === 'PENDENTES' ? pendente(l) : !pendente(l)));
   const q = busca.trim().toLowerCase();
   const filtradas = doSeg
@@ -67,7 +70,8 @@ export const FiscalizacaoBeneficiariosPage: React.FC = () => {
   const ufs = [...new Set(doSeg.map((l) => l.uf).filter((x): x is string => Boolean(x)))].sort();
   const progs = [...new Set(doSeg.flatMap((l) => programasDe(l.es)))];
   const qtdSem = linhas.filter((l) => l.semCadastro).length;
-  // Nomes a ligar: as grafias do mesmo nome (com e sem a UF no fim, acento, caixa) contam uma vez, como na janela.
+  // O aviso conta as linhas sem cadastro (o mesmo número do filtro Cadastro). "Ligar ao cadastro" só aparece quando a
+  // janela tem nome da planilha a ligar (as grafias do mesmo nome contam uma vez, como na janela).
   const nomesSem = useMemo(() => gruposSemCadastro(entregas).length, [entregas]);
 
   const colunas: Column<LinhaBenef>[] = [
@@ -92,12 +96,12 @@ export const FiscalizacaoBeneficiariosPage: React.FC = () => {
           testId="fisc-benef-sem-cadastro"
           action={
             <span style={{ display: 'inline-flex', gap: '0.75rem' }}>
-              <AppButton size="xs" variant="link" onClick={() => setCadastro('sem')}>Ver os {qtdSem}</AppButton>
-              {podeLigar && <AppButton size="xs" variant="link" onClick={() => setLigando(true)} data-testid="fisc-benef-ligar">Ligar ao cadastro</AppButton>}
+              <AppButton size="xs" variant="link" onClick={() => setCadastro('sem')}>{qtdSem === 1 ? 'Ver o beneficiário' : `Ver os ${qtdSem}`}</AppButton>
+              {podeLigar && nomesSem > 0 && <AppButton size="xs" variant="link" onClick={() => setLigando(true)} data-testid="fisc-benef-ligar">Ligar ao cadastro</AppButton>}
             </span>
           }
         >
-          {nomesSem} {nomesSem === 1 ? 'nome de beneficiário está' : 'nomes de beneficiário estão'} fora do cadastro: sem endereço de entrega e sem somar com o mesmo órgão escrito de outro jeito.
+          {qtdSem} {qtdSem === 1 ? 'beneficiário está' : 'beneficiários estão'} fora do cadastro: sem endereço de entrega e sem somar com o mesmo órgão escrito de outro jeito.
         </NoticeBar>
       )}
       <CarteiraSegmentTabs<SegBenef>
@@ -117,7 +121,7 @@ export const FiscalizacaoBeneficiariosPage: React.FC = () => {
         onChangeBusca={setBusca}
         hasActiveFilters={ativos}
         onResetFilters={() => { setBusca(''); setUf(''); setPrograma(''); setCadastro(''); setPrazo(''); }}
-        counter={carteiraCounter(filtradas.length, doSeg.length, ativos, 'beneficiário', 'beneficiários')}
+        counter={semNumeros ? '' : carteiraCounter(filtradas.length, doSeg.length, ativos, 'beneficiário', 'beneficiários')}
         testIdPrefix="fisc-benef"
       >
         <CarteiraFilterButton label="UF" value={uf} emptyValue="" options={ufs.map((u) => ({ value: u, label: u, count: doSeg.filter((l) => l.uf === u).length }))} onChange={setUf} testId="fisc-benef-filtro-uf" />
@@ -125,7 +129,7 @@ export const FiscalizacaoBeneficiariosPage: React.FC = () => {
         <CarteiraFilterButton label="Programa" value={programa} emptyValue="" options={progs.map((p) => ({ value: p, label: p, count: doSeg.filter((l) => programasDe(l.es).includes(p)).length }))} onChange={setPrograma} testId="fisc-benef-filtro-programa" />
         <CarteiraFilterButton label="Cadastro" value={cadastro} emptyValue="" options={[{ value: 'com', label: 'Com cadastro', count: doSeg.filter((l) => !l.semCadastro).length }, { value: 'sem', label: 'Sem cadastro', count: doSeg.filter((l) => l.semCadastro).length }]} onChange={setCadastro} testId="fisc-benef-filtro-cadastro" />
       </CarteiraFilterBar>
-      <AdminListShell testId="fisc-benef-lista" isLoading={entregasQ.isLoading} isError={entregasQ.isError} errorTitle="Não foi possível carregar os beneficiários" errorMessage={entregasQ.error?.message} onRetry={() => entregasQ.refetch()} isEmpty={!entregasQ.isLoading && filtradas.length === 0} emptyTitle="Nenhum beneficiário nesta situação." emptyDescription="Ajuste a busca ou os filtros.">
+      <AdminListShell testId="fisc-benef-lista" isLoading={entregasQ.isLoading} isError={entregasQ.isError} errorTitle="Não foi possível carregar os beneficiários" errorMessage={mensagemDaLeitura(entregasQ.error)} onRetry={() => entregasQ.refetch()} isEmpty={!entregasQ.isLoading && filtradas.length === 0} emptyTitle="Nenhum beneficiário nesta situação." emptyDescription="Ajuste a busca ou os filtros.">
         <DataTable<LinhaBenef> testId="fisc-benef-tabela" className="data-table-container--flush" data={filtradas.slice(0, POR_PAGINA)} keyExtractor={(l) => l.chave} columns={colunas} rowOpen={(l) => () => navigate(rotaDoBeneficiario(l.chave))} />
       </AdminListShell>
       {ligando && <LigarBeneficiarioModal onClose={() => setLigando(false)} />}

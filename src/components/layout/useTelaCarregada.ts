@@ -68,7 +68,41 @@ export const ETAPA_DO_MENU = {
   /** Contratos à ata, atas sem gestor, itens a alocar, atas a montar, grupos de UASGs. */
   carteira: 3
 } as const;
-const ULTIMA_ETAPA = 3;
+/**
+ * Com o "Com você" do coordenador na tela (Início de Atas e Contratos), as contagens da carteira (atas sem gestor,
+ * gestor diferente, contratos à ata) são parte da tela, não do menu: saem na 1ª etapa e as demais andam uma casa.
+ * Medição de 04/12/2026: na última etapa, o "Com você" ficava em "Contando…" até ~30 s, com a tela pronta em ~7,5 s.
+ */
+const ULTIMA_ETAPA = 4;
+let carteiraNaFrente = false;
+const ouvintesDaFrente = new Set<() => void>();
+function definirCarteiraNaFrente(valor: boolean) {
+  if (carteiraNaFrente === valor) return;
+  carteiraNaFrente = valor;
+  for (const ouvinte of ouvintesDaFrente) ouvinte();
+}
+const lerFrente = () => carteiraNaFrente;
+function ouvirFrente(ouvinte: () => void) {
+  ouvintesDaFrente.add(ouvinte);
+  return () => {
+    ouvintesDaFrente.delete(ouvinte);
+  };
+}
+
+/** Posição da etapa na fila: a carteira passa à frente quando o "Com você" está na tela. */
+export function posicaoDaEtapa(etapa: number, naFrente: boolean): number {
+  if (!naFrente) return etapa;
+  return etapa === ETAPA_DO_MENU.carteira ? 0 : etapa + 1;
+}
+
+/** A tela que mostra as contagens da carteira chama isto enquanto as mostra. */
+export function useCarteiraNaFrente(ativo: boolean): void {
+  useEffect(() => {
+    if (!ativo) return undefined;
+    definirCarteiraNaFrente(true);
+    return () => definirCarteiraNaFrente(false);
+  }, [ativo]);
+}
 export const SOSSEGO_ENTRE_ETAPAS_MS = 500;
 export const TETO_POR_ETAPA_MS = 15000;
 
@@ -101,6 +135,7 @@ export const etapaLiberadaDoMenu = () => etapaLiberada;
 /** Só para testes: volta às etapas de quem acabou de abrir o sistema. */
 export function zerarEtapasDoMenu(): void {
   etapaLiberada = -1;
+  carteiraNaFrente = false;
 }
 
 /** true quando a tela já encheu e a etapa `etapa` do menu foi liberada. Uma vez true, fica true. */
@@ -108,6 +143,7 @@ export function useEtapaDoMenu(etapa: number): boolean {
   const telaCarregada = useTelaCarregada();
   const lendo = useIsFetching();
   const liberada = useSyncExternalStore(ouvirEtapa, lerEtapa, lerEtapa);
+  const naFrente = useSyncExternalStore(ouvirFrente, lerFrente, lerFrente);
 
   // A 1ª etapa sai assim que a tela enche.
   useEffect(() => {
@@ -128,5 +164,5 @@ export function useEtapaDoMenu(etapa: number): boolean {
     return () => clearTimeout(teto);
   }, [liberada]);
 
-  return liberada >= etapa;
+  return liberada >= posicaoDaEtapa(etapa, naFrente);
 }

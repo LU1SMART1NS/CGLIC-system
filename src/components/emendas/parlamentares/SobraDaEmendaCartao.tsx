@@ -36,8 +36,9 @@ export const SobraDaEmendaCartao: React.FC<{ e: SobraDaEmenda; minimo: number | 
       <StatusBadge label={ROTULO_SITUACAO_SOBRA[e.situacao]} variant={VARIANTE_SOBRA[e.situacao]} size="sm" dot={false} />
       <span style={{ flex: 1 }} />
       {podeGerir && !encerrado && (
+        // Ação auxiliar (contorno): o botão primário da tela é o do cabeçalho.
         <ActionButton
-          action="novo"
+          action="adicionar"
           size="sm"
           label="Novo pedido com o valor a indicar"
           disabled={e.situacao !== 'sobra'}

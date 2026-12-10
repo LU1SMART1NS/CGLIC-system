@@ -118,7 +118,7 @@ export const severityTokens: Record<SeverityLevel, {
     badgeBorder: 'var(--color-info-border)',
     badgeText: 'var(--color-info-text)',
     borderLeft: 'var(--color-info-solid)',
-    iconColor: '#2563eb'
+    iconColor: 'var(--color-info-solid)'
   },
   INFO: {
     label: 'INFO',

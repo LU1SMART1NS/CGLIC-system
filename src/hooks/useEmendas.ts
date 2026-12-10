@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { hojeEmBrasilia as hojeEmBrasiliaComum } from '../utils/fiscalizacao';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAvisosResolvidos } from './useAvisosResolvidos';
 import { conferenciaPorItem, diferencasPorPedido } from '../utils/emendasEmpenho';
@@ -53,6 +54,7 @@ import {
   apagarEmendaSiop,
   salvarValorOficioPedido,
   registrarOficioRetificador,
+  fetchPrecosDaNota,
   registrarContatoEmenda,
   salvarAsparEmenda,
   type AcaoPedido,
@@ -412,6 +414,11 @@ export function useSalvarEmendaSiop() {
 }
 
 /** Ofício retificador antes do empenho (migration 249). */
+/** Preço do item na nota de cada linha do pedido (migration 336); só lê com o retificador aberto. */
+export function usePrecosDaNota(pedidoId: string | null) {
+  return useQuery({ queryKey: [...CHAVE_EMENDAS, 'precos-da-nota', pedidoId], queryFn: () => fetchPrecosDaNota(pedidoId as string), enabled: Boolean(pedidoId) });
+}
+
 export function useRegistrarOficioRetificador() {
   const invalidar = useInvalidarPedidos();
   return useMutation({ mutationFn: registrarOficioRetificador, retry: 0, onSettled: invalidar });
@@ -448,5 +455,5 @@ export function useSalvarAspar() {
 
 /** Hoje no horário de Brasília (AAAA-MM-DD). */
 export function hojeEmBrasilia(): string {
-  return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  return hojeEmBrasiliaComum();
 }

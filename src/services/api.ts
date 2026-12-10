@@ -922,7 +922,8 @@ async function consultarItensDaCompraPncp(
           dataVigenciaInicial: '',
           dataVigenciaFinal: '',
           numeroItem: String(it.numeroItem).padStart(5, '0'),
-          codigoItem: it.numeroItem,
+          // O PNCP não traz o código do catálogo (catalogoCodigoItem vem vazio): nulo, e não o número do item.
+          codigoItem: null,
           descricaoItem: it.descricao || '',
           tipoItem: it.materialOuServicoNome || 'Material',
           quantidadeHomologadaItem: quantidadeHomologada,

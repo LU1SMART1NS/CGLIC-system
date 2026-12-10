@@ -31,7 +31,7 @@ export const CartaoDeContato: React.FC<{
   testId: string;
 }> = ({ titulo, nome, telefone, email, destaque, vazio, acao, testId }) => (
   <div
-    style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', padding: '0.5rem 0.65rem', borderRadius: 8, background: destaque ? 'var(--color-info-bg, #e3ecfa)' : 'var(--color-background, #f8fafc)' }}
+    style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', padding: '0.5rem 0.65rem', borderRadius: 8, background: destaque ? 'var(--color-info-bg, #e3ecfa)' : 'var(--bg-page)' }}
     data-testid={testId}
   >
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
@@ -97,7 +97,7 @@ export const DetalheDaEmenda: React.FC<DetalheProps> = ({ l, autor, beneficiario
           </AppButton>
         )}
         {podeGerir && e && (
-          <AppButton size="sm" onClick={() => onCriarPedido(e)} data-testid={`emendas-emenda-criar-pedido-${l.chave}`}>
+          <AppButton size="sm" variant="outline" onClick={() => onCriarPedido(e)} data-testid={`emendas-emenda-criar-pedido-${l.chave}`}>
             {semPedido(l) ? 'Criar pedido com esta emenda' : 'Outro pedido com esta emenda'}
           </AppButton>
         )}

@@ -7,7 +7,7 @@ import { ActionButton } from '../../design-system/components/ActionButton';
 import { EmptyState } from '../../design-system/components/EmptyState';
 import { CarteiraPagination } from '../carteira/CarteiraPagination';
 import { CarteiraSortHeader } from '../carteira/CarteiraSortHeader';
-import { carteiraFornecedor, carteiraTh as th, carteiraTd as td } from '../carteira/carteiraStyles';
+import { carteiraFornecedor, carteiraSubtitle, carteiraTh as th, carteiraTd as td } from '../carteira/carteiraStyles';
 import { CarteiraIdLink, abrirAoClicarNaLinha } from '../carteira/CarteiraRowLink';
 import { useCarteiraSort, type CarteiraSortColumn } from '../carteira/useCarteiraSort';
 import {
@@ -32,6 +32,8 @@ interface GestaoInstrumentosTableProps {
   /** ✓ Resolvido: abre a justificativa. Sem esta prop (ou sem permissão) a coluna mostra só o botão de ir. */
   onResolver?: (alvo: AlvoResolucao) => void;
   podeResolverAlvo?: (alvo: AlvoResolucao) => boolean;
+  /** Alguma fonte do painel não carregou: lista vazia não quer dizer "Tudo em dia". */
+  pendenciasIncompletas?: boolean;
 }
 
 const SEVERIDADE_ORDEM: Record<string, number> = { CRITICA: 0, URGENTE: 1, ATENCAO: 2, INFO: 3 };
@@ -64,7 +66,8 @@ export const GestaoInstrumentosTable: React.FC<GestaoInstrumentosTableProps> = (
   onResetFilters,
   pageSize = 10,
   onResolver,
-  podeResolverAlvo
+  podeResolverAlvo,
+  pendenciasIncompletas = false
 }) => {
   const navigate = useNavigateWithOrigin();
   // A consulta lê as pendências com rótulos "Ver …" (não informa nem indica nada).
@@ -98,6 +101,16 @@ export const GestaoInstrumentosTable: React.FC<GestaoInstrumentosTableProps> = (
 
 
   const pageRows = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  if (totalItems === 0 && pendenciasIncompletas) {
+    return (
+      <EmptyState
+        title="Parte das pendências não carregou"
+        description="Use “Tentar novamente” no aviso acima para ler outra vez."
+        testId="instrumentos-pendencias-nao-carregaram"
+      />
+    );
+  }
 
   if (totalItems === 0) {
     return (
@@ -219,6 +232,12 @@ export const GestaoInstrumentosTable: React.FC<GestaoInstrumentosTableProps> = (
                     }}>
                       {motivo.label}{motivo.referenciaLegal ? ` (${motivo.referenciaLegal})` : ''}
                     </span>
+                    {/* Tarefa: o nome dela embaixo, senão o mesmo contrato com duas tarefas atrasadas vira duas linhas iguais. */}
+                    {(item.category === 'TAREFA_ATRASADA' || item.category === 'TAREFA_PROXIMA') && item.title && (
+                      <div title={item.title} style={{ ...carteiraSubtitle, marginTop: '0.25rem', maxWidth: '220px' }} data-testid="instrumentos-motivo-tarefa">
+                        {item.title}
+                      </div>
+                    )}
                   </td>
                   <td data-label="Prazo" style={td}>{prazo}</td>
                   <td data-label="Responsável" style={td}>

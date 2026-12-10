@@ -35,7 +35,7 @@ import { diasSemContatoParaUrgente, emendasNaLista, numeroDaEmenda, reservasPara
 import { execucaoDosPedidos } from '../../../utils/emendasParlamentar';
 import { contarPorGti, passaFiltroGti, resumirFatias, type FatiasDaAta } from '../../../config/gruposGti';
 import { GRUPOS_CAPTACAO, fatiasDaCaptacao, lerFiltroCaptacao, lerModoCaptacao, type GrupoBeneficiario } from '../../../config/captacaoEmendas';
-import type { EmendaPainelSemParlamentar, NotaDaLinha } from '../../../services/emendasService';
+import type { ContatoDaEmenda, EmendaPainelSemParlamentar, NotaDaLinha } from '../../../services/emendasService';
 import { AutorDoPedido, LARGURA_AUTOR, ValoresEmBarra } from '../emendasPartes';
 import { CelulaCaptacao, FiltroCaptacao } from '../CaptacaoDoPedido';
 import { EmendaSiopModal } from '../EmendaSiopModal';
@@ -47,6 +47,7 @@ import { rotaDaEmenda } from './rotaDaEmenda';
 type Segmento = 'sem' | 'com' | 'todas';
 const POR_PAGINA = 25;
 const SEM_NOTAS = new Map<string, NotaDaLinha>();
+const SEM_CONTATOS: ContatoDaEmenda[] = [];
 const chave = (l: EmendaNaLista) => l.chave;
 const VARIANTE: Record<EmendaNaLista['situacao'], StatusBadgeVariant> = { SEM_CONTATO: 'warning', EM_CONVERSA: 'warning', COM_PEDIDO: 'success' };
 const PESO_SITUACAO: Record<EmendaNaLista['situacao'], number> = { SEM_CONTATO: 2, EM_CONVERSA: 1, COM_PEDIDO: 0 };
@@ -59,7 +60,8 @@ const PESO_SITUACAO: Record<EmendaNaLista['situacao'], number> = { SEM_CONTATO: 
 export const EmendasListaPage: React.FC = () => {
   const { data: pedidos = [], isLoading: carregandoPedidos, isError: erroPedidos, refetch } = usePedidosEmendas();
   const emendasQ = useEmendasSiop();
-  const { data: contatos = [] } = useContatosDasEmendas();
+  const contatosQ = useContatosDasEmendas();
+  const contatos = contatosQ.data ?? SEM_CONTATOS;
   const { data: autores = [] } = useAutoresEmendas();
   // Emendas do painel do SIOP que o servidor não registrou por não achar o parlamentar (migration 252).
   const { data: semParlamentar = [] } = useEmendasPainelSemParlamentar();
@@ -67,6 +69,9 @@ export const EmendasListaPage: React.FC = () => {
   const { data: itensLista = [] } = useItensCaep();
   const grupos = useMapaGruposBeneficiarios();
   const podeGerir = usePodeGerirEmendas();
+  // "Sem contato" e os dias em vermelho só para quem lê os contatos, e só depois que eles chegam (a Consulta não lê).
+  const contatosLidos = podeGerir && contatosQ.isSuccess;
+  const urgente = (l: EmendaNaLista) => contatosLidos && l.urgente;
   const hoje = hojeEmBrasilia();
   const navegar = useNavigateWithOrigin();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -131,9 +136,9 @@ export const EmendasListaPage: React.FC = () => {
       pago: { value: (l) => pagoPorChave.get(l.chave)?.pago ?? null, firstDir: 'desc' },
       sobra: { value: (l) => sobraPorCodigo.get(`${l.ano}${l.numero}`)?.sobra ?? null, firstDir: 'desc' },
       contato: { value: (l) => l.contatos.at(-1)?.contatoEm ?? null },
-      situacao: { value: (l) => PESO_SITUACAO[l.situacao] + (l.urgente ? 10 : 0), firstDir: 'desc' }
+      situacao: { value: (l) => (contatosLidos ? PESO_SITUACAO[l.situacao] + (l.urgente ? 10 : 0) : semPedido(l) ? 1 : 0), firstDir: 'desc' }
     }),
-    [autorPorId, sobraPorCodigo, pagoPorChave]
+    [autorPorId, sobraPorCodigo, pagoPorChave, contatosLidos]
   );
   const { sorted, sortKey, sortDir, toggle } = useCarteiraSort(filtradas, ordem);
   const { currentPage, setPage, pageItems } = useCarteiraPagination(sorted, chave, POR_PAGINA);
@@ -167,6 +172,8 @@ export const EmendasListaPage: React.FC = () => {
     {
       key: 'captacao',
       header: 'Captação principal',
+      // Fora do cartão do celular (fica na Emenda 360): emenda, parlamentar, execução e situação.
+      priority: 'tertiary',
       render: (l) => {
         const f = captacao.get(l.chave);
         return f ? <CelulaCaptacao fatias={f} testId={`emendas-por-emenda-captacao-${l.chave}`} /> : <span style={carteiraDetalhe}>—</span>;
@@ -226,14 +233,14 @@ export const EmendasListaPage: React.FC = () => {
           }
         : { sortValue: ordem.situacao.value, sortFirstDir: 'desc' as const }),
       render: (l) => (
-        <span title={l.urgente ? `${l.diasSemContato} dias sem contato registrado (urgente a partir de ${limite})` : undefined} data-testid={`emendas-emenda-situacao-${l.chave}`}>
+        <span title={urgente(l) ? `${l.diasSemContato} dias sem contato registrado (urgente a partir de ${limite})` : undefined} data-testid={`emendas-emenda-situacao-${l.chave}`}>
           <StatusBadge
-            label={l.situacao === 'COM_PEDIDO' ? (l.pedidos.length > 1 ? `${l.pedidos.length} pedidos` : ROTULO_SITUACAO_EMENDA.COM_PEDIDO) : ROTULO_SITUACAO_EMENDA[l.situacao]}
-            variant={l.urgente ? 'danger' : VARIANTE[l.situacao]}
+            label={l.situacao === 'COM_PEDIDO' ? (l.pedidos.length > 1 ? `${l.pedidos.length} pedidos` : ROTULO_SITUACAO_EMENDA.COM_PEDIDO) : contatosLidos ? ROTULO_SITUACAO_EMENDA[l.situacao] : 'Sem pedido'}
+            variant={urgente(l) ? 'danger' : VARIANTE[l.situacao]}
             size="sm"
             dot={false}
           />
-          {l.urgente && <div style={{ ...carteiraDetalhe, color: 'var(--color-danger-text)' }}>{l.diasSemContato} dias sem contato</div>}
+          {urgente(l) && <div style={{ ...carteiraDetalhe, color: 'var(--color-danger-text)' }}>{l.diasSemContato} dias sem contato</div>}
           {mostraContato && semPedido(l) && (
             <div style={carteiraDetalhe} data-testid={`emendas-emenda-contato-${l.chave}`}>
               {l.contatos.at(-1) ? `último contato ${dataBR(l.contatos.at(-1)!.contatoEm)} · ${l.contatos.at(-1)!.comQuem}` : 'nenhum contato'}

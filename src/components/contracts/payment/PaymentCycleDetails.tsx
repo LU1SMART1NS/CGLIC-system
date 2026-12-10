@@ -106,7 +106,9 @@ const EVENTO_TITULO: Record<PaymentCycleEvent['tipo'], string> = {
   PRAZO_ALONGADO: 'Prazo alongado',
   PRORROGACAO_LIQUIDACAO: 'Prazo de liquidação prorrogado',
   ENVIADO_COLOG: 'Enviado à COLOG',
-  FATURA_VINCULADA: 'Fatura ligada ao ciclo'
+  FATURA_VINCULADA: 'Fatura ligada ao ciclo',
+  VOLTA: 'Voltou uma etapa',
+  CORRECAO: 'Dados do recebimento corrigidos'
 };
 
 function eventDescription(e: PaymentCycleEvent): string | undefined {
@@ -115,9 +117,9 @@ function eventDescription(e: PaymentCycleEvent): string | undefined {
   if (e.sei) partes.push(`SEI ${e.sei}`);
   if (e.numeroOb) partes.push(`OB ${e.numeroOb}`);
   if (e.origemPendencia) partes.push(e.origemPendencia === 'FORNECEDOR' ? 'Devolvido ao contratado' : 'Devolvido à área / fiscal');
-  if (e.motivo) partes.push(e.motivo);
+  if (e.motivo) partes.push(e.tipo === 'VOLTA' || e.tipo === 'CORRECAO' ? `Motivo: ${e.motivo}` : e.motivo);
   if (e.prazoNovo) partes.push(e.prazoAnterior ? `Prazo ${isoToBR(e.prazoAnterior)} → ${isoToBR(e.prazoNovo)}` : `Prazo até ${isoToBR(e.prazoNovo)}`);
-  if (e.justificativa) partes.push(`Justificativa: ${e.justificativa}`);
+  if (e.justificativa) partes.push(e.tipo === 'CORRECAO' ? `Mudou: ${e.justificativa}` : `Justificativa: ${e.justificativa}`);
   if (e.registradoPorNome) partes.push(`por ${e.registradoPorNome}`);
   return partes.length > 0 ? partes.join(' · ') : undefined;
 }
@@ -128,7 +130,7 @@ export const PaymentCycleHistory: React.FC<{ cycle: PaymentFollowUpCycle }> = ({
     .map((e) => ({
       id: e.id,
       date: e.dataEvento,
-      title: EVENTO_TITULO[e.tipo] ?? e.tipo,
+      title: `${EVENTO_TITULO[e.tipo] ?? e.tipo}${e.desfeito ? ' · desfeito' : ''}`,
       description: eventDescription(e),
       category: 'OPERACIONAL' as const,
       origin: e.automatico ? 'Sistema' : 'Manual'

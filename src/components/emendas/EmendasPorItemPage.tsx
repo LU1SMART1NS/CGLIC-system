@@ -11,6 +11,8 @@ import { ActionButton } from '../../design-system/components/ActionButton';
 import { StatusBadge } from '../../design-system/components/StatusBadge';
 import { CarteiraFilterBar, carteiraCounter } from '../carteira/CarteiraFilterBar';
 import { CarteiraSegmentTabs } from '../carteira/CarteiraSegmentTabs';
+import { CarteiraPagination } from '../carteira/CarteiraPagination';
+import { useCarteiraPagination } from '../carteira/useCarteiraPagination';
 import { carteiraDetalhe, carteiraValor } from '../carteira/carteiraStyles';
 import { useCarteiraSort, type CarteiraSortColumn } from '../carteira/useCarteiraSort';
 import { AdminListShell } from '../admin/shared/AdminListShell';
@@ -29,8 +31,15 @@ import { GRUPO_GTI_INFO } from '../../config/gruposGti';
 import { useLeiturasComFalha } from '../fonte/useLeiturasComFalha';
 import { FontesComFalhaAviso } from '../fonte/FontesComFalhaAviso';
 
-type Segmento = 'com' | 'sem' | 'encerrada' | 'todos';
+type Segmento = 'com' | 'sem' | 'encerrada' | 'todos' | 'falta';
 type Linha = LinhaItemCaep;
+
+// 25 por página, como as outras listas de Emendas.
+const POR_PAGINA = 25;
+const chaveDaLinha = (l: Linha) => l.itemKey;
+
+/** Item sem GND ou sem o nome da ata assinada: só quem gere emendas corrige (lápis da linha). */
+const faltaDado = (l: Linha) => !l.gnd || !l.nomeCurto;
 
 // Nome na ata em até 2 linhas e descrição em 1: o texto inteiro aparece ao passar o mouse e no Item 360.
 const DUAS_LINHAS: React.CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
@@ -82,14 +91,24 @@ export const EmendasPorItemPage: React.FC<Props> = ({ seletor, abrir, exportar }
 
   const situacao = (l: Linha): Segmento => (l.ataEncerrada ? 'encerrada' : itemComSaldo(l) ? 'com' : 'sem');
   const contagem = useMemo(() => {
-    const c: Record<Segmento, number> = { com: 0, sem: 0, encerrada: 0, todos: linhas.length };
-    for (const l of linhas) c[situacao(l)]++;
+    const c: Record<Segmento, number> = { com: 0, sem: 0, encerrada: 0, todos: linhas.length, falta: 0 };
+    for (const l of linhas) {
+      c[situacao(l)]++;
+      if (faltaDado(l)) c.falta++;
+    }
     return c;
   }, [linhas]);
 
-  const doSegmento = linhas.filter((l) => segmento === 'todos' || situacao(l) === segmento);
+  const doSegmento = linhas.filter((l) => segmento === 'todos' || (segmento === 'falta' ? faltaDado(l) : situacao(l) === segmento));
   const filtradas = (buscarItensCaep(doSegmento, busca) as Linha[]).sort((a, b) => descricaoItemEmFrase(a.descricao).localeCompare(descricaoItemEmFrase(b.descricao), 'pt-BR'));
   const { sorted, sortKey, sortDir, toggle } = useCarteiraSort(filtradas, ORDEM);
+  const { currentPage, setPage, pageItems } = useCarteiraPagination(sorted, chaveDaLinha, POR_PAGINA);
+  // Interesse por GTI ainda lendo ou com falha: a célula não diz "Sem dados dos órgãos" (a faixa de falha explica).
+  const semFatias = fatiasItensQuery.isLoading
+    ? { texto: 'carregando…', title: 'Lendo o interesse por GTI dos itens' }
+    : fatiasItensQuery.isError && fatiasItensQuery.data === undefined
+      ? { texto: 'não carregou', title: 'A leitura do interesse por GTI falhou' }
+      : undefined;
   const vigentes = linhas.filter((l) => !l.ataEncerrada);
   // Alocado e reservado pelo preço de hoje, o mesmo do quadro do parlamentar.
   const valorAlocado = vigentes.reduce((s, l) => s + l.alocado * l.preco, 0);
@@ -122,14 +141,14 @@ export const EmendasPorItemPage: React.FC<Props> = ({ seletor, abrir, exportar }
           <>
             <div style={{ ...carteiraDetalhe, marginTop: 0, fontWeight: 700, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem' }}>
               <span>{rotuloItemDaAta(l)}</span>
-              {l.gnd ? <span>· {l.gnd === 'GND-4' ? 'GND-4 · Investimento' : 'GND-3 · Custeio'}</span> : <StatusBadge label="GND a informar" variant="warning" size="sm" dot={false} />}
+              {l.gnd ? <span title={l.gnd === 'GND-4' ? 'Investimento' : 'Custeio'}>· {l.gnd}</span> : podeGerir && <StatusBadge label="GND a informar" variant="warning" size="sm" dot={false} />}
             </div>
             {l.nomeCurto ? (
               <div style={{ ...carteiraValor, ...DUAS_LINHAS }} title={l.nomeCurto}>
                 {l.nomeCurto}
               </div>
             ) : (
-              <div style={{ ...carteiraDetalhe, color: 'var(--color-warning-text)' }}>sem nome da ata assinada</div>
+              podeGerir && <div style={{ ...carteiraDetalhe, color: 'var(--color-warning-text)' }}>sem nome da ata assinada</div>
             )}
             <div style={{ ...carteiraDetalhe, ...UMA_LINHA }} title={descricao}>
               {descricao}
@@ -143,7 +162,7 @@ export const EmendasPorItemPage: React.FC<Props> = ({ seletor, abrir, exportar }
       header: 'Interesse principal',
       minWidth: '150px',
       sortValue: ORDEM.gti.value,
-      render: (l) => <GtiCelulaAta fatias={l.fatias} testId={`emendas-itens-gti-${l.itemKey}`} />
+      render: (l) => <GtiCelulaAta fatias={l.fatias} testId={`emendas-itens-gti-${l.itemKey}`} semDados={l.fatias ? undefined : semFatias} />
     },
     {
       key: 'ata',
@@ -210,7 +229,8 @@ export const EmendasPorItemPage: React.FC<Props> = ({ seletor, abrir, exportar }
           { id: 'com', label: 'Com saldo', count: contagem.com, dot: 'var(--color-success)' },
           { id: 'sem', label: 'Sem saldo', count: contagem.sem, dot: 'var(--color-warning-solid)' },
           { id: 'todos', label: 'Todos', count: contagem.todos },
-          { id: 'encerrada', label: 'Ata encerrada', count: contagem.encerrada }
+          { id: 'encerrada', label: 'Ata encerrada', count: contagem.encerrada },
+          ...(podeGerir ? [{ id: 'falta' as const, label: 'Falta dado', count: contagem.falta, dot: 'var(--color-warning-solid)' }] : [])
         ]}
       />
 
@@ -240,8 +260,8 @@ export const EmendasPorItemPage: React.FC<Props> = ({ seletor, abrir, exportar }
         <DataTable<Linha>
           testId="emendas-itens-tabela"
           className="data-table-container--flush"
-          data={sorted}
-          keyExtractor={(l) => l.itemKey}
+          data={pageItems}
+          keyExtractor={chaveDaLinha}
           sort={{ key: sortKey, dir: sortDir }}
           onSort={toggle}
           rowStyle={(l) => (l.ataEncerrada ? { opacity: 0.7 } : undefined)}
@@ -253,6 +273,7 @@ export const EmendasPorItemPage: React.FC<Props> = ({ seletor, abrir, exportar }
               : undefined
           }
         />
+        <CarteiraPagination page={currentPage} pageSize={POR_PAGINA} total={sorted.length} onChange={setPage} testIdPrefix="emendas-itens" />
       </AdminListShell>
 
       {editando && <DadosItemModal item={editando} onClose={() => setEditando(null)} />}

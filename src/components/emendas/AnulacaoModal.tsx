@@ -28,16 +28,23 @@ interface Props {
  *   ligado a este. O saldo da CAEP não muda.
  * - Só cancelar (migration 208): a compra foi refeita em outra nota ou não vai acontecer; as linhas são canceladas (todas:
  *   o pedido inteiro) e a quantidade volta ao saldo da CAEP. A janela aponta as notas do pedido emitidas depois da anulação.
+ * - Anular e empenhar de novo (migration 336): o ofício retificador passou itens empenhados ao preço de hoje; eles voltam
+ *   ao mesmo pedido como complementares, com nova solicitação. Abre marcada, com esses itens, quando o pedido os tem.
  */
 export const AnulacaoModal: React.FC<Props> = ({ pedido, itens, notas, nomeDoAutor, onClose }) => {
   const registrar = useRegistrarAnulacao();
   const toast = useToast();
   const ativas = linhasAtivas(pedido);
-  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(() => new Set(linhasComEmpenhoAnulado(pedido, notas).map((l) => l.id)));
+  // Itens que o retificador passou ao preço de hoje (migration 336): a anulação já abre para empenhá-los de novo.
+  const aReempenhar = ativas.filter((l) => l.reempenharPrecoDeHoje);
+  const podeReempenhar = (pedido.etapa === 'EMPENHADO' || pedido.etapa === 'CONTRATACAO') && [...ativas].some((l) => l.tipo === 'ITEM');
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(() =>
+    new Set((aReempenhar.length ? aReempenhar : linhasComEmpenhoAnulado(pedido, notas)).map((l) => l.id))
+  );
   const [documento, setDocumento] = useState('');
   const [data, setData] = useState('');
   const [motivo, setMotivo] = useState('');
-  const [destino, setDestino] = useState<'INTERLOCUCAO' | 'CANCELAR'>('INTERLOCUCAO');
+  const [destino, setDestino] = useState<'INTERLOCUCAO' | 'CANCELAR' | 'REEMPENHAR'>(aReempenhar.length ? 'REEMPENHAR' : 'INTERLOCUCAO');
   const [tentou, setTentou] = useState(false);
   const hoje = hojeEmBrasilia();
 
@@ -48,6 +55,7 @@ export const AnulacaoModal: React.FC<Props> = ({ pedido, itens, notas, nomeDoAut
   if (!documentoSeiDaEtapaValido(documento)) pendencias.push('o documento SEI da anulação (só números, 7 a 10 dígitos)');
   if (!data || data > hoje) pendencias.push('a data da anulação (hoje ou antes)');
   if (!motivo.trim()) pendencias.push('o motivo');
+  if (destino === 'REEMPENHAR' && ativas.some((l) => marcadas.has(l.id) && l.tipo !== 'ITEM')) pendencias.push('só itens da ata (kit não se empenha de novo por aqui)');
 
   const enviar = async (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -56,7 +64,9 @@ export const AnulacaoModal: React.FC<Props> = ({ pedido, itens, notas, nomeDoAut
     try {
       const r = await registrar.mutateAsync({ pedidoId: pedido.id, versao: pedido.versao, linhas: [...marcadas], documentoSei: documento.replace(/\D/g, ''), data, motivo: motivo.trim(), destino });
       toast.success(
-        destino === 'CANCELAR'
+        destino === 'REEMPENHAR'
+          ? 'Anulação registrada: os itens voltaram ao pedido como complementares e pedem nova solicitação de empenho, pelo preço de hoje.'
+          : destino === 'CANCELAR'
           ? r.total
             ? `Anulação registrada: o ${pedidoEmTexto(pedido)} foi cancelado.`
             : 'Anulação registrada: os itens foram cancelados, sem volta à interlocução.'
@@ -96,7 +106,7 @@ export const AnulacaoModal: React.FC<Props> = ({ pedido, itens, notas, nomeDoAut
           {ativas.map((l) => {
             const nota = notas.get(l.id);
             return (
-              <label key={l.id} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 6, cursor: 'pointer' }}>
+              <label key={l.id} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={marcadas.has(l.id)}
@@ -155,10 +165,13 @@ export const AnulacaoModal: React.FC<Props> = ({ pedido, itens, notas, nomeDoAut
           {(
             [
               ['INTERLOCUCAO', 'Voltar à interlocução', 'Trocar itens ou beneficiários com o parlamentar e seguir o trâmite de novo.'],
-              ['CANCELAR', 'Só cancelar os itens', 'A compra foi refeita em outra nota ou não vai acontecer. A quantidade volta ao saldo da CAEP.']
+              ['CANCELAR', 'Só cancelar os itens', 'A compra foi refeita em outra nota ou não vai acontecer. A quantidade volta ao saldo da CAEP.'],
+              ['REEMPENHAR', 'Anular e empenhar de novo', 'Pelo preço de hoje (ofício retificador depois do reajuste). Os itens voltam a este pedido como complementares, com nova solicitação.']
             ] as const
-          ).map(([valor, titulo, texto]) => (
-            <label key={valor} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 6, cursor: 'pointer' }}>
+          )
+            .filter(([valor]) => valor !== 'REEMPENHAR' || podeReempenhar)
+            .map(([valor, titulo, texto]) => (
+            <label key={valor} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.45rem 0.6rem', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}>
               <input type="radio" name="emendas-anulacao-destino" checked={destino === valor} onChange={() => setDestino(valor)} style={{ marginTop: 3 }} data-testid={`emendas-anulacao-destino-${valor}`} />
               <span>
                 <b>{titulo}</b>
@@ -188,6 +201,12 @@ export const AnulacaoModal: React.FC<Props> = ({ pedido, itens, notas, nomeDoAut
               ? `Todos os itens do pedido: o ${pedidoEmTexto(pedido)} volta para "Itens reservados" (interlocução com o parlamentar). As datas e os documentos das etapas seguintes ficam guardados no registro da anulação.`
               : `${marcadas.size} de ${ativas.length} itens voltam à interlocução: como o ${pedidoEmTexto(pedido)} continua com ${ativas.length - marcadas.size} ${ativas.length - marcadas.size === 1 ? 'item empenhado' : 'itens empenhados'}, os marcados vão para um pedido novo em "Itens reservados", ligado a este.`}{' '}
             O saldo da CAEP não muda: a quantidade continua reservada até a troca com o parlamentar.
+          </NoticeBar>
+        )}
+        {marcadas.size > 0 && destino === 'REEMPENHAR' && (
+          <NoticeBar tone="info" testId="emendas-anulacao-resumo">
+            {marcadas.size === 1 ? '1 item sai' : `${marcadas.size} itens saem`} da nota anulada e {marcadas.size === 1 ? 'volta' : 'voltam'} ao {pedidoEmTexto(pedido)} como
+            complementar, com a mesma quantidade e o mesmo beneficiário. O pedido fica na etapa; a solicitação do empenho complementar sai pelo preço de hoje.
           </NoticeBar>
         )}
         {tentou && pendencias.length > 0 && (

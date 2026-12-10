@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ActionButton } from '../../design-system/components/ActionButton';
 import { GtiCelulaAta } from '../gti/GtiVisual';
 import type { FatiasDaAta } from '../../config/gruposGti';
 import { CarteiraPrazoPill } from '../carteira/CarteiraPrazoPill';
@@ -108,6 +109,15 @@ export const ItensPortfolioTable: React.FC<ItensPortfolioTableProps> = ({
   const { sorted, sortKey, sortDir, toggle } = useCarteiraSort(rows, sortColumns, itemNovo);
   const sortProps = { activeKey: sortKey, activeDir: sortDir, onSort: toggle };
   const { currentPage, setPage, pageItems } = useCarteiraPagination(sorted, useCallback((r: CarteiraItemRow) => r.key, []), pageSize);
+  // No celular, o cartão mostra item, vigência e execução; consumo, GTI e gestor abrem pelo botão (gaveta por item).
+  const [gavetasAbertas, setGavetasAbertas] = useState<ReadonlySet<string>>(() => new Set());
+  const alternarGaveta = (key: string) =>
+    setGavetasAbertas((atual) => {
+      const nova = new Set(atual);
+      if (nova.has(key)) nova.delete(key);
+      else nova.add(key);
+      return nova;
+    });
 
   if (totalItens === 0) {
     return (
@@ -159,6 +169,8 @@ export const ItensPortfolioTable: React.FC<ItensPortfolioTableProps> = ({
               const { arp, item } = row;
               const alocadoUnidade = row.alocadoPorUnidade[unidade] ?? 0;
               const nome = nomeDaLinha?.(row);
+              const gavetaAberta = gavetasAbertas.has(row.key);
+              const naGaveta = gavetaAberta ? undefined : 'hide-below-md';
               return (
                 <tr key={row.key} data-testid={`itens-row-${row.key}`} className="carteira-row-link" onClick={abrirAoClicarNaLinha(() => onSelectItem(row))}>
                   <td data-role="id" style={{ ...carteiraTd, minWidth: '240px', maxWidth: '380px' }}>
@@ -221,12 +233,22 @@ export const ItensPortfolioTable: React.FC<ItensPortfolioTableProps> = ({
                           {unidadeNome ?? 'Unidade'}: <strong>{formatNumber(alocadoUnidade)}</strong> alocado
                         </div>
                       )}
+                      <div className="show-below-md">
+                        <ActionButton
+                          action={gavetaAberta ? 'recolher' : 'expandir'}
+                          label={gavetaAberta ? 'Ocultar consumo, GTI e gestor' : 'Ver consumo, GTI e gestor'}
+                          size="sm"
+                          expanded={gavetaAberta}
+                          onClick={() => alternarGaveta(row.key)}
+                          data-testid={`itens-gaveta-${row.key}`}
+                        />
+                      </div>
                     </div>
                   </td>
-                  <td data-label="Consumo" style={carteiraTdBarra}>
+                  <td data-label="Consumo" className={naGaveta} style={carteiraTdBarra}>
                     <ConsumoBar pct={row.consumoPct} />
                   </td>
-                  <td data-label="GTI" style={carteiraTdBarra}>
+                  <td data-label="GTI" className={naGaveta} style={carteiraTdBarra}>
                     {(() => {
                       const fatias = fatiasDaLinha?.(row);
                       const principal = fatias?.principal?.grupo;
@@ -237,7 +259,7 @@ export const ItensPortfolioTable: React.FC<ItensPortfolioTableProps> = ({
                       );
                     })()}
                   </td>
-                  <td data-label="Gestor" style={{ ...carteiraTd, whiteSpace: 'nowrap' }}>
+                  <td data-label="Gestor" className={naGaveta} style={{ ...carteiraTd, whiteSpace: 'nowrap' }}>
                     {row.gestorNome ? (
                       <CarteiraCellFilter
                         descricao={`gestor ${row.gestorNome}`}

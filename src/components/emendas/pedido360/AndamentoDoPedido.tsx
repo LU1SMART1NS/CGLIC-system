@@ -299,7 +299,7 @@ const Caminho: React.FC<{ m: MesaDoPedido; onAcao: AoAgir }> = ({ m, onAcao }) =
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em',
-                  color: '#94a3b8',
+                  color: 'var(--text-muted)',
                   paddingTop: '0.55rem'
                 }}
               >
@@ -350,7 +350,7 @@ const Caminho: React.FC<{ m: MesaDoPedido; onAcao: AoAgir }> = ({ m, onAcao }) =
                     {r.sei.map((n) => (
                       <NumeroSeiEtiqueta key={n} numero={n} testId={`pedido360-sei-${r.chave}`} />
                     ))}
-                    {r.semSei && <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>sem SEI</span>}
+                    {r.semSei && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>sem SEI</span>}
                     {r.maisSei && (
                       <AppButton
                         size="xs"

@@ -36,6 +36,8 @@ interface Ata360HeaderProps {
   actionItems?: AtaActionItem[];
   linkedContractsCount: number;
   isLoadingSaldos?: boolean;
+  /** O saldo dos itens não carregou: os quadros de saldo dizem "não carregou", não "Sem saldo registrado". */
+  saldoNaoCarregou?: boolean;
   onOpenActions: () => void;
   onOpenItens: () => void;
   onOpenContratos: () => void;
@@ -92,6 +94,7 @@ export const Ata360Header: React.FC<Ata360HeaderProps> = ({
   actionItems = [],
   linkedContractsCount,
   isLoadingSaldos = false,
+  saldoNaoCarregou = false,
   onOpenActions,
   onOpenItens,
   onBack,
@@ -252,7 +255,7 @@ export const Ata360Header: React.FC<Ata360HeaderProps> = ({
             hint={
               temSaldo
                 ? [contratadoHint as string, ...(linkedContractsCount > 0 ? [`${linkedContractsCount} ${linkedContractsCount === 1 ? 'contrato vinculado' : 'contratos vinculados'}`] : [])]
-                : isLoadingSaldos ? 'Carregando saldos' : 'Sem saldo registrado'
+                : isLoadingSaldos ? 'Carregando saldos' : saldoNaoCarregou ? 'não carregou' : 'Sem saldo registrado'
             }
             onClick={onOpenItens}
             testId="ata-health-saldo"
@@ -262,7 +265,7 @@ export const Ata360Header: React.FC<Ata360HeaderProps> = ({
             value={temSaldo || saldos.length > 0 ? `${saldoContratavel.emRisco} de ${saldos.length}` : '—'}
             hint={
               saldos.length === 0
-                ? 'Sem saldo registrado'
+                ? saldoNaoCarregou ? 'não carregou' : isLoadingSaldos ? 'Carregando saldos' : 'Sem saldo registrado'
                 : saldoContratavel.emRisco > 0 && saldoContratavel.pior
                   ? `item ${saldoContratavel.pior.numeroItem} a ${Math.round(saldoContratavel.pior.pct)}% consumido`
                   : `nenhum acima de ${SALDO_RULES.criticoAcimaDePct}% consumido`

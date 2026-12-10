@@ -17,6 +17,7 @@ import {
   voltarEtapaEntrega,
   trocarBeneficiarioEntrega,
   repartirEntregaEntreBeneficiarios,
+  incluirEntregasContrato,
   type EntregaDaLinha,
   type EntregaFiscalizacao,
   type MovimentoEntrega,
@@ -124,7 +125,9 @@ export function useEntregasFiscalizacao(contractKey?: string | null, { enabled =
     queryKey: [...FISCALIZACAO_ENTREGAS_KEY, contractKey ?? 'todas'],
     queryFn: () => fetchEntregasFiscalizacao(contractKey ?? null),
     enabled: enabled && podeVerFiscalizacao(role),
-    staleTime: 60 * 1000
+    // A lista de todos (~4.000 itens, ~5,6 MB) vale 5 min, como o padrão do sistema; a de um contrato, 1 min. As
+    // gravações da Fiscalização invalidam a chave, então o que o próprio usuário grava aparece na hora (10/12/2026).
+    staleTime: contractKey ? 60 * 1000 : 5 * 60 * 1000
   });
 }
 
@@ -150,6 +153,7 @@ export const useVoltarEtapaEntrega = () => useMutacaoDeEntregas(voltarEtapaEntre
 export const useTrocarBeneficiarioEntrega = () => useMutacaoDeEntregas(trocarBeneficiarioEntrega);
 export const useRepartirEntregaEntreBeneficiarios = () => useMutacaoDeEntregas(repartirEntregaEntreBeneficiarios);
 export const useDividirEntrega = () => useMutacaoDeEntregas(dividirEntrega);
+export const useIncluirEntregasContrato = () => useMutacaoDeEntregas(incluirEntregasContrato);
 export const useDefinirResponsavelEntregas = () => useMutacaoDeEntregas(definirResponsavelEntregas);
 export const useEncerrarEntregas = () => useMutacaoDeEntregas(encerrarEntregas);
 export const useRegistrarRecebimentoOrdem = () => useMutacaoDeEntregas(registrarRecebimentoOrdem);

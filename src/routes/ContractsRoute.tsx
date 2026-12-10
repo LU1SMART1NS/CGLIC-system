@@ -53,8 +53,14 @@ export const ContractsRoute: React.FC = () => {
     tentarDeNovo,
     dataUpdatedAt,
     refresh,
-    leituraDaExecucao
+    leituraDaExecucao,
+    pendenciasCarregando,
+    pendenciasComErro,
+    relerPendencias
   } = useContractsPortfolio();
+  // Pendências vêm do painel de cada UASG: enquanto chega ou se falhou, a coluna e o filtro não dizem "nenhuma".
+  const situacaoDasPendencias = pendenciasCarregando ? 'carregando' : pendenciasComErro ? 'nao-carregou' : undefined;
+  const [relendoPendencias, setRelendoPendencias] = useState(false);
   const leiturasDaExecucao = useLeiturasComFalha([leituraDaExecucao]);
   const [execucaoAberta, setExecucaoAberta] = useState<string | null>(null);
   const { role } = useAuth();
@@ -195,6 +201,29 @@ export const ContractsRoute: React.FC = () => {
             />
           )}
 
+          {situacaoDasPendencias === 'nao-carregou' && (
+            <NoticeBar
+              tone="warning"
+              testId="contracts-pendencias-falha"
+              action={
+                <AppButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={relendoPendencias}
+                  onClick={() => {
+                    setRelendoPendencias(true);
+                    void relerPendencias().finally(() => setRelendoPendencias(false));
+                  }}
+                >
+                  {relendoPendencias ? 'Carregando…' : 'Tentar de novo'}
+                </AppButton>
+              }
+            >
+              As pendências dos contratos não carregaram. A coluna Pendências e o filtro "Com pendência" ficam sem dado até a
+              leitura dar certo.
+            </NoticeBar>
+          )}
+
           {alocacoesComErro && <AlocacoesFalhaNotice onRetry={recarregarAlocacoes} isRetrying={recarregandoAlocacoes} />}
 
           <FontesComFalhaAviso
@@ -243,7 +272,7 @@ export const ContractsRoute: React.FC = () => {
             filters={filterState}
             gestores={gestoresDisponiveis}
             unidades={unidades}
-            comPendencia={allRows.filter((r) => temPendencia(r) && matchesStatusFilter(r.faixa, filterState.status, executado(r))).length}
+            comPendencia={situacaoDasPendencias ? undefined : allRows.filter((r) => temPendencia(r) && matchesStatusFilter(r.faixa, filterState.status, executado(r))).length}
             escopoCumprido={allRows.filter((r) => sugerido(r) && matchesStatusFilter(r.faixa, filterState.status, executado(r))).length}
             showGestorFilter={showGestorFilter}
             onChangeFilter={handleFilterChange}
@@ -260,6 +289,7 @@ export const ContractsRoute: React.FC = () => {
             destinoSemGestor={destinoSemGestor}
             onFilter={handleFilterChange}
             onConfirmarExecucao={podeDecidir ? (row) => setExecucaoAberta(row.contractKey) : undefined}
+            situacaoDasPendencias={situacaoDasPendencias}
           />
 
           <ConfirmarExecucaoModal

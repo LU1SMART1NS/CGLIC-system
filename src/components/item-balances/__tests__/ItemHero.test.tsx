@@ -149,7 +149,7 @@ describe('ItemHero — topo do Item da Ata: indicadores e atualização', () => 
     expect(html).toContain('CNPJ 12.345.678/0001-90');
     // Identificadores do item; o que é da ata (modalidade, compra, Id PNCP) fica na Ata 360
     expect(html).toContain('Tipo');
-    expect(html).toContain('Código do item');
+    expect(html).toContain('CATMAT'); // código do item pelo catálogo (migration 334)
     // PDM: só o código, sem o nome
     expect(html).toContain('4321');
     expect(html).not.toContain('Servidor</dd>');
@@ -199,6 +199,14 @@ describe('ItemHero — topo do Item da Ata: indicadores e atualização', () => 
     expect(com).toContain('Atenção');
     const sem = renderToStaticMarkup(<ItemHero {...baseProps} metrics={{ ...baseProps.metrics, notasAVincular: 0 }} />);
     expect(sem).not.toContain('Atenção');
+  });
+
+  it('15a. notas que não carregaram não viram 0; carregando também não', () => {
+    const falha = renderToStaticMarkup(<ItemHero {...baseProps} metrics={{ ...baseProps.metrics, notasAVincular: null }} />);
+    expect(falha).toContain('não carregou');
+    expect(falha).not.toContain('Atenção');
+    const carregando = renderToStaticMarkup(<ItemHero {...baseProps} metrics={{ ...baseProps.metrics, notasAVincular: 0, notasCarregando: true }} />);
+    expect(carregando).toContain('carregando…');
   });
 
   it('15b. gestor de saldo (sem contratos): some "Notas a vincular" e o saldo não leva à aba de contratos', () => {

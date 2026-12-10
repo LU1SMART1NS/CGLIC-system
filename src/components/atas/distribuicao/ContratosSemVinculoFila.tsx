@@ -539,32 +539,35 @@ export const ContratosSemVinculoFila: React.FC<ContratosSemVinculoFilaProps> = (
         ]}
       />
 
-      <CarteiraFilterBar
-        busca={filters.busca}
-        searchPlaceholder="Buscar por contrato, fornecedor, CNPJ, ata, gestor..."
-        onChangeBusca={(v) => setFilter('busca', v)}
-        hasActiveFilters={hasActive}
-        onResetFilters={resetFilters}
-        counter={carteiraCounter(filtradas.length, pendentes.length, hasActive, 'contrato', 'contratos')}
-        testIdPrefix="sem-vinculo"
-      >
-        <CarteiraFilterButton
-          label="Motivo"
-          value={filters.motivo}
-          emptyValue={TODAS}
-          options={(['GESTOR', 'DADO', 'EQUIPE'] as const).map((t) => ({ value: t, label: ROTULO_TIPO_MOTIVO[t], count: contagemMotivo(t) }))}
-          onChange={(v) => setFilter('motivo', v)}
-          testId="sem-vinculo-filter-motivo"
-        />
-        <CarteiraFilterButton
-          label="Gestor da ata"
-          value={filters.gestor}
-          emptyValue={TODAS}
-          options={[...(temAtaSemGestor ? [{ value: SEM_GESTOR_DA_ATA, label: 'Sem gestor' }] : []), ...gestoresDasAtas.map((g) => ({ value: g, label: g }))]}
-          onChange={(v) => setFilter('gestor', v)}
-          testId="sem-vinculo-filter-gestor"
-        />
-      </CarteiraFilterBar>
+      {/* Situação vazia: busca e filtros não teriam o que procurar. */}
+      {universo.length > 0 && (
+        <CarteiraFilterBar
+          busca={filters.busca}
+          searchPlaceholder="Buscar por contrato, fornecedor, CNPJ, ata, gestor..."
+          onChangeBusca={(v) => setFilter('busca', v)}
+          hasActiveFilters={hasActive}
+          onResetFilters={resetFilters}
+          counter={carteiraCounter(filtradas.length, pendentes.length, hasActive, 'contrato', 'contratos')}
+          testIdPrefix="sem-vinculo"
+        >
+          <CarteiraFilterButton
+            label="Motivo"
+            value={filters.motivo}
+            emptyValue={TODAS}
+            options={(['GESTOR', 'DADO', 'EQUIPE'] as const).map((t) => ({ value: t, label: ROTULO_TIPO_MOTIVO[t], count: contagemMotivo(t) }))}
+            onChange={(v) => setFilter('motivo', v)}
+            testId="sem-vinculo-filter-motivo"
+          />
+          <CarteiraFilterButton
+            label="Gestor da ata"
+            value={filters.gestor}
+            emptyValue={TODAS}
+            options={[...(temAtaSemGestor ? [{ value: SEM_GESTOR_DA_ATA, label: 'Sem gestor' }] : []), ...gestoresDasAtas.map((g) => ({ value: g, label: g }))]}
+            onChange={(v) => setFilter('gestor', v)}
+            testId="sem-vinculo-filter-gestor"
+          />
+        </CarteiraFilterBar>
+      )}
 
       {podeAgir && selecionadas.length > 0 && (
         <div
@@ -596,7 +599,14 @@ export const ContratosSemVinculoFila: React.FC<ContratosSemVinculoFilaProps> = (
         </div>
       )}
 
-      {universo.length === 0 ? (
+      {universo.length === 0 && filters.situacao === TODAS ? (
+        // Só restam os "não pertence a ata" que já têm gestor: nada pendente.
+        <EmptyState
+          title="Todos os contratos têm ata vinculada."
+          description={`Os marcados como "${ROTULO_GRUPO.NAO_PERTENCE}" ficam na situação do mesmo nome, no trilho acima.`}
+          testId="sem-vinculo-vazio"
+        />
+      ) : universo.length === 0 ? (
         <EmptyState title="Nenhum contrato nesta situação." description="Escolha outra situação no trilho acima." testId="sem-vinculo-vazio" />
       ) : filtradas.length === 0 ? (
         <CarteiraNoResults title="Nenhum contrato encontrado" description="Nenhum contrato sem vínculo atende aos filtros." onResetFilters={resetFilters} />
@@ -712,7 +722,7 @@ export const ContratosSemVinculoFila: React.FC<ContratosSemVinculoFilaProps> = (
                               Pista parcial: {nomeAta(l, ata, 'ata')} <span style={{ color: '#64748b' }}>({ROTULO_MOTIVO[ata.motivo]})</span>
                             </span>
                           )}
-                          {l.grupo === 'SEM_PISTA' && <span style={{ color: '#94a3b8' }}>Nenhuma ata provável</span>}
+                          {l.grupo === 'SEM_PISTA' && <span style={{ color: 'var(--text-muted)' }}>Nenhuma ata provável</span>}
                           {l.grupo === 'NAO_PERTENCE' && (
                             <span style={{ color: '#64748b' }}>
                               Não pertence a ata

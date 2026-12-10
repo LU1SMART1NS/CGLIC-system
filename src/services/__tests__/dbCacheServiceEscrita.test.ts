@@ -45,6 +45,19 @@ describe('gravação de atas e itens: só o servidor grava', () => {
     expect(cliente.upsert).toHaveBeenCalledTimes(2);
   });
 
+  it('no servidor: o item grava o código do catálogo só quando a fonte o traz', async () => {
+    cliente.ehServidor = true;
+    await cacheArpItemsInDb('00001/2025', '200331', [
+      { ...item, codigoItem: 603545, tipoItem: 'Material' },
+      { ...item, numeroItem: '00002', codigoItem: null, tipoItem: 'Material' }
+    ]);
+    const linhas = cliente.upsert.mock.calls[0][0] as Array<Record<string, unknown>>;
+    expect(linhas.map((l) => [l.numero_item, l.codigo_item, l.tipo_item])).toEqual([
+      ['00001', 603545, 'Material'],
+      ['00002', null, null]
+    ]);
+  });
+
   it('no servidor, erro do banco vira false (a sincronização conta a falha)', async () => {
     cliente.ehServidor = true;
     cliente.upsert.mockResolvedValueOnce({ error: { message: 'boom' } });

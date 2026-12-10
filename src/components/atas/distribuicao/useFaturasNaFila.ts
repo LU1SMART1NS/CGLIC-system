@@ -20,6 +20,6 @@ export function faturasNaFilaPorContrato(rows: PagamentoCarteiraRow[]): Record<s
  * (já em cache). Enquanto carrega ou se falhar, `undefined`: a carga fica sem as faturas, em vez de pela metade.
  */
 export function useFaturasNaFila(): Record<string, number> | undefined {
-  const { rows, isLoading, error } = usePagamentosCarteira();
+  const { rows, isLoading, error } = usePagamentosCarteira({ semTesouro: true });
   return useMemo(() => (isLoading || error ? undefined : faturasNaFilaPorContrato(rows)), [rows, isLoading, error]);
 }

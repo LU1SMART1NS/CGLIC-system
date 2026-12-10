@@ -54,6 +54,10 @@ const FiscalizacaoProgramasPage = lazyComRecarga(() => import('./components/fisc
 const FiscalizacaoPrograma360Page = lazyComRecarga(() => import('./components/fiscalizacao/FiscalizacaoPrograma360Page').then((m) => ({ default: m.FiscalizacaoPrograma360Page })));
 const AjustesProgramasPage = lazyComRecarga(() => import('./components/fiscalizacao/AjustesProgramasPage').then((m) => ({ default: m.AjustesProgramasPage })));
 const FiscalizacaoDistribuicaoPage = lazyComRecarga(() => import('./components/fiscalizacao/FiscalizacaoDistribuicaoPage').then((m) => ({ default: m.FiscalizacaoDistribuicaoPage })));
+const PcaConsultaDfdPage = lazyComRecarga(() => import('./components/pca/PcaConsultaDfdPage').then((m) => ({ default: m.PcaConsultaDfdPage })));
+const PcaInicioPage = lazyComRecarga(() => import('./components/pca/PcaInicioPage').then((m) => ({ default: m.PcaInicioPage })));
+const PcaAreasPage = lazyComRecarga(() => import('./components/pca/PcaAreasPage').then((m) => ({ default: m.PcaAreasPage })));
+const PcaCargasPage = lazyComRecarga(() => import('./components/pca/PcaCargasPage').then((m) => ({ default: m.PcaCargasPage })));
 const EmendasInicioPage = lazyComRecarga(() => import('./components/emendas/EmendasInicioPage').then((m) => ({ default: m.EmendasInicioPage })));
 const EmendasPedidosPage = lazyComRecarga(() => import('./components/emendas/EmendasPedidosPage').then((m) => ({ default: m.EmendasPedidosPage })));
 const EmendasItensEKitsPage = lazyComRecarga(() => import('./components/emendas/EmendasItensEKitsPage').then((m) => ({ default: m.EmendasItensEKitsPage })));
@@ -554,6 +558,39 @@ const AppContent: React.FC = () => {
               element={
                 <RequireRole allowedRoles={['admin', 'gestor_fiscalizacao', 'leitor']}>
                   <FiscalizacaoInicioPage />
+                </RequireRole>
+              }
+            />
+            <Route path="/pca" element={<Navigate to="/pca/inicio" replace />} />
+            <Route
+              path="/pca/inicio"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaInicioPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/pca/areas"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaAreasPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/pca/consulta"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaConsultaDfdPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/pca/cargas"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaCargasPage />
                 </RequireRole>
               }
             />

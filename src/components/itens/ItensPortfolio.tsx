@@ -57,7 +57,7 @@ export const ItensPortfolio: React.FC = () => {
 
   // Fatia de cada GTI do ComprasSUSP no item (migration 139): coluna e filtro "GTI".
   const { fatias: fatiasItens, consulta: fatiasItensQuery } = useFatiasItensGtiLeitura();
-  const { nomes: nomesCurtos, consulta: nomesCurtosQuery } = useNomesCurtosItensLeitura();
+  const { nomes: nomesCurtos, nomesCaep, consulta: nomesCurtosQuery } = useNomesCurtosItensLeitura();
   // Uma fonte que falha não some calada: a carteira mostra o que carregou e a faixa diz o que ficou de fora.
   const leituras = useLeiturasComFalha([
     ...(leiturasDasAtas ?? []),
@@ -182,7 +182,11 @@ export const ItensPortfolio: React.FC = () => {
     [setFilter]
   );
 
-  const exportarCtx = useMemo(() => ({ fatiasDaLinha }), [fatiasDaLinha]);
+  const nomeCaepDaLinha = useCallback(
+    (r: CarteiraItemRow) => nomesCaep.get(chaveItemGti(r.arp.numeroAtaRegistroPreco, r.arp.codigoUnidadeGerenciadora, r.item.numeroItem)),
+    [nomesCaep]
+  );
+  const exportarCtx = useMemo(() => ({ fatiasDaLinha, nomeCaepDaLinha }), [fatiasDaLinha, nomeCaepDaLinha]);
 
   const abrirItem = (row: CarteiraItemRow) =>
     navigateToDetail(buildAtaItemPath(row.arp.numeroAtaRegistroPreco, row.arp.codigoUnidadeGerenciadora, row.item.numeroItem));

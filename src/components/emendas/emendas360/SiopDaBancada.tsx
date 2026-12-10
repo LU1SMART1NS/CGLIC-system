@@ -13,13 +13,13 @@ export const SiopDaBancada: React.FC<{ e: EmendaSiop }> = ({ e }) => {
   const fora = e.foraCompraDireta ?? [];
   const temBloqueio = (e.bloqueadoControle ?? 0) > 0 || (e.bloqueadoProgramacao ?? 0) > 0;
   if (!temBloqueio && fora.length === 0) return null;
-  const celula: React.CSSProperties = { padding: '0.45rem 0.6rem', borderTop: '1px solid var(--color-border)', textAlign: 'right', whiteSpace: 'nowrap', ...carteiraNumero };
+  const celula: React.CSSProperties = { padding: '0.45rem 0.6rem', borderTop: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap', ...carteiraNumero };
   const titulo: React.CSSProperties = { ...celula, textAlign: 'left', whiteSpace: 'normal' };
-  const cab: React.CSSProperties = { ...celula, borderTop: 0, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--color-text-muted)' };
+  const cab: React.CSSProperties = { ...celula, borderTop: 0, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' };
   return (
     <div data-testid="emenda-360-siop-bancada" style={{ display: 'grid', gap: '0.4rem' }}>
       <div style={{ fontWeight: 700 }}>No SIOP, além da compra direta{e.siopLidoEm ? <span style={carteiraDetalhe}> · lido em {dataBR(e.siopLidoEm)}</span> : null}</div>
-      <div style={{ overflowX: 'auto', border: '1px solid var(--color-border)', borderRadius: 8 }}>
+      <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>
         <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 560, fontSize: '0.88rem' }}>
           <thead>
             <tr>

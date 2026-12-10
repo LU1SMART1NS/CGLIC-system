@@ -14,6 +14,7 @@ import {
   lerNumeroDaEmenda,
   numeroDaEmendaEmTexto,
   precoParaEmenda,
+  linhasAtivas,
   rodadaDoPedido
 } from '../../../utils/emendasPedidos';
 import {
@@ -27,7 +28,11 @@ import {
   oficioForaDoPrazo,
   precosQueMudaram,
   precoUnitarioDeHoje,
+  precoUnitarioEmpenhado,
   sobraDaEmendaParaOPedido,
+  type PistasDoPrecoEmpenhado,
+  type PrecoDaNota,
+  type PrecoEmpenhado,
   valorDosItens,
   type LinhaConferida
 } from '../../../utils/emendasConferenciaOficio';
@@ -61,7 +66,11 @@ interface Props {
    * informa o SEI do retificador, ajusta os itens e confirma que a soma bate com ele.
    */
   retificador?: boolean;
+  /** Preço unitário do item na nota de cada linha (migration 336), para o retificador depois do empenho. */
+  precosDaNota?: Map<string, PrecoDaNota>;
 }
+
+const centavosDe = (v: number): number => Math.round(v * 100) / 100;
 
 const valorBR = (v: number) =>
   v.toLocaleString('pt-BR', {
@@ -93,7 +102,8 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
   iniciarDevolvendo = false,
   onSair,
   onNovaMinuta,
-  retificador = false
+  retificador = false,
+  precosDaNota
 }) => {
   const toast = useToast();
   const conferir = useConferirOficio();
@@ -185,17 +195,65 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
   const livre = useMemo(() => livrePorItem(linhas, itens, reservadoFora), [linhas, itens, reservadoFora]);
   // O pedido pelo preço de hoje tem de caber no que sobra da emenda (28/10/2026) e ser o valor do ofício (29/10/2026).
   const valorDosItensDoPedido = valorDosItens(linhas, itens, precos);
+  // Migration 336 (D1, 10/12/2026): o que já foi empenhado vale pelo preço do empenho (nota, minuta ou informado).
+  const [informados, setInformados] = useState<Record<string, { valor: string; sei: string }>>({});
+  // D2: o retificador pode vir pelo preço do empenho ou pelo reajustado; a CAEP decide, item a item, se mantém o valor
+  // do empenho (padrão) ou passa ao preço de hoje. Passar ao preço de hoje = anular a nota e empenhar de novo.
+  const [peloPrecoDeHoje, setPeloPrecoDeHoje] = useState<Set<string>>(
+    () => new Set(linhasAtivas(pedido).filter((l) => l.reempenharPrecoDeHoje).map((l) => l.id))
+  );
+  const escolher = (chave: string, hoje: boolean) =>
+    setPeloPrecoDeHoje((s) => {
+      const n = new Set(s);
+      if (hoje) n.add(chave);
+      else n.delete(chave);
+      return n;
+    });
+  const informadoDaLinha = new Map(
+    Object.entries(informados)
+      .filter(([, v]) => (lerValorBR(v.valor) ?? 0) > 0 && documentoSeiDaEtapaValido(v.sei.replace(/\D/g, '')))
+      .map(([k, v]) => [k, { unitario: lerValorBR(v.valor) as number, sei: v.sei.replace(/\D/g, '') }])
+  );
+  const pistas: PistasDoPrecoEmpenhado = { notaDaLinha: precosDaNota, informadoDaLinha };
+  const empenhadoDaLinha = (l: LinhaConferida) => (depoisDoEmpenho && l.original > 0 && !l.retirada ? precoUnitarioEmpenhado(l, pedido, pistas) : null);
+  const reempenha = (l: LinhaConferida) => peloPrecoDeHoje.has(l.chave) && empenhadoDaLinha(l) != null;
+  /** Valor da linha: a parte empenhada pelo preço do empenho (ou pelo de hoje, se for empenhada de novo) e o resto pelo de hoje. */
+  const valorDaLinhaConferida = (l: LinhaConferida): number | null => {
+    if (l.retirada) return 0;
+    const hojeUn = precoUnitarioDeHoje(l, itens, precos);
+    const emp = empenhadoDaLinha(l);
+    if (!emp || reempenha(l)) return centavosDe(l.quantidade * hojeUn);
+    if (emp.unitario == null) return null;
+    const parteEmpenhada = Math.min(l.quantidade, l.original);
+    return centavosDe(parteEmpenhada * emp.unitario + (l.quantidade - parteEmpenhada) * hojeUn);
+  };
+  const aReempenhar = linhas.filter(reempenha);
+  const semPrecoDoEmpenho = depoisDoEmpenho ? linhas.filter((l) => !l.retirada && valorDaLinhaConferida(l) == null) : [];
+  const valorEmpenhado = depoisDoEmpenho
+    ? centavosDe(
+        linhas.reduce((s, l) => {
+          const emp = empenhadoDaLinha(l);
+          return s + (emp?.unitario != null ? l.original * emp.unitario : 0);
+        }, 0)
+      )
+    : 0;
+  // Diferença dos itens empenhados de novo: o preço de hoje menos o do empenho, na quantidade empenhada.
+  const diferencaDoReempenho = centavosDe(
+    aReempenhar.reduce((s, l) => {
+      const emp = empenhadoDaLinha(l);
+      return s + (emp?.unitario != null ? l.original * (precoUnitarioDeHoje(l, itens, precos) - emp.unitario) : 0);
+    }, 0)
+  );
   // Acréscimos depois do empenho: a quantidade a mais de cada item e os itens novos, pelo preço de hoje.
   const acrescimos = depoisDoEmpenho
     ? linhas
         .filter((l) => !l.retirada && l.quantidade > l.original)
         .map((l) => ({ linha: l, quantidade: l.quantidade - l.original, valor: (l.quantidade - l.original) * precoUnitarioDeHoje(l, itens, precos) }))
     : [];
-  // A soma depois do empenho é o ofício anterior mais os acréscimos (decisão de 29/10/2026: o sistema não tem o preço
-  // de cada item na nota). Antes do empenho, os itens pelo preço de hoje.
-  const total = depoisDoEmpenho
-    ? Math.round(((pedido.oficioValor ?? valorDosItens(linhasParaConferir(pedido), itens, precos)) + acrescimos.reduce((s, a) => s + a.valor, 0)) * 100) / 100
-    : valorDosItensDoPedido;
+  // A soma depois do empenho é a das linhas (migration 336): o empenhado pelo preço do empenho, o que será empenhado de
+  // novo e os acréscimos pelo preço de hoje. Antes era o ofício anterior mais os acréscimos, que não batia com o
+  // empenhado em pedidos antigos. Antes do empenho, os itens pelo preço de hoje.
+  const total = depoisDoEmpenho ? centavosDe(linhas.reduce((s, l) => s + (valorDaLinhaConferida(l) ?? 0), 0)) : valorDosItensDoPedido;
   // Anulação registrada depois do ofício que vale: o valor anterior pode incluir itens que saíram.
   const desdeOOficio = [...(pedido.movimentos ?? [])].reverse().find((m) => m.acao === 'RETIFICADOR')?.data ?? pedido.oficioEm;
   const anuladoDepois = depoisDoEmpenho && (pedido.anulacoes ?? []).some((a) => !desdeOOficio || a.anuladoEm >= desdeOOficio.slice(0, 10));
@@ -293,6 +351,7 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
   if (ficam.length === 0) pendencias.push('pelo menos um item no pedido (se o ofício não pede nenhum, cancele o pedido)');
   if (foraDoSaldo.length) pendencias.push('quantidade dentro do saldo livre da CAEP');
   if (semBeneficiario) pendencias.push(`beneficiário em ${semBeneficiario === 1 ? 'um item' : `${semBeneficiario} itens`} (use "Alterar itens")`);
+  if (semPrecoDoEmpenho.length) pendencias.push(`o preço da nota em ${semPrecoDoEmpenho.length === 1 ? '1 item empenhado' : `${semPrecoDoEmpenho.length} itens empenhados`} (a nota ainda não foi lida)`);
   if (!(total > 0)) pendencias.push('itens com valor (a soma dos itens é o valor do ofício)');
   if (foraDoPrazo) pendencias.push(`ofício dentro do prazo da minuta (${dataBR(pedido.minutaValidaAte)}): gere nova minuta`);
   if (mudaram.length) pendencias.push('o preço da minuta (mudou depois dela): gere nova minuta');
@@ -312,6 +371,7 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
   if (ficam.length === 0) pendenciasDoRetificador.push('pelo menos um item no pedido');
   if (foraDoSaldo.length) pendenciasDoRetificador.push('quantidade dentro do saldo livre da CAEP');
   if (semBeneficiario) pendenciasDoRetificador.push(`beneficiário em ${semBeneficiario === 1 ? 'um item' : `${semBeneficiario} itens`}`);
+  if (semPrecoDoEmpenho.length) pendenciasDoRetificador.push(`o preço da nota em ${semPrecoDoEmpenho.length === 1 ? '1 item empenhado' : `${semPrecoDoEmpenho.length} itens empenhados`} (a nota ainda não foi lida: digite o preço e o SEI da nota)`);
   if (acrescimos.some((a) => a.linha.tipo === 'KIT')) pendenciasDoRetificador.push('kit não aumenta depois do empenho (acrescente os itens da ata)');
 
   const confereRetificador = async () => {
@@ -327,7 +387,16 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
         ajustes,
         linhas: depoisDoEmpenho ? null : linhasParaSalvar(linhas),
         ...(depoisDoEmpenho
-          ? { acrescimos: acrescimos.map((a) => ({ itemKey: a.linha.itemKey!, quantidade: a.quantidade, beneficiarioId: a.linha.beneficiarioId! })) }
+          ? {
+              acrescimos: acrescimos.map((a) => ({ itemKey: a.linha.itemKey!, quantidade: a.quantidade, beneficiarioId: a.linha.beneficiarioId! })),
+              reempenhar: aReempenhar.map((l) => l.id as string),
+              precosDoEmpenho: linhas
+                .filter((l) => empenhadoDaLinha(l)?.unitario != null)
+                .map((l) => {
+                  const e = empenhadoDaLinha(l)!;
+                  return { linhaId: l.id as string, preco: e.unitario as number, fonte: e.fonte, detalhe: e.detalhe };
+                })
+            }
           : {})
       });
       toast.success(
@@ -499,7 +568,7 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
                       <th>Item</th>
                       <th>Beneficiário</th>
                       <th className="conferencia-oficio__n">Quantidade</th>
-                      <th className="conferencia-oficio__n">Preço de hoje</th>
+                      <th className="conferencia-oficio__n">{depoisDoEmpenho ? 'Preço' : 'Preço de hoje'}</th>
                       <th className="conferencia-oficio__n">Total</th>
                       <th />
                     </tr>
@@ -582,8 +651,21 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
                               </span>
                             )}
                           </td>
-                          <td className="conferencia-oficio__n">{formatCurrency(unitario)}</td>
-                          <td className="conferencia-oficio__n">{l.retirada ? '—' : formatCurrency(unitario * l.quantidade)}</td>
+                          <td className="conferencia-oficio__n">
+                            <PrecoDaLinha
+                              linha={l}
+                              hojeUn={unitario}
+                              emp={empenhadoDaLinha(l)}
+                              informado={informados[l.chave]}
+                              onInformar={(v) => setInformados((m) => ({ ...m, [l.chave]: v }))}
+                              mostrarErro={tentou}
+                              peloPrecoDeHoje={peloPrecoDeHoje.has(l.chave)}
+                              onEscolher={(hoje) => escolher(l.chave, hoje)}
+                            />
+                          </td>
+                          <td className="conferencia-oficio__n">
+                            {l.retirada ? '—' : valorDaLinhaConferida(l) == null ? <span className="conferencia-oficio__nota conferencia-oficio__nota--erro">falta o preço</span> : formatCurrency(valorDaLinhaConferida(l) as number)}
+                          </td>
                           <td className="conferencia-oficio__n">
                             {l.retirada ? (
                               <ActionButton action="desfazer" size="xs" onClick={() => mudar(l.chave, (x) => ({ ...x, retirada: false }))} />
@@ -665,10 +747,24 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
 
         <div className="conferencia-oficio__soma">
           <div className="conferencia-oficio__kpi conferencia-oficio__kpi--destaque">
-            <span>{depoisDoEmpenho ? 'Ofício anterior + acréscimos' : `Os itens somam${ajustes.length ? ' (ajustado)' : ''}`}</span>
+            <span>{depoisDoEmpenho ? 'Empenhado + acréscimos' : `Os itens somam${ajustes.length ? ' (ajustado)' : ''}`}</span>
             <b data-testid="conferencia-total">{formatCurrency(total)}</b>
-            <small>{depoisDoEmpenho ? 'acréscimos pelo preço de hoje das atas' : 'pelo preço de hoje das atas'}</small>
+            <small>{depoisDoEmpenho ? (aReempenhar.length ? 'empenhado pela nota · empenhar de novo e acréscimos pelo preço de hoje' : 'empenhado pelo preço da nota · acréscimos pelo preço de hoje') : 'pelo preço de hoje das atas'}</small>
           </div>
+          {depoisDoEmpenho && (
+            <div className="conferencia-oficio__kpi">
+              <span>Empenhado</span>
+              <b>{formatCurrency(valorEmpenhado)}</b>
+              <small>{semPrecoDoEmpenho.length ? `falta o preço de ${semPrecoDoEmpenho.length} ${semPrecoDoEmpenho.length === 1 ? 'item' : 'itens'}` : 'itens já empenhados, pelas notas'}</small>
+            </div>
+          )}
+          {depoisDoEmpenho && aReempenhar.length > 0 && (
+            <div className="conferencia-oficio__kpi" data-testid="retificador-reempenhar">
+              <span>Empenhar de novo</span>
+              <b>{formatCurrency(diferencaDoReempenho)}</b>
+              <small>a mais em {aReempenhar.length === 1 ? '1 item' : `${aReempenhar.length} itens`}: anular a nota e empenhar pelo preço de hoje</small>
+            </div>
+          )}
           {retificador ? (
             <div className="conferencia-oficio__kpi">
               <span>Ofício anterior</span>
@@ -688,6 +784,18 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
             ? 'O retificador tem de pedir exatamente esta soma, centavo a centavo: ela vira o valor do ofício. Confira com o valor escrito nele.'
             : 'O ofício tem de pedir exatamente esta soma, centavo a centavo: ela vira o valor do ofício. Se o parlamentar mudou algum item, ajuste acima; se o valor do ofício é outro, gere nova minuta.'}
         </span>
+        {depoisDoEmpenho && pedido.oficioValor != null && !semPrecoDoEmpenho.length && valorEmpenhado > 0 && Math.abs(pedido.oficioValor - valorEmpenhado) > 0.004 && (
+          <div className="conferencia-oficio__aviso conferencia-oficio__aviso--atencao" role="status" data-testid="retificador-oficio-x-empenhado">
+            O ofício anterior ({formatCurrency(pedido.oficioValor)}) não bate com o empenhado ({formatCurrency(valorEmpenhado)}): {pedido.oficioValor > valorEmpenhado ? `${formatCurrency(pedido.oficioValor - valorEmpenhado)} ficavam presos` : `${formatCurrency(valorEmpenhado - pedido.oficioValor)} faltavam`} na sobra da emenda. Com o retificador, o pedido passa a valer o empenhado mais os acréscimos.
+          </div>
+        )}
+        {depoisDoEmpenho && aReempenhar.length > 0 && (
+          <div className="conferencia-oficio__aviso conferencia-oficio__aviso--atencao" role="status" data-testid="retificador-reempenhar-aviso">
+            {aReempenhar.length === 1 ? '1 item empenhado passa' : `${aReempenhar.length} itens empenhados passam`} ao preço de hoje, como pede o retificador. A regra é
+            anular a nota e empenhar de novo: o pedido fica com o aviso até a anulação. Ao registrá-la, escolha &quot;Anular e empenhar de novo&quot;; os itens voltam
+            ao pedido como complementares, com nova solicitação de empenho.
+          </div>
+        )}
         {anuladoDepois && (
           <div className="conferencia-oficio__aviso conferencia-oficio__aviso--atencao" role="status" data-testid="retificador-anulado-depois">
             Houve anulação de empenho depois do ofício anterior: o valor dele pode incluir itens que saíram do pedido. Confira a soma com o retificador com mais cuidado.
@@ -885,7 +993,8 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
           <>
             <div className="conferencia-oficio__estado">
               <b>
-                {ajustes.length ? (ajustes.length === 1 ? '1 ajuste nos itens' : `${ajustes.length} ajustes nos itens`) : 'Nenhum item mudou'} · soma {formatCurrency(total)}
+                {ajustes.length ? (ajustes.length === 1 ? '1 ajuste nos itens' : `${ajustes.length} ajustes nos itens`) : aReempenhar.length ? '' : 'Nenhum item mudou'}
+                {aReempenhar.length ? `${ajustes.length ? ' · ' : ''}${aReempenhar.length === 1 ? '1 item a empenhar de novo' : `${aReempenhar.length} itens a empenhar de novo`}` : ''} · soma {formatCurrency(total)}
               </b>
               <span className="conferencia-oficio__sub">Nada é gravado até clicar em "Confere".</span>
               {tentou && pendenciasDoRetificador.length > 0 && (
@@ -953,5 +1062,77 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
         )}
       </div>
     </div>
+  );
+};
+
+const NOTA_DA_FONTE: Record<string, (d: string | null) => string> = {
+  NOTA: (d) => `pela nota ${d ?? ''}`.trim(),
+  MINUTA: () => 'pela minuta',
+  INFORMADO: (d) => `informado · SEI ${d ?? ''}`.trim()
+};
+
+/** O preço da linha: o do empenho para o que já foi empenhado (migration 336), o de hoje para o resto. */
+const PrecoDaLinha: React.FC<{
+  linha: LinhaConferida;
+  hojeUn: number;
+  emp: PrecoEmpenhado | null;
+  informado: { valor: string; sei: string } | undefined;
+  onInformar: (v: { valor: string; sei: string }) => void;
+  mostrarErro: boolean;
+  peloPrecoDeHoje: boolean;
+  onEscolher: (hoje: boolean) => void;
+}> = ({ linha, hojeUn, emp, informado, onInformar, mostrarErro, peloPrecoDeHoje, onEscolher }) => {
+  if (!emp) return <>{formatCurrency(hojeUn)}</>;
+  const extra = linha.retirada ? 0 : linha.quantidade - linha.original;
+  if (emp.unitario == null || emp.fonte === 'INFORMADO') {
+    const v = informado ?? { valor: '', sei: '' };
+    return (
+      <span className="conferencia-oficio__informar" data-testid={`retificador-informar-${linha.chave}`}>
+        <AppInput
+          label="Preço na nota"
+          inputMode="decimal"
+          value={v.valor}
+          onChange={(e) => onInformar({ ...v, valor: mascaraValorBR(e.target.value) })}
+          error={mostrarErro && !(lerValorBR(v.valor) ?? 0) ? 'Informe' : undefined}
+        />
+        <AppInput
+          label="SEI da nota"
+          inputMode="numeric"
+          value={v.sei}
+          onChange={(e) => onInformar({ ...v, sei: e.target.value })}
+          error={mostrarErro && !documentoSeiDaEtapaValido(v.sei.replace(/\D/g, '')) ? 'Informe' : undefined}
+        />
+        <span className="conferencia-oficio__nota">nota ainda não lida · hoje {formatCurrency(hojeUn)}</span>
+      </span>
+    );
+  }
+  const diferente = Math.abs(emp.unitario - hojeUn) > 0.004;
+  const origem = NOTA_DA_FONTE[emp.fonte]?.(emp.detalhe) ?? '';
+  if (diferente && peloPrecoDeHoje) {
+    return (
+      <span className="conferencia-oficio__preco" data-testid={`retificador-preco-${linha.chave}`}>
+        <span>{formatCurrency(hojeUn)}</span>
+        <span className="conferencia-oficio__nota conferencia-oficio__nota--hoje">preço de hoje · anular e empenhar de novo</span>
+        <span className="conferencia-oficio__nota">
+          {origem}: {formatCurrency(emp.unitario)}
+        </span>
+        <AppButton size="xs" variant="link" onClick={() => onEscolher(false)}>
+          Manter o valor do empenho
+        </AppButton>
+      </span>
+    );
+  }
+  return (
+    <span className="conferencia-oficio__preco" data-testid={`retificador-preco-${linha.chave}`}>
+      <span>{formatCurrency(emp.unitario)}</span>
+      <span className="conferencia-oficio__nota">{origem}</span>
+      {diferente && <span className="conferencia-oficio__nota conferencia-oficio__nota--hoje">hoje {formatCurrency(hojeUn)}</span>}
+      {extra > 0 && <span className="conferencia-oficio__nota conferencia-oficio__nota--nova">+{formatNumber(extra)} a {formatCurrency(hojeUn)} (hoje)</span>}
+      {diferente && linha.tipo === 'ITEM' && (
+        <AppButton size="xs" variant="link" onClick={() => onEscolher(true)} data-testid={`retificador-usar-hoje-${linha.chave}`}>
+          Usar o preço de hoje
+        </AppButton>
+      )}
+    </span>
   );
 };

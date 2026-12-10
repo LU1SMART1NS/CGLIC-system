@@ -183,3 +183,50 @@ export function passaDoSaldo(l: LinhaConferida, livre: (itemKey: string) => numb
 /** O ofício chegou depois do prazo gravado na minuta (minuta_valida_ate, migration 246)? */
 export const oficioForaDoPrazo = (p: Pick<PedidoEmenda, 'oficioEm' | 'minutaValidaAte'>): boolean =>
   Boolean(p.minutaValidaAte && p.oficioEm && p.oficioEm.slice(0, 10) > p.minutaValidaAte);
+
+/*
+ * Preço do que já foi empenhado (migration 336, protótipo aprovado em 10/12/2026). O preço de hoje só vale para o que
+ * ainda vai ser empenhado; o que já foi empenhado vale pelo preço do empenho (D1), nesta ordem:
+ *   1) NOTA: o preço unitário do item na nota ligada à linha, lido no Portal (v_emenda_linha_preco_nota);
+ *   2) MINUTA: o preço que a minuta guardou (o ofício bate com ela ao centavo);
+ *   3) INFORMADO: a CAEP digita o preço da nota, com o SEI do documento (nota ainda não lida).
+ * Pedido antigo lançado com o sistema já no preço novo cai em 1 ou 3, nunca no preço de hoje.
+ */
+export type FontePrecoEmpenhado = 'NOTA' | 'MINUTA' | 'INFORMADO' | 'INFORMAR';
+
+export interface PrecoEmpenhado {
+  unitario: number | null;
+  fonte: FontePrecoEmpenhado;
+  /** A nota ("2026NE000412") ou o SEI do preço informado. */
+  detalhe: string | null;
+}
+
+export interface PrecoDaNota {
+  nota: string | null;
+  unitario: number;
+}
+
+export interface PistasDoPrecoEmpenhado {
+  /** Preço unitário do item na nota ligada a cada linha (id da linha). */
+  notaDaLinha?: Map<string, PrecoDaNota>;
+  /** Preço digitado pela CAEP na tela, por linha. */
+  informadoDaLinha?: Map<string, { unitario: number; sei: string }>;
+}
+
+/** Preço de uma unidade da linha empenhada. Kit: pela minuta (a nota não diz o preço do kit). */
+export function precoUnitarioEmpenhado(
+  l: ComoLinha & { id: string | null },
+  p: Pick<PedidoEmenda, 'minutaPrecos'>,
+  pistas: PistasDoPrecoEmpenhado
+): PrecoEmpenhado {
+  const nota = l.id && l.tipo === 'ITEM' ? pistas.notaDaLinha?.get(l.id) : undefined;
+  if (nota) return { unitario: nota.unitario, fonte: 'NOTA', detalhe: nota.nota };
+  const itens = itensDaLinha({ ...l, quantidade: 1 });
+  const daMinuta = itens.map((x) => ({ x, preco: p.minutaPrecos?.[x.itemKey] }));
+  if (itens.length && daMinuta.every((m) => typeof m.preco === 'number' && m.preco > 0)) {
+    return { unitario: centavos(daMinuta.reduce((s, m) => s + m.x.quantidade * (m.preco as number), 0)), fonte: 'MINUTA', detalhe: null };
+  }
+  const informado = l.id ? pistas.informadoDaLinha?.get(l.id) : undefined;
+  if (informado) return { unitario: informado.unitario, fonte: 'INFORMADO', detalhe: informado.sei };
+  return { unitario: null, fonte: 'INFORMAR', detalhe: null };
+}

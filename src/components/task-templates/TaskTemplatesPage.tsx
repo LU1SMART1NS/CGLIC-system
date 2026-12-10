@@ -16,6 +16,7 @@ import { Modal } from '../../design-system/components/Modal';
 import { ActionButton } from '../../design-system/components/ActionButton';
 import { AppInput, AppTextarea } from '../../design-system/components/FormFields';
 import { StatusBadge } from '../../design-system/components/StatusBadge';
+import { RowActionsMenu } from '../../design-system/components/RowActionsMenu';
 import { EmptyState } from '../../design-system/components/EmptyState';
 import { SkeletonLoader } from '../../design-system/components/SkeletonLoader';
 import { useConfirm } from '../../design-system/components/ConfirmDialog';
@@ -185,7 +186,7 @@ const MacrotaskEditor: React.FC<{ templateId: string; macro: TaskTemplateMacrota
       {open && (
         <div style={{ padding: '0.75rem 1rem' }}>
           {macro.tarefas.length === 0 ? (
-            <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: '0.35rem 0 0.65rem 0', fontStyle: 'italic' }}>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.35rem 0 0.65rem 0', fontStyle: 'italic' }}>
               Nenhuma tarefa nesta macrotarefa ainda.
             </p>
           ) : (
@@ -541,18 +542,16 @@ const TemplateCard: React.FC<{ template: TaskTemplate; inicialAberto?: boolean }
               <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
                 {template.nome}
               </h3>
-              <StatusBadge
-                variant={template.ativo ? 'success' : 'neutral'}
-                label={template.ativo ? 'Ativo' : 'Inativo'}
-              />
-              {template.origemModelo === 'CCGA' && <StatusBadge variant="info" label="Padrão CCGA" />}
+              {/* Etiqueta só na exceção: quase todos são ativos e do padrão da CCGA. */}
+              {!template.ativo && <StatusBadge variant="neutral" label="Inativo" />}
+              {template.origemModelo !== 'CCGA' && <StatusBadge variant="info" label="Criado aqui" />}
             </div>
             {template.descricao && (
               <p style={{ fontSize: '0.82rem', color: '#64748b', margin: '0.2rem 0 0 0' }}>
                 {template.descricao}
               </p>
             )}
-            <DetalhesModeloLinha template={template} />
+            {expanded && <DetalhesModeloLinha template={template} />}
             <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>
               {template.macrotarefas.length} macrotarefa{template.macrotarefas.length !== 1 ? 's' : ''} • {totalTarefas} tarefa{totalTarefas !== 1 ? 's' : ''} no total
             </div>
@@ -560,47 +559,37 @@ const TemplateCard: React.FC<{ template: TaskTemplate; inicialAberto?: boolean }
         </div>
 
         {!somenteLeitura && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <ActionButton
-            action="editar"
-            type="button"
-            size="sm"
-            onClick={() => setEditing(true)}
-            title="Editar nome e descrição"
+          <RowActionsMenu
+            label={`Ações do modelo ${template.nome}`}
+            testId={`template-acoes-${template.id}`}
+            actions={[
+              { label: 'Editar nome e descrição', onClick: () => setEditing(true) },
+              { label: template.ativo ? 'Desativar' : 'Ativar', onClick: handleToggleAtivo },
+              {
+                label: 'Excluir modelo',
+                danger: true,
+                onClick: async () => {
+                  const ok = await confirm({
+                    title: 'Excluir modelo',
+                    message: `Excluir o modelo "${template.nome}"? ${copy.deleteWarning}`,
+                    confirmLabel: 'Excluir',
+                    tone: 'danger'
+                  });
+                  if (!ok) return;
+                  deleteTemplate.mutate(template.id, {
+                    onError: err => toast.error(`Erro ao excluir modelo: ${err.message || 'Erro desconhecido'}`)
+                  });
+                }
+              }
+            ]}
           />
-          <AppButton
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleToggleAtivo}
-          >
-            {template.ativo ? 'Desativar' : 'Ativar'}
-          </AppButton>
-          <ActionButton
-            action="excluir"
-            iconOnly
-            label={`Excluir modelo ${template.nome}`}
-            onClick={async () => {
-              const ok = await confirm({
-                title: 'Excluir modelo',
-                message: `Excluir o modelo "${template.nome}"? ${copy.deleteWarning}`,
-                confirmLabel: 'Excluir',
-                tone: 'danger'
-              });
-              if (!ok) return;
-              deleteTemplate.mutate(template.id, {
-                onError: err => toast.error(`Erro ao excluir modelo: ${err.message || 'Erro desconhecido'}`)
-              });
-            }}
-          />
-        </div>
         )}
       </div>
 
       {expanded && (
         <div style={{ marginTop: '1.25rem', paddingTop: '1.25rem', borderTop: '1px solid #f1f5f9' }}>
           {template.macrotarefas.length === 0 ? (
-            <p style={{ fontSize: '0.82rem', color: '#94a3b8', fontStyle: 'italic', marginBottom: '1rem' }}>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic', marginBottom: '1rem' }}>
               {copy.emptyMacrotasks}
             </p>
           ) : (

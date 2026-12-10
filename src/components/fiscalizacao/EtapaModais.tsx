@@ -115,7 +115,7 @@ export const AvancarEtapaModal: React.FC<{ entregas: EntregaFiscalizacao[]; /** 
             {opcoes.map((o) => {
               const marcado = etapa === o;
               return (
-                <label key={o} style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', padding: '0.55rem 0.7rem', border: `1px solid ${marcado ? 'var(--primary)' : 'var(--border)'}`, borderRadius: 8, background: marcado ? 'var(--primary-soft, #eef4ff)' : 'var(--bg-card)', cursor: 'pointer' }}>
+                <label key={o} style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', padding: '0.55rem 0.7rem', border: `1px solid ${marcado ? 'var(--primary)' : 'var(--border)'}`, borderRadius: 8, background: marcado ? 'var(--primary-light)' : 'var(--bg-card)', cursor: 'pointer' }}>
                   <input type="radio" name="fisc-avancar-saida" checked={marcado} onChange={() => setEtapa(o)} style={{ accentColor: 'var(--primary)', marginTop: 3, width: 16, height: 16 }} data-testid={`fisc-avancar-${o}`} />
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: 'block', fontWeight: 700, fontSize: '0.88rem' }}>{etapaDef(o).nome}</span>

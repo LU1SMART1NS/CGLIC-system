@@ -254,7 +254,7 @@ export const DistribuicaoItens: React.FC<DistribuicaoItensProps> = ({ linha, can
               <CarteiraPrazoPill faixa={item.faixa} diasRestantes={item.dias} />
               <span style={{ fontSize: '0.78rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
                 {item.urgentes === 0 && item.acompanhar === 0 ? (
-                  <span style={{ color: '#94a3b8' }}>Sem pendências</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Sem pendências</span>
                 ) : (
                   <>
                     {item.urgentes > 0 && (

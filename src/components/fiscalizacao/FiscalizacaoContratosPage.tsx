@@ -50,16 +50,18 @@ const CelulaAgora: React.FC<{ l: LinhaContrato }> = ({ l }) => {
   const x = l.agora;
   if (!x) return <span style={{ ...carteiraDetalhe, marginTop: 0 }}>{l.r.fase === 'FINALIZADO' ? 'fiscalização finalizada' : 'nada pendente'}</span>;
   const etiqueta = l.dias == null ? null : l.dias < 0 ? { texto: `vencido há ${-l.dias} ${l.dias === -1 ? 'dia' : 'dias'}`, tom: 'danger' as const } : l.dias <= 15 ? { texto: l.dias === 0 ? 'vence hoje' : `vence em ${l.dias} ${l.dias === 1 ? 'dia' : 'dias'}`, tom: 'warning' as const } : null;
+  // Com a etiqueta ao lado, o prazo não se repete no fim do título (a Mesa do Contrato 360 usa o título inteiro).
+  const titulo = etiqueta ? x.titulo.replace(/ · (vencido há \d+ dias?|vence hoje)$/, '') : x.titulo;
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '10px minmax(0, 1fr)', gap: '0 0.5rem', alignItems: 'start', minWidth: 260 }}>
       <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', marginTop: '0.35rem', boxSizing: 'border-box', ...(x.tom === 'espera' ? { border: `2px solid ${COR.espera}` } : { background: x.tom === 'vencido' ? COR.vencido : COR.eu }) }} />
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem 0.5rem', fontSize: '0.86rem' }}>
         <span style={{ fontWeight: 700 }}>
           {x.quem && <span style={{ color: '#64748b', fontWeight: 600 }}>{x.quem} · </span>}
-          {x.titulo}
+          {titulo}
         </span>
         {etiqueta && <StatusBadge label={etiqueta.texto} variant={etiqueta.tom} size="sm" dot={false} />}
-        {l.mais > 0 && <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>+{l.mais} {l.mais === 1 ? 'passo' : 'passos'}</span>}
+        {l.mais > 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>+{l.mais} {l.mais === 1 ? 'passo' : 'passos'}</span>}
       </div>
     </div>
   );
@@ -128,11 +130,12 @@ export const FiscalizacaoContratosPage: React.FC = () => {
   const colunas: Column<LinhaContrato>[] = [
     { key: 'contrato', header: 'Contrato', minWidth: '210px', priority: 'primary', sortValue: (l) => chaveDeOrdem(l.c.numero), render: (l) => <CelulaContratoDaLista l={l} hoje={hoje} abrir={(c) => navigate(rotaDoContrato(c))} /> },
     // NUP do processo de acompanhamento contratual (autuação, migration 294) ou "A autuar".
-    { key: 'processo', header: 'Processo SEI', sortValue: (l) => l.c.processoNup ?? '', render: (l) => <CelulaProcesso c={l.c} /> },
+    { key: 'processo', header: 'Processo SEI', priority: 'tertiary', sortValue: (l) => l.c.processoNup ?? '', render: (l) => <CelulaProcesso c={l.c} /> },
     { key: 'passo', header: 'Próximo passo', minWidth: '320px', sortValue: (l) => l.dias ?? 99999, render: (l) => <CelulaAgora l={l} /> },
     { key: 'entrega', header: 'Entrega', sortValue: (l) => pct(l.r.entregues, l.r.acompanhadas), render: (l) => <CelulaAndamento l={l} /> },
-    // Fiscal: texto simples e sempre visível, como a coluna Gestor da Carteira.
-    { key: 'fiscal', header: 'Fiscal', sortValue: (l) => l.c.fiscalNome, render: (l) => <CelulaFiscal c={l.c} /> }
+    // Fiscal: texto simples e sempre visível no computador, como a coluna Gestor da Carteira; no cartão do celular fica
+    // de fora (Processo SEI também), e os dois seguem no Contrato 360.
+    { key: 'fiscal', header: 'Fiscal', priority: 'tertiary', sortValue: (l) => l.c.fiscalNome, render: (l) => <CelulaFiscal c={l.c} /> }
   ];
 
   return (

@@ -16,8 +16,8 @@ import { podeIrNaMinuta, reajusteDoItem, tramiteAteContratoDias, validadeMinutaD
 const borda = '1px solid #000';
 const celula: React.CSSProperties = { border: borda, padding: '0.35rem 0.4rem', textAlign: 'center', verticalAlign: 'middle' };
 const celulaValor: React.CSSProperties = { ...celula, whiteSpace: 'nowrap' };
-const aDefinir: React.CSSProperties = { color: 'var(--color-text-muted, #64748b)' };
-const abaixo: React.CSSProperties = { fontWeight: 400, fontSize: '0.7rem', color: 'var(--color-text-secondary, #334155)' };
+const aDefinir: React.CSSProperties = { color: 'var(--text-muted)' };
+const abaixo: React.CSSProperties = { fontWeight: 400, fontSize: '0.7rem', color: 'var(--text-secondary)' };
 const aviso: React.CSSProperties = {
   fontSize: '0.8rem',
   fontWeight: 600,
@@ -159,7 +159,7 @@ export const QuadroGabinete: React.FC<Props> = ({ autor, linhas, data, minutaVal
       )}
 
       {aba === 'sei' ? (
-        <div style={{ background: '#fff', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 8, padding: '0.9rem', overflowX: 'auto', fontFamily: 'Arial, Helvetica, sans-serif' }} data-testid={`${testId}-sei`}>
+        <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 8, padding: '0.9rem', overflowX: 'auto', fontFamily: 'Arial, Helvetica, sans-serif' }} data-testid={`${testId}-sei`}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem', minWidth: 760 }}>
             <thead>
               <tr>
@@ -230,7 +230,7 @@ export const QuadroGabinete: React.FC<Props> = ({ autor, linhas, data, minutaVal
       )}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary, #334155)' }}>
+        <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
           Total a empenhar <b style={{ color: 'var(--primary)' }}>{brl(quadro.total)}</b>
           {quadro.porGnd.map((g) => ` · ${g.gnd ?? 'sem GND'} ${brl(g.total)}`).join('')}
         </span>

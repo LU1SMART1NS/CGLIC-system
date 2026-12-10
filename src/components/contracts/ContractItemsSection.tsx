@@ -267,7 +267,7 @@ export const ContractItemsSection: React.FC<ContractItemsSectionProps> = ({
                           {rotuloDoVinculo(vinculo)}
                         </CarteiraIdLink>
                       ) : (
-                        <span style={{ color: '#94a3b8' }}>Sem vínculo</span>
+                        <span style={{ color: 'var(--text-muted)' }}>Sem vínculo</span>
                       )}
                     </td>
                   </tr>

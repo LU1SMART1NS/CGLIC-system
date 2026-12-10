@@ -10,7 +10,7 @@
  * Princípio: ausência de mapeamento = ausência de autoridade. Nunca retornar
  * um valor padrão de role aqui — cada entrada precisa ser explícita.
  */
-export type DbRole = 'admin' | 'gestor' | 'leitor' | 'gestor_saldos' | 'gestor_emendas' | 'gestor_fiscalizacao';
+export type DbRole = 'admin' | 'gestor' | 'leitor' | 'gestor_saldos' | 'gestor_emendas' | 'gestor_fiscalizacao' | 'gestor_pca';
 
 const PERFIL_TO_DB_ROLE: Readonly<Record<string, DbRole>> = Object.freeze({
   coordenador: 'admin',
@@ -24,6 +24,8 @@ const PERFIL_TO_DB_ROLE: Readonly<Record<string, DbRole>> = Object.freeze({
   gestor_emendas: 'gestor_emendas',
   // Fiscalização de contratos (migration 259): servidor da SFC/CGLIC, mesmo id do backend.
   gestor_fiscalizacao: 'gestor_fiscalizacao',
+  // Plano de Contratações Anual (migration 333): Setor de Contratações da CGLIC, mesmo id do backend.
+  gestor_pca: 'gestor_pca',
 });
 
 export function mapPerfilToDbRole(perfil: unknown): DbRole | null {

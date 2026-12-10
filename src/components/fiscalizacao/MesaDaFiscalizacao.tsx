@@ -6,7 +6,7 @@ import { RowActionsMenu } from '../../design-system/components/RowActionsMenu';
 import { CarteiraDetailLabel } from '../carteira/CarteiraDetailLabel';
 import { carteiraDetalhe, carteiraNumero } from '../carteira/carteiraStyles';
 import { useAuth } from '../../context/AuthContext';
-import { useEntregasFiscalizacao, useFiscalizacaoDoContrato, usePrazoDeSubstituicao } from '../../hooks/useFiscalizacao';
+import { useEntregasFiscalizacao, useFiscalizacaoDoContrato, useItensDaAtaDoContrato, usePrazoDeSubstituicao } from '../../hooks/useFiscalizacao';
 import type { EntregaFiscalizacao, EtapaEntrega } from '../../services/fiscalizacaoService';
 import { NOME_SFC, autuado, dataBR, ehDoFiscal } from '../../utils/fiscalizacao';
 import { nomeDoItem, prazoDaEntrega, rotuloDoBeneficiario } from '../../utils/fiscalizacaoEntregas';
@@ -29,8 +29,10 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { DataTable } from '../../design-system/components/DataTable';
 import { CelulaItem, CelulaSituacaoDoItem } from './EntregasTabela';
 import { ordemDaSituacao } from '../../utils/fiscalizacaoResumo';
+import { faltamNoContrato, totalQueFalta } from '../../utils/fiscalizacaoIncluir';
+import { IncluirItensModal } from './IncluirItensModal';
 
-type Janela = { tipo: 'etapa' | 'encerrar' | 'recebimento' | 'prorrogar' | 'comissao' | 'cobranca' | 'ocorrencia'; itens: EntregaFiscalizacao[]; inicial?: EtapaEntrega | TipoOcorrencia } | { tipo: 'item'; item: EntregaFiscalizacao } | { tipo: 'processo' } | { tipo: 'sei' } | { tipo: 'quem' } | { tipo: 'prazo' } | { tipo: 'prazoRecebimento' } | { tipo: 'ligar' } | { tipo: 'cadastro' } | null;
+type Janela = { tipo: 'etapa' | 'encerrar' | 'recebimento' | 'prorrogar' | 'comissao' | 'cobranca' | 'ocorrencia'; itens: EntregaFiscalizacao[]; inicial?: EtapaEntrega | TipoOcorrencia } | { tipo: 'item'; item: EntregaFiscalizacao } | { tipo: 'processo' } | { tipo: 'sei' } | { tipo: 'quem' } | { tipo: 'prazo' } | { tipo: 'prazoRecebimento' } | { tipo: 'ligar' } | { tipo: 'cadastro' } | { tipo: 'incluir' } | null;
 
 const chaveDoGrupo = (g: EntregaFiscalizacao[]) => g[0].beneficiarioId ?? `planilha:${g[0].beneficiarioTexto}`;
 /** Acima disto, a lista abre só nos beneficiários com pendência (como o Andamento do Pedido 360). */
@@ -61,6 +63,10 @@ export const MesaDaFiscalizacao: React.FC<{ contractKey: string }> = ({ contract
   const { data: es = [] } = useEntregasFiscalizacao(contractKey);
   const [janela, setJanela] = useState<Janela>(null);
   const { data: prazoSubst } = usePrazoDeSubstituicao(contractKey);
+  const { data: itensDoContrato = [] } = useItensDaAtaDoContrato(contractKey);
+  // Unidades do contrato que a Fiscalização não acompanha (ex.: as que não são de emenda): aviso e "Incluir itens".
+  const faltas = useMemo(() => faltamNoContrato(itensDoContrato, es), [itensDoContrato, es]);
+  const semBeneficiario = totalQueFalta(faltas);
   const coordenador = role === 'admin';
   const podeAgir = Boolean(c && (coordenador || (role === 'gestor_fiscalizacao' && ehDoFiscal(c, user?.id))));
   const { comVoce, comOutros } = useMemo(() => {
@@ -156,7 +162,17 @@ export const MesaDaFiscalizacao: React.FC<{ contractKey: string }> = ({ contract
 
       <section style={bloco} data-testid="fisc-mesa-itens">
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem 1rem' }}>
-          <CarteiraDetailLabel>Onde está cada item · {es.length}</CarteiraDetailLabel>
+          <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem 0.6rem' }}>
+            <CarteiraDetailLabel>Onde está cada item · {es.length}</CarteiraDetailLabel>
+            {semBeneficiario > 0 && (
+              <span style={{ fontSize: '0.8rem', color: 'var(--color-warning-text)' }} data-testid="fisc-mesa-sem-beneficiario">
+                {semBeneficiario === 1 ? '1 un do contrato sem beneficiário' : `${semBeneficiario.toLocaleString('pt-BR')} un do contrato sem beneficiário`}
+              </span>
+            )}
+            {semBeneficiario > 0 && podeAgir && (
+              <AppButton size="xs" variant="link" onClick={() => setJanela({ tipo: 'incluir' })} data-testid="fisc-mesa-incluir">Incluir itens</AppButton>
+            )}
+          </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
             {grupos.length > GRUPOS_SEM_FILTRO && pendentes.length > 0 && (
               <FiltroPendencia soPendentes={soPendentes} pendentes={pendentes.length} todos={grupos.length} onChange={setSoPendentes} />
@@ -235,6 +251,7 @@ export const MesaDaFiscalizacao: React.FC<{ contractKey: string }> = ({ contract
       {janela?.tipo === 'ligar' && <LigarItemDaAtaModal contractKey={c.contractKey} contratoNumero={c.numero} onClose={fechar} />}
       {janela?.tipo === 'cadastro' && <LigarBeneficiarioModal contractKey={c.contractKey} onClose={fechar} />}
       {janela?.tipo === 'quem' && <DefinirFiscalizacaoModal contrato={c} onClose={fechar} />}
+      {janela?.tipo === 'incluir' && <IncluirItensModal contractKey={c.contractKey} contratoNumero={c.numero} faltas={faltas} onClose={fechar} />}
     </div>
   );
 };

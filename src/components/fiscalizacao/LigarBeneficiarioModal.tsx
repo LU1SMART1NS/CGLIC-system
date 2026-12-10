@@ -18,7 +18,7 @@ import { qtdTexto } from '../../utils/fiscalizacaoResumo';
 const MAX_BUSCA = 6;
 
 const OpcaoDoCadastro: React.FC<{ b: BeneficiarioEmenda; marcado: boolean; selo?: 'igual' | 'parecido'; onEscolher: () => void; testId: string }> = ({ b, marcado, selo, onEscolher, testId }) => (
-  <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', padding: '0.55rem 0.7rem', border: `1px solid ${marcado ? 'var(--primary)' : 'var(--border)'}`, borderRadius: 8, background: marcado ? 'var(--primary-soft, #eef4ff)' : 'var(--bg-card)', cursor: 'pointer' }}>
+  <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', padding: '0.55rem 0.7rem', border: `1px solid ${marcado ? 'var(--primary)' : 'var(--border)'}`, borderRadius: 8, background: marcado ? 'var(--primary-light)' : 'var(--bg-card)', cursor: 'pointer' }}>
     <input type="radio" name="fisc-ligar-benef" checked={marcado} onChange={onEscolher} style={{ accentColor: 'var(--primary)', marginTop: 3, width: 16, height: 16 }} data-testid={testId} />
     <span style={{ minWidth: 0, flex: 1 }}>
       <span style={{ display: 'flex', alignItems: 'baseline', gap: '0.35rem', flexWrap: 'wrap' }}>
@@ -128,7 +128,7 @@ export const LigarBeneficiarioModal: React.FC<{ contractKey?: string; foco?: str
         <span style={carteiraDetalhe} data-testid="fisc-ligar-benef-fim">{total ? 'Os nomes que sobraram foram pulados: continuam na lista para depois.' : 'Todos os beneficiários já estão ligados ao cadastro.'}</span>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          <div style={{ padding: '0.65rem 0.8rem', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg-subtle, #f8fafc)' }} data-testid="fisc-ligar-benef-escrito">
+          <div style={{ padding: '0.65rem 0.8rem', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg-page)' }} data-testid="fisc-ligar-benef-escrito">
             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Nome no item</div>
             <div style={{ fontWeight: 700, fontSize: '1rem' }}>{g.texto}{g.uf && <span style={{ color: '#64748b', fontWeight: 600 }}> · {g.uf}</span>}</div>
             <div style={carteiraDetalhe}>

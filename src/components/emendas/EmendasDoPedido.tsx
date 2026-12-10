@@ -14,7 +14,7 @@ import type { PedidoEmenda } from '../../services/emendasService';
 import { LigarEmendaModal } from './LigarEmendaModal';
 import { pedidoEmTexto } from '../../utils/emendasNomeDoPedido';
 
-const linha: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'flex-start', justifyContent: 'space-between', padding: '0.4rem 0.55rem', borderRadius: 6, border: '1px solid var(--color-border, #e2e8f0)' };
+const linha: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'flex-start', justifyContent: 'space-between', padding: '0.4rem 0.55rem', borderRadius: 6, border: '1px solid var(--border)' };
 
 /**
  * Emendas do pedido (migration 211): a conferida com o ofício e as outras que completaram o pedido (a sobra de uma emenda

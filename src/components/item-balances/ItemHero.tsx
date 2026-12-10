@@ -33,7 +33,10 @@ export interface ItemHeroMetrics {
   valorFinanceiroDisponivel: number;
   valorFinanceiroConsumido: number;
   /** Notas dos contratos do item ainda a vincular aos itens, que podem conter este item. */
-  notasAVincular?: number;
+  /** Nulo: as notas não carregaram (o quadro mostra "—" e "não carregou" em vez de 0). */
+  notasAVincular?: number | null;
+  /** As notas ainda estão carregando: o quadro mostra "carregando…" em vez de 0. */
+  notasCarregando?: boolean;
   /** Soma das alocações internas do quantitativo SENASP. */
   /** Nulo: as alocações não carregaram (o quadro mostra "—" em vez de 0). */
   quantidadeAlocada?: number | null;
@@ -113,6 +116,8 @@ export const ItemHero: React.FC<ItemHeroProps> = ({
   const saldoTone: SeverityLevel | undefined =
     status.faixa === 'CRITICO' || status.faixa === 'EXPIRADO' ? 'CRITICA' : status.faixa === 'ATENCAO' ? 'ATENCAO' : undefined;
   const saldoBadge = status.faixa === 'EXPIRADO' ? 'Esgotado' : undefined;
+  const notasNaoCarregaram = metrics.notasAVincular === null;
+  const notasCarregando = !notasNaoCarregaram && !!metrics.notasCarregando;
   const notasAVincular = metrics.notasAVincular ?? 0;
 
   // Alocação interna: o quantitativo SENASP (`itemTotalQty`) menos o que já foi distribuído às unidades internas.
@@ -203,7 +208,7 @@ export const ItemHero: React.FC<ItemHeroProps> = ({
       identifiers={[
         { label: 'Processo', value: formatProcessoSei(arp.processoCompra) || undefined },
         { label: 'Tipo', value: item.tipoItem },
-        { label: 'Código do item', value: item.codigoItem ? String(item.codigoItem) : undefined },
+        { label: /servi/i.test(item.tipoItem || '') ? 'CATSER' : 'CATMAT', value: item.codigoItem ? String(item.codigoItem) : undefined },
         { label: 'Valor unitário', value: Number(item.valorUnitario) > 0 ? formatCurrency(item.valorUnitario) : undefined },
         { label: 'PDM', value: item.codigoPdm ? String(item.codigoPdm) : undefined }
       ]}
@@ -246,10 +251,10 @@ export const ItemHero: React.FC<ItemHeroProps> = ({
           {verContratos && (
           <HealthTile
             label="Notas a vincular"
-            value={String(notasAVincular)}
-            hint="aos itens do contrato"
+            value={notasNaoCarregaram || notasCarregando ? '—' : String(notasAVincular)}
+            hint={notasNaoCarregaram ? 'não carregou' : notasCarregando ? 'carregando…' : 'aos itens do contrato'}
             tooltip="Notas de empenho dos contratos deste item que ainda não foram vinculadas aos itens e podem conter este item"
-            tone={notasAVincular > 0 ? 'ATENCAO' : undefined}
+            tone={!notasNaoCarregaram && !notasCarregando && notasAVincular > 0 ? 'ATENCAO' : undefined}
             onClick={() => onGoTo('contratos')}
             testId="item-health-empenhos"
           />

@@ -145,6 +145,54 @@ async function callRpc<T>(name: string, args: Record<string, unknown>): Promise<
   }
 }
 
+/** Notas do "Do pagamento" no formato das RPCs (abertura e correção do ciclo). */
+function itensParaRpc(itens: CreatePaymentCycleItemInput[]) {
+  return itens.map((i) => ({
+    nota_fiscal: i.notaFiscal,
+    nota_fiscal_sei: i.notaFiscalSei ?? null,
+    atesto_sei: i.atestoSei,
+    empenho_canonical_key: i.empenhoCanonicalKey,
+    subelemento: i.subelemento ?? null,
+    valor_bruto: i.valorBruto,
+    juros_multa: i.jurosMulta ?? 0,
+    glosa: i.glosa ?? 0,
+    desconto: i.desconto ?? 0,
+    justificativa_juros: i.justificativaJuros ?? null
+  }));
+}
+
+/** Correção dos dados do recebimento, com o ciclo em conferência (migration 336). */
+export interface CorrigirRecebimentoInput {
+  cycleKey: string;
+  dataAssinaturaAtesto: string;
+  dataRecebimento: string;
+  dataVencimentoFatura: string;
+  numeroProcessoPagamentoSei: string;
+  itens: CreatePaymentCycleItemInput[];
+  motivo: string;
+  registradoPorNome?: string;
+  prazoConferenciaAte?: string;
+  /** Prazo padrão pela chegada, para o servidor saber se o prazo foi alongado. */
+  prazoPadrao?: string;
+  justificativaPrazo?: string;
+}
+
+export function corrigirRecebimentoCicloRpc(input: CorrigirRecebimentoInput): Promise<{ success: boolean; cycle_key: string; mudou: string[] }> {
+  return callRpc('corrigir_recebimento_ciclo', {
+    p_cycle_key: input.cycleKey,
+    p_data_assinatura_atesto: input.dataAssinaturaAtesto,
+    p_data_recebimento: input.dataRecebimento,
+    p_data_vencimento_fatura: input.dataVencimentoFatura,
+    p_numero_processo_pagamento_sei: input.numeroProcessoPagamentoSei,
+    p_itens: itensParaRpc(input.itens),
+    p_motivo: input.motivo,
+    p_registrado_por_nome: input.registradoPorNome ?? null,
+    p_prazo_conferencia_ate: input.prazoConferenciaAte ?? null,
+    p_prazo_padrao: input.prazoPadrao ?? null,
+    p_justificativa_prazo: input.justificativaPrazo ?? null
+  });
+}
+
 export function createPaymentCycleRpc(input: CreatePaymentCycleInput): Promise<RpcCreatePaymentCycleResult> {
   return callRpc<RpcCreatePaymentCycleResult>('create_payment_cycle_atomic', {
     p_contract_key: input.contractKey,
@@ -152,18 +200,7 @@ export function createPaymentCycleRpc(input: CreatePaymentCycleInput): Promise<R
     p_data_recebimento: input.dataRecebimento,
     p_data_vencimento_fatura: input.dataVencimentoFatura,
     p_numero_processo_pagamento_sei: input.numeroProcessoPagamentoSei,
-    p_itens: input.itens.map((i) => ({
-      nota_fiscal: i.notaFiscal,
-      nota_fiscal_sei: i.notaFiscalSei ?? null,
-      atesto_sei: i.atestoSei,
-      empenho_canonical_key: i.empenhoCanonicalKey,
-      subelemento: i.subelemento ?? null,
-      valor_bruto: i.valorBruto,
-      juros_multa: i.jurosMulta ?? 0,
-      glosa: i.glosa ?? 0,
-      desconto: i.desconto ?? 0,
-      justificativa_juros: i.justificativaJuros ?? null
-    })),
+    p_itens: itensParaRpc(input.itens),
     p_prazo_conferencia_ate: input.prazoConferenciaAte ?? null,
     p_prazo_padrao: input.prazoPadrao ?? null,
     p_justificativa_prazo: input.justificativaPrazo ?? null,
@@ -232,6 +269,19 @@ export function ligarFaturasCicloRpc(input: {
     p_cycle_key: input.cycleKey,
     p_faturas: input.faturas,
     p_justificativa: input.justificativa ?? null,
+    p_registrado_por_nome: input.registradoPorNome ?? null
+  });
+}
+
+/** Voltar etapa: desfaz o último marco do ciclo, com motivo (migration 335). */
+export function voltarEtapaCicloRpc(input: {
+  cycleKey: string;
+  motivo: string;
+  registradoPorNome?: string;
+}): Promise<{ success: boolean; cycle_key: string; status: string; desfeito: string }> {
+  return callRpc('voltar_etapa_ciclo_pagamento', {
+    p_cycle_key: input.cycleKey,
+    p_motivo: input.motivo,
     p_registrado_por_nome: input.registradoPorNome ?? null
   });
 }

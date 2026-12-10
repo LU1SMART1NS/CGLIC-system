@@ -34,7 +34,15 @@ interface GestaoInstrumentosSummaryCardsProps {
   saldosOnly?: boolean;
   /** Gestor de atas e contratos: o saldo dos itens é do gestor de saldo; o card de Atas fica sem as linhas de saldo. */
   semSaldoDosItens?: boolean;
+  /** Painel ainda lendo: os números aparecem como "…" em vez de 0. */
+  carregando?: boolean;
+  /** A fonte "saldo dos itens" não carregou: as linhas de saldo dizem "não carregou" em vez de 0. */
+  saldoNaoCarregou?: boolean;
 }
+
+/** Texto no lugar do número quando a leitura do saldo falhou. */
+export const NAO_CARREGOU = 'não carregou';
+const CARREGANDO = '…';
 
 function formatPercent(part: number, total: number): string {
   if (!total) return '0,0%';
@@ -50,9 +58,20 @@ export const GestaoInstrumentosSummaryCards: React.FC<GestaoInstrumentosSummaryC
   activeCard,
   onSelectCard,
   saldosOnly = false,
-  semSaldoDosItens = false
+  semSaldoDosItens = false,
+  carregando = false,
+  saldoNaoCarregou = false
 }) => {
   const saldoDisponivel = counts.valorVigenteTotal - counts.totalEmpenhado;
+  // Carregando: "…"; saldo que falhou: "não carregou" (nunca 0). `n` é o número já pronto para mostrar.
+  const mostrar = (n: React.ReactNode): React.ReactNode => (carregando ? CARREGANDO : n);
+  const doSaldo = (n: React.ReactNode): React.ReactNode => (carregando ? CARREGANDO : saldoNaoCarregou ? NAO_CARREGOU : n);
+  const tomDoSaldo = (n: number, tom: 'danger' | 'warning') => (carregando || saldoNaoCarregou ? undefined : seHouver(n, tom));
+  const tom = (n: number, t: 'danger' | 'warning') => (carregando ? undefined : seHouver(n, t));
+  // Gestor de Saldo: o cartão de alertas só conta avisos de saldo.
+  const doAlerta = saldosOnly ? doSaldo : mostrar;
+  const tomDoAlerta = saldosOnly ? tomDoSaldo : tom;
+  const alertasNaoCarregaram = saldosOnly && saldoNaoCarregou && !carregando;
 
   return (
     <PainelCartoes>
@@ -60,14 +79,15 @@ export const GestaoInstrumentosSummaryCards: React.FC<GestaoInstrumentosSummaryC
         rotulo="Atas de Registro de Preço (ARP)"
         icone={<Package size={16} />}
         tom="primary"
-        valor={counts.totalAtas}
+        valor={mostrar(counts.totalAtas)}
         unidade="geridas"
         ativo={activeCard === 'ARP'}
         onClick={() => onSelectCard('ARP')}
         testId="instrumentos-card-arp"
-        linhas={semSaldoDosItens ? [] : [
-          { rotulo: `Saldo crítico (>${SALDO_RULES.criticoAcimaDePct}%)`, valor: counts.itensCriticosArp, tom: seHouver(counts.itensCriticosArp, 'danger') },
-          { rotulo: `Saldo em atenção (${SALDO_RULES.atencaoAcimaDePct}–${SALDO_RULES.criticoAcimaDePct}%)`, valor: counts.itensProximosLimiteArp, tom: seHouver(counts.itensProximosLimiteArp, 'warning') }
+        // Gestor de Saldo: o saldo acima de 80% fica só no cartão Alertas de Saldo (o mesmo número não se repete).
+        linhas={semSaldoDosItens || saldosOnly ? [] : [
+          { rotulo: `Saldo crítico (>${SALDO_RULES.criticoAcimaDePct}%)`, valor: doSaldo(counts.itensCriticosArp), tom: tomDoSaldo(counts.itensCriticosArp, 'danger') },
+          { rotulo: `Saldo em atenção (${SALDO_RULES.atencaoAcimaDePct}–${SALDO_RULES.criticoAcimaDePct}%)`, valor: doSaldo(counts.itensProximosLimiteArp), tom: tomDoSaldo(counts.itensProximosLimiteArp, 'warning') }
         ]}
       />
 
@@ -77,15 +97,15 @@ export const GestaoInstrumentosSummaryCards: React.FC<GestaoInstrumentosSummaryC
             rotulo="Contratos Vigentes"
             icone={<FileText size={16} />}
             tom="success"
-            valor={counts.contratosAtivos}
+            valor={mostrar(counts.contratosAtivos)}
             unidade="ativos"
             ativo={activeCard === 'CONTRATOS'}
             onClick={() => onSelectCard('CONTRATOS')}
             testId="instrumentos-card-contratos"
             linhas={[
-              { rotulo: `Em atenção (${VIGENCIA_RULES.faixaCriticoAteDias + 1}–${VIGENCIA_RULES.faixaAtencaoAteDias} dias)`, valor: counts.contratosEmAtencao60a90d, tom: seHouver(counts.contratosEmAtencao60a90d, 'warning') },
-              { rotulo: 'Em prorrogação', valor: counts.contratosEmProrrogacao },
-              { rotulo: `A vencer (≤${VIGENCIA_RULES.faixaCriticoAteDias} dias)`, valor: counts.contratosAVencer30d, tom: seHouver(counts.contratosAVencer30d, 'danger') }
+              { rotulo: `Em atenção (${VIGENCIA_RULES.faixaCriticoAteDias + 1}–${VIGENCIA_RULES.faixaAtencaoAteDias} dias)`, valor: mostrar(counts.contratosEmAtencao60a90d), tom: tom(counts.contratosEmAtencao60a90d, 'warning') },
+              { rotulo: 'Em prorrogação', valor: mostrar(counts.contratosEmProrrogacao) },
+              { rotulo: `A vencer (≤${VIGENCIA_RULES.faixaCriticoAteDias} dias)`, valor: mostrar(counts.contratosAVencer30d), tom: tom(counts.contratosAVencer30d, 'danger') }
             ]}
           />
 
@@ -93,13 +113,13 @@ export const GestaoInstrumentosSummaryCards: React.FC<GestaoInstrumentosSummaryC
             rotulo="Valor Total Global"
             icone={<Coins size={16} />}
             tom="amber"
-            valor={<span style={{ fontSize: '1.35rem' }}>{formatCurrency(counts.valorVigenteTotal)}</span>}
+            valor={<span style={{ fontSize: '1.35rem' }}>{mostrar(formatCurrency(counts.valorVigenteTotal))}</span>}
             ativo={activeCard === 'VALOR'}
             onClick={() => onSelectCard('VALOR')}
             testId="instrumentos-card-valor"
             linhas={[
-              { rotulo: 'Empenho realizado', valor: `${formatCurrency(counts.totalEmpenhado)} (${formatPercent(counts.totalEmpenhado, counts.valorVigenteTotal)})` },
-              { rotulo: 'Saldo disponível', valor: `${formatCurrency(saldoDisponivel)} (${formatPercent(saldoDisponivel, counts.valorVigenteTotal)})` }
+              { rotulo: 'Empenho realizado', valor: mostrar(`${formatCurrency(counts.totalEmpenhado)} (${formatPercent(counts.totalEmpenhado, counts.valorVigenteTotal)})`) },
+              { rotulo: 'Saldo disponível', valor: mostrar(`${formatCurrency(saldoDisponivel)} (${formatPercent(saldoDisponivel, counts.valorVigenteTotal)})`) }
             ]}
           />
         </>
@@ -110,15 +130,15 @@ export const GestaoInstrumentosSummaryCards: React.FC<GestaoInstrumentosSummaryC
         rotulo={saldosOnly ? 'Alertas de Saldo' : 'Alertas Críticos'}
         icone={<AlertTriangle size={16} />}
         tom="danger"
-        valor={counts.criticalCount}
-        unidade={saldosOnly ? 'itens esgotados' : 'itens críticos'}
+        valor={alertasNaoCarregaram ? <span style={{ fontSize: '1rem' }}>{NAO_CARREGOU}</span> : doAlerta(counts.criticalCount)}
+        unidade={alertasNaoCarregaram ? undefined : saldosOnly ? 'itens esgotados' : 'itens críticos'}
         ativo={activeCard === 'ALERTAS'}
         onClick={() => onSelectCard('ALERTAS')}
         testId="instrumentos-card-alertas"
         linhas={[
-          { rotulo: saldosOnly ? 'Pendências de saldo' : 'Pendências totais', valor: counts.totalAlertasAtivos },
-          { rotulo: saldosOnly ? `Urgentes (acima de ${SALDO_RULES.criticoAcimaDePct}%)` : 'Urgentes', valor: counts.urgenteCount, tom: seHouver(counts.urgenteCount, 'warning') },
-          { rotulo: saldosOnly ? `Em atenção (${SALDO_RULES.atencaoAcimaDePct}–${SALDO_RULES.criticoAcimaDePct}%)` : 'Em atenção', valor: counts.atencaoCount }
+          { rotulo: saldosOnly ? 'Pendências de saldo' : 'Pendências totais', valor: doAlerta(counts.totalAlertasAtivos) },
+          { rotulo: saldosOnly ? `Urgentes (acima de ${SALDO_RULES.criticoAcimaDePct}%)` : 'Urgentes', valor: doAlerta(counts.urgenteCount), tom: tomDoAlerta(counts.urgenteCount, 'warning') },
+          { rotulo: saldosOnly ? `Em atenção (${SALDO_RULES.atencaoAcimaDePct}–${SALDO_RULES.criticoAcimaDePct}%)` : 'Em atenção', valor: doAlerta(counts.atencaoCount) }
         ]}
       />
     </PainelCartoes>

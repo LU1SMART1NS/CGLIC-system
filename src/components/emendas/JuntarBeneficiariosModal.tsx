@@ -22,9 +22,9 @@ interface Props {
 }
 
 const opcao = (marcada: boolean): React.CSSProperties => ({
-  border: `2px solid ${marcada ? 'var(--primary, #0c326f)' : 'var(--color-border, #e2e8f0)'}`,
-  background: marcada ? 'var(--color-primary-soft, #e0e7f5)' : 'var(--color-surface, #fff)',
-  color: 'var(--color-text, #0f172a)',
+  border: `2px solid ${marcada ? 'var(--primary, #0c326f)' : 'var(--border)'}`,
+  background: marcada ? 'var(--primary-light)' : 'var(--surface)',
+  color: 'var(--text-main)',
   borderRadius: 8,
   padding: '0.65rem 0.8rem',
   cursor: 'pointer',
@@ -33,7 +33,7 @@ const opcao = (marcada: boolean): React.CSSProperties => ({
   gap: '0.2rem',
   minWidth: 0
 });
-const pequeno: React.CSSProperties = { fontSize: '0.76rem', color: 'var(--color-text-muted, #64748b)', fontWeight: 600 };
+const pequeno: React.CSSProperties = { fontSize: '0.76rem', color: 'var(--text-muted)', fontWeight: 600 };
 
 /** Junta dois cadastros do mesmo beneficiário (migration 166): as linhas passam para o que fica e o outro some. */
 export const JuntarBeneficiariosModal: React.FC<Props> = ({ base, outro, lista, linhasPorBeneficiario, onClose }) => {
@@ -100,7 +100,7 @@ export const JuntarBeneficiariosModal: React.FC<Props> = ({ base, outro, lista, 
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-        <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted, #64748b)' }}>Escolha qual cadastro fica. As indicações das emendas do outro passam para ele e o outro deixa de existir.</span>
+        <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Escolha qual cadastro fica. As indicações das emendas do outro passam para ele e o outro deixa de existir.</span>
         {!outro && (
           <AppSelect label="Juntar com" value={outroId} onChange={(e) => setOutroId(e.target.value)} data-testid="emendas-juntar-outro">
             <option value="">Escolha o outro cadastro</option>
@@ -118,7 +118,7 @@ export const JuntarBeneficiariosModal: React.FC<Props> = ({ base, outro, lista, 
           </div>
         )}
         {fica && sai && (
-          <div style={{ background: 'var(--color-surface-2, #f8fafc)', borderRadius: 8, padding: '0.6rem 0.8rem', fontSize: '0.84rem', lineHeight: 1.5 }} data-testid="emendas-juntar-resumo">
+          <div style={{ background: 'var(--bg-page)', borderRadius: 8, padding: '0.6rem 0.8rem', fontSize: '0.84rem', lineHeight: 1.5 }} data-testid="emendas-juntar-resumo">
             {linhasQueSaem > 0 ? (
               <>
                 {plural(linhasQueSaem, 'indicação passa', 'indicações passam')} para <b>{rotuloBeneficiario(fica)}</b>.{' '}
@@ -128,7 +128,7 @@ export const JuntarBeneficiariosModal: React.FC<Props> = ({ base, outro, lista, 
           </div>
         )}
         {cnpjDiferente && (
-          <div role="alert" style={{ fontSize: '0.8rem', fontWeight: 600, padding: '0.5rem 0.7rem', borderRadius: 6, background: 'var(--color-danger-bg, #fdecea)', color: 'var(--color-danger, #b11b05)' }}>
+          <div role="alert" style={{ fontSize: '0.8rem', fontWeight: 600, padding: '0.5rem 0.7rem', borderRadius: 6, background: 'var(--color-danger-bg, #fdecea)', color: 'var(--color-danger-text)' }}>
             Os dois têm CNPJ diferentes. Confira antes de juntar: podem ser órgãos diferentes.
           </div>
         )}

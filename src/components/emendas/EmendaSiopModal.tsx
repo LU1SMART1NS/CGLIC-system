@@ -217,7 +217,7 @@ export const EmendaSiopModal: React.FC<Props> = ({ emenda, emendas, pedidos, aut
               )}
               {lido && !sugerido && <span style={carteiraDetalhe}>O código {lido.numero.slice(0, 4)} ainda não apareceu em nenhuma emenda ou pedido: escolha o parlamentar uma vez.</span>}
               {autoresEncontrados.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', border: '1px solid var(--color-border, #e2e8f0)', borderRadius: 8, overflow: 'hidden' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
                   {autoresEncontrados.map((a) => (
                     <AppButton
                       key={a.id}

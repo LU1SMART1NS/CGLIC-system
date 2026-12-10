@@ -74,12 +74,15 @@ describe('TaskTemplatesPage genérica (Atas e Contratos)', () => {
     expect(html).toContain('Plano padrão');
     expect(html).toContain('Fase 1');
     expect(html).toContain('Modelos disponíveis');
+    // Modelo fora do padrão da CCGA ganha a etiqueta; "Ativo" não aparece (é o normal).
+    expect(html).toContain('Criado aqui');
+    expect(html).not.toContain('>Ativo<');
   });
 
   it('coordenador vê os botões de criar, editar e excluir', () => {
     const html = render(makeKit(umModelo, 'Contrato'));
     expect(html).toContain('Novo modelo');
-    expect(html).toContain('Excluir modelo Plano padrão');
+    expect(html).toContain('Ações do modelo Plano padrão');
     expect(html).toContain('Excluir tarefa');
     expect(html).toContain('Adicionar Macrotarefa');
     expect(html).not.toContain('Só o coordenador altera os modelos.');
@@ -93,7 +96,7 @@ describe('TaskTemplatesPage genérica (Atas e Contratos)', () => {
     expect(html).toContain('Conferir saldo');
     expect(html).toContain('Só o coordenador altera os modelos.');
     expect(html).not.toContain('Novo modelo');
-    expect(html).not.toContain('Excluir modelo');
+    expect(html).not.toContain('Ações do modelo');
     expect(html).not.toContain('Renomear');
     expect(html).not.toContain('Excluir tarefa');
     expect(html).not.toContain('Adicionar Macrotarefa');
@@ -128,9 +131,10 @@ describe('Modelos da CCGA: ação, regra de prazo e detalhes do módulo', () => 
     auth.role = 'admin';
   });
 
-  it('coordenador vê o selo CCGA, quando entra, a ação, a regra e edita a regra', () => {
+  it('coordenador vê quando entra, a ação, a regra e edita a regra (sem etiqueta: modelo da CCGA ativo é o normal)', () => {
     const html = render(makeKit(ccga, 'Contrato'));
-    expect(html).toContain('Padrão CCGA');
+    expect(html).not.toContain('Criado aqui');
+    expect(html).not.toContain('Inativo');
     expect(html).toContain('180 dias antes do fim da vigência');
     expect(html).toContain('Processo do pregão');
     expect(html).toContain('Orientar');

@@ -6,7 +6,7 @@ import { AppTextarea } from '../../design-system/components/FormFields';
 import { NoticeBar } from '../../design-system/components/NoticeBar';
 
 /**
- * Janela "Voltar etapa", a mesma no pedido de emenda e no item da fiscalização: desfaz só o último passo, diz o que
+ * Janela "Voltar etapa", a mesma no pedido de emenda, no item da fiscalização e no ciclo de pagamento: desfaz só o último passo, diz o que
  * sai e pede o motivo, que fica no histórico. Quem chama decide para onde volta e grava.
  */
 export const VoltarEtapaJanela: React.FC<{

@@ -19,6 +19,7 @@ Regras que valem para o sistema inteiro. Antes de criar um indicador, uma sugest
   - **Gestor de atas e contratos** (`gestor`): cuida das próprias atas e contratos; informa e corrige a quantidade da ata assinada.
   - **Gestor de saldos** (`gestor_saldos`): aloca quantitativo às unidades internas, confirma remanejamentos entre órgãos; não vê o Financeiro nem a Administração.
   - **Gestor de emendas** (`gestor_emendas`): da CAEP; monta kits com os itens alocados à CAEP e cadastra beneficiários; na Carteira só consulta Atas e Itens.
+  - **Gestor de PCA** (`gestor_pca`): do Setor de Contratações; importa o CSV do PCA exportado do PGC, usa a Consulta DFD e liga as áreas do PGC às unidades internas. Vê o Início do PCA e o menu PCA (migration 333). A carga com linha que não pôde ser lida não grava: ela trocaria o PCA inteiro e tiraria itens que continuam no PGC.
   - **Leitor** (`leitor`): só consulta.
 
 ## Atas e itens

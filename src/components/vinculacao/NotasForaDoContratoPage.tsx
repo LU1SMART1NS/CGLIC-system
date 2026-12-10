@@ -177,7 +177,7 @@ export const NotasForaDoContratoPage: React.FC<{ alternador?: React.ReactNode }>
 
   const hasActive = hasActiveCarteiraFilters(SCHEMA, filters) && filters.situacao === SCHEMA.situacao.default;
   const isBusy = consulta.isLoading || carregandoContratos;
-  const colunasDaTabela = 7 + (showGestorFilter ? 1 : 0);
+  const colunasDaTabela = 6 + (showGestorFilter ? 1 : 0);
 
   return (
     <PageContainer style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -266,7 +266,6 @@ export const NotasForaDoContratoPage: React.FC<{ alternador?: React.ReactNode }>
                       <CarteiraSortHeader label="Valor" sortKey="valor" align="right" {...sort} />
                       <CarteiraSortHeader label="Incluir no contrato" sortKey="contrato" {...sort} />
                       {showGestorFilter && <CarteiraSortHeader label="Gestor" sortKey="gestor" {...sort} />}
-                      <th style={carteiraTh}>Na Carteira</th>
                       <th style={{ ...carteiraTh, textAlign: 'right' }}>Ação</th>
                     </tr>
                   </thead>
@@ -284,7 +283,7 @@ export const NotasForaDoContratoPage: React.FC<{ alternador?: React.ReactNode }>
                             data-testid={`vinc-notas-fora-row-${n.numero}`}
                             className="carteira-row-link"
                             onClick={abrirAoClicarNaLinha(alternar)}
-                            style={estaAberta ? { background: 'var(--primary-soft, #e0e7f5)' } : undefined}
+                            style={estaAberta ? { background: 'var(--primary-light)' } : undefined}
                           >
                             <td data-role="id" style={{ ...carteiraTd, minWidth: '140px' }}>
                               <CarteiraIdLink onClick={alternar} label={`Conferir a nota ${n.numero}`} title="Abrir a conferência">
@@ -314,6 +313,20 @@ export const NotasForaDoContratoPage: React.FC<{ alternador?: React.ReactNode }>
                             </td>
                             <td data-label="Valor" style={{ ...carteiraTd, textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 700 }}>{formatCurrency(n.valorEmpenhado)}</td>
                             <td data-label="Incluir no contrato" style={{ ...carteiraTd, whiteSpace: 'nowrap' }}>
+                              {/* "Sem contrato" é o caso comum (a visão já diz): na célula, só as exceções. */}
+                              {tipo === 'ANULADA' ? (
+                                <div style={{ marginBottom: '0.2rem' }}>
+                                  <StatusBadge label="Anulada" variant="neutral" size="sm" dot={false} />
+                                </div>
+                              ) : n.contratoPeloPedido ? (
+                                <div style={{ marginBottom: '0.2rem' }}>
+                                  <StatusBadge label="Pelo pedido" variant="info" size="sm" dot={false} />
+                                </div>
+                              ) : n.pedidoDeOutroFornecedor.length > 0 ? (
+                                <div style={{ marginBottom: '0.2rem' }}>
+                                  <StatusBadge label="Credor ≠ pedido" variant="danger" size="sm" dot={false} />
+                                </div>
+                              ) : null}
                               {k ? (
                                 <strong>{numero(k)}</strong>
                               ) : tipo === 'ANULADA' ? (
@@ -354,24 +367,13 @@ export const NotasForaDoContratoPage: React.FC<{ alternador?: React.ReactNode }>
                                 {gestorDe(n) ?? <span style={{ color: '#94a3b8' }}>—</span>}
                               </td>
                             )}
-                            <td data-label="Na Carteira" style={carteiraTd}>
-                              {tipo === 'ANULADA' ? (
-                                <StatusBadge label="Anulada" variant="neutral" size="sm" dot={false} />
-                              ) : n.contratoPeloPedido ? (
-                                <StatusBadge label={`Pelo pedido · ${numero(n.contratoPeloPedido)}`} variant="info" size="sm" dot={false} />
-                              ) : n.pedidoDeOutroFornecedor.length > 0 ? (
-                                <StatusBadge label="Sem contrato · credor ≠ pedido" variant="danger" size="sm" dot={false} />
-                              ) : (
-                                <StatusBadge label="Sem contrato" variant="warning" size="sm" dot={false} />
-                              )}
-                            </td>
                             <td data-role="action" style={{ ...carteiraTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
                               <ActionButton action={estaAberta ? 'fechar' : 'conferir'} size="sm" expanded={estaAberta} onClick={alternar} data-testid={`vinc-notas-fora-conferir-${n.numero}`} />
                             </td>
                           </tr>
                           {estaAberta && (
                             <tr data-testid={`vinc-notas-fora-detalhe-${n.numero}`}>
-                              <td colSpan={colunasDaTabela} style={{ padding: '0 0.6rem 1rem', background: 'var(--primary-soft, #e0e7f5)', borderBottom: '1px solid var(--border)' }}>
+                              <td colSpan={colunasDaTabela} style={{ padding: '0 0.6rem 1rem', background: 'var(--primary-light)', borderBottom: '1px solid var(--border)' }}>
                                 <PainelDaNota
                                   nota={n}
                                   numero={numero}
@@ -508,7 +510,7 @@ const PainelDaNota: React.FC<{
                       key={c.contractKey}
                       style={{
                         border: `1px solid ${marcado ? 'var(--primary)' : 'var(--border)'}`,
-                        background: marcado ? 'var(--primary-soft, #e0e7f5)' : 'var(--surface, #fff)',
+                        background: marcado ? 'var(--primary-light)' : 'var(--surface, #fff)',
                         borderRadius: '8px',
                         padding: '0.65rem 0.75rem',
                         display: 'flex',
@@ -530,7 +532,7 @@ const PainelDaNota: React.FC<{
                         <ul style={{ margin: '0.3rem 0 0', padding: 0, listStyle: 'none', fontSize: '0.76rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                           {motivosDoContrato(n, c).map((m) => (
                             <li key={m.texto}>
-                              <span aria-hidden="true" style={{ color: m.aFavor ? 'var(--success, #008821)' : undefined, fontWeight: 800 }}>
+                              <span aria-hidden="true" style={{ color: m.aFavor ? 'var(--success)' : undefined, fontWeight: 800 }}>
                                 {m.aFavor ? '✓ ' : '· '}
                               </span>
                               {m.texto}

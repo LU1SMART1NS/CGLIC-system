@@ -13,8 +13,11 @@ export function useContagemEmendasAContratar(): number | null {
   const { role } = useAuth();
   const telaCarregada = useEtapaDoMenu(ETAPA_DO_MENU.emendas);
   const consulta = useEmendasAContratar({ enabled: telaCarregada });
+  // Depende dos dados, não do objeto da consulta (novo a cada render): a conta só é refeita quando a lista muda.
+  const dados = consulta.data;
+  const falhou = naoCarregou(consulta);
   return useMemo(() => {
-    if ((role !== 'admin' && role !== 'gestor') || !consulta.data || naoCarregou(consulta)) return null;
-    return enviosParaContratar(consulta.data, { coordenador: role === 'admin' }).aContratar.length;
-  }, [role, consulta]);
+    if ((role !== 'admin' && role !== 'gestor') || !dados || falhou) return null;
+    return enviosParaContratar(dados, { coordenador: role === 'admin' }).aContratar.length;
+  }, [role, dados, falhou]);
 }

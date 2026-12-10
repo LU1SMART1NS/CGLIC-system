@@ -68,7 +68,8 @@ export interface ArpItemRecord {
   dataVigenciaInicial: string;
   dataVigenciaFinal: string;
   numeroItem: string;
-  codigoItem: number;
+  /** CATMAT/CATSER como o Compras.gov.br publica; nulo quando a fonte não traz (PNCP). */
+  codigoItem: number | null;
   descricaoItem: string;
   tipoItem: string;
   quantidadeHomologadaItem: number;
@@ -119,6 +120,11 @@ export interface UnidadeItemRecord {
   codigoUnidade: string;
   nomeUnidade: string;
   tipoUnidade: string;
+  /**
+   * O órgão não veio na leitura do Compras.gov.br desde esta data e o número é o último conhecido (migration 329).
+   * Só na lista montada pelo sistema; a fonte nunca traz este campo.
+   */
+  ausenteDesde?: string | null;
 }
 
 export interface FilterParams {

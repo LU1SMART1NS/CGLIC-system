@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { PageContainer } from '../../design-system/components/PageContainer';
 import { useSearchParams } from 'react-router-dom';
 import { useManagementDashboard } from '../../hooks/useManagementDashboard';
+import { ROTULO_FONTE_SALDO_ITENS } from '../../services/dashboardService';
 import { useAllContractManagers } from '../../hooks/useAllContractManagers';
 import { ROTULO_GESTORES_ATAS, ROTULO_GESTORES_CONTRATOS, useAssignedManagementScope } from '../../hooks/useAssignedManagementScope';
 import { ROTULO_AVISOS_RESOLVIDOS } from '../../hooks/useAvisosResolvidos';
@@ -32,7 +33,7 @@ import { usePainelCarteira } from '../../hooks/usePainelCarteira';
 import { useUsers } from '../../hooks/useUsers';
 import { podeTerCarteira } from '../../hooks/useGestoresAtivos';
 import { useNavigateWithOrigin } from '../../hooks/useDetailOrigin';
-import { useContagensExtras } from '../vinculacao/contagemExtras';
+import { useContagensExtras, useContagensQueFalharam } from '../vinculacao/contagemExtras';
 import { listarGestores } from '../../utils/escopoDoGestor';
 import { EmptyState } from '../../design-system/components/EmptyState';
 import { PainelFiltros, TODAS_UASGS, TODOS_OS_GESTORES } from './PainelFiltros';
@@ -52,6 +53,7 @@ import { enviosParaContratar } from '../../utils/emendasCcga';
 import { contarFaixas, criticasPorInstrumento, resumoPorGestor, type InstrumentoNoPainel } from './painelResumo';
 import { formatNumber } from '../../utils/format';
 import { ComVoce, type ItemComVoce } from './ComVoce';
+import { useCarteiraNaFrente } from '../layout/useTelaCarregada';
 import { ROTAS_VINCULACAO } from '../vinculacao/vinculacaoConfig';
 
 type TipoFilter = 'TODOS' | 'ARP' | 'CONTRATO';
@@ -130,7 +132,12 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
   const podeFiltrarGestor = role === 'admin' || role === 'leitor';
   const { data: usuarios } = useUsers();
   // Podem ser escolhidos gestores e coordenadores ativos com carteira; consulta e inativos ficam fora.
-  const idsGestoresAtivos = useMemo(() => new Set((usuarios || []).filter(podeTerCarteira).map((u) => u.id)), [usuarios]);
+  // Sem a lista de usuários (a consulta e o gestor de saldo não leem get_system_users), não filtra: um conjunto vazio
+  // tiraria todos os nomes do filtro "Gestor".
+  const idsGestoresAtivos = useMemo(
+    () => (usuarios ? new Set(usuarios.filter(podeTerCarteira).map((u) => u.id)) : undefined),
+    [usuarios]
+  );
   const gestores = useMemo(
     () =>
       listarGestores(
@@ -194,6 +201,8 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
     ...(scope200331.leituras ?? [])
   ]);
   const fontesDoPainel = useMemo(() => dashboards.flatMap((d) => d.readModel?.fontesComFalha ?? []), [dashboards]);
+  // Sem o saldo dos itens, as contagens de saldo dos cartões seriam 0: mostram "não carregou".
+  const saldoNaoCarregou = fontesDoPainel.some((f) => f.rotulo === ROTULO_FONTE_SALDO_ITENS && f.situacao === 'NAO_CARREGOU');
   // Relê só o painel (sem disparar a sincronização com as fontes oficiais, que é pesada).
   const lerPainelDeNovo = useCallback(() => {
     for (const d of dashboards) void d.refetch();
@@ -323,13 +332,13 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
       totalEmpenhado: sum((rm) => rm.financial.totalEmpenhado),
       // Só CRITICA: é o que o clique no card filtra. Urgentes aparecem na linha própria do card.
       criticalCount: allItems.filter((i) => i.severity === 'CRITICA').length,
-      // Gestor de saldo e gestor de atas e contratos: o total do banco soma avisos de todo tipo; conta os da lista.
-      totalAlertasAtivos: saldosOnly || semAvisosDeSaldo ? allItems.length : sum((rm) => rm.attention.totalAlertasAtivos),
+      // Conta os da lista, como o trilho ("Todas"): o total do banco não tem os avisos de pagamento calculados na tela.
+      totalAlertasAtivos: allItems.length,
       urgenteCount,
       atencaoCount
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dashboards, allItems, saldosOnly, semAvisosDeSaldo]);
+  }, [dashboards, allItems]);
 
   const activeCard: GestaoInstrumentosCardId | null = useMemo(() => {
     if (activeTab === 'SALDOS') return 'ARP';
@@ -446,6 +455,7 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
 
   // ---- Gavetas: botões com resumo e uma área aberta por vez -------------------------------------------------------
   const extras = useContagensExtras();
+  const extrasQueFalharam = useContagensQueFalharam();
   // A gaveta Distribuição (ocupação de cada gestor) é só do coordenador, como a Central (decisão de 25/10/2026).
   // Emendas a contratar (migration 248, D1): o gestor vê as atas dele; o coordenador, as sem gestor ou as do gestor escolhido.
   const aContratarConsulta = useEmendasAContratar();
@@ -476,6 +486,7 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
   // "Com você" do coordenador (decisão de 11/11/2026): as decisões que são só dele. O gestor já vê só a carteira dele,
   // e as Pendências são o "com você" dele. Escolhido um gestor, o Painel é o daquele gestor: sem o bloco.
   const comVoceVisivel = role === 'admin' && !gestorNome;
+  useCarteiraNaFrente(comVoceVisivel);
   const qtd = (n: number, um: string, varios: string) => `${formatNumber(n)} ${n === 1 ? um : varios}`;
   const comVoce: ItemComVoce[] = [];
   if (comVoceVisivel && (extras.atasSemGestor ?? 0) > 0) {
@@ -494,9 +505,11 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
   const vencem90Contratos = summaryCounts.contratosEmAtencao60a90d + summaryCounts.contratosAVencer30d;
   const botoesGavetas: PainelBotaoGaveta[] = gavetasDisponiveis.map((id) => {
     if (id === 'situacao') {
-      return saldosOnly
-        ? { id, resumo: `${formatNumber(summaryCounts.itensCriticosArp)} itens acima de 80%`, atencao: summaryCounts.itensCriticosArp > 0 }
-        : { id, resumo: `${formatNumber(vencem90Contratos)} ${vencem90Contratos === 1 ? 'contrato vence' : 'contratos vencem'} em 90 dias`, atencao: vencem90Contratos > 0 };
+      // Gestor de Saldo: o número acima de 80% já está no cartão Alertas de Saldo; o botão diz o que a gaveta mostra.
+      if (saldosOnly) return { id, resumo: 'prazo das atas e consumo dos itens' };
+      // Enquanto o painel lê, "carregando…" em vez de 0.
+      if (isLoading) return { id, resumo: 'carregando…' };
+      return { id, resumo: `${formatNumber(vencem90Contratos)} ${vencem90Contratos === 1 ? 'contrato vence' : 'contratos vencem'} em 90 dias`, atencao: vencem90Contratos > 0 };
     }
     if (id === 'emendasAContratar') {
       const n = emendasAContratar.aContratar.length;
@@ -659,6 +672,8 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
             gavetas={gavetasDisponiveis}
             gavetaAberta={gavetaAberta}
             onToggleGaveta={alternarGaveta}
+            carregando={isLoading}
+            saldoNaoCarregou={saldoNaoCarregou}
           />
         }
         topo={
@@ -669,10 +684,18 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
               onSelectCard={selectCardAndDock}
               saldosOnly={saldosOnly}
               semSaldoDosItens={semAvisosDeSaldo}
+              carregando={isLoading}
+              saldoNaoCarregou={saldoNaoCarregou}
             />
             <PainelBotoesGavetas botoes={botoesGavetas} aberta={gavetaAberta} onToggle={alternarGaveta} />
             {comVoceVisivel && (
-              <ComVoce itens={comVoce} testId="instrumentos-com-voce" carregando={extras.atasSemGestor === null || extras.gestorDiferente === null || extras.contratosAta === null} />
+              <ComVoce
+                itens={comVoce}
+                testId="instrumentos-com-voce"
+                carregando={(['atasSemGestor', 'gestorDiferente', 'contratosAta'] as const).some((c) => extras[c] === null && !extrasQueFalharam[c])}
+                naoCarregou={(['atasSemGestor', 'gestorDiferente', 'contratosAta'] as const).some((c) => extrasQueFalharam[c])}
+                onTentar={tentarDeNovo}
+              />
             )}
             <SectionHeader
               title="Pendências da carteira"
@@ -682,7 +705,7 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
             />
           </>
         }
-        trilho={saldosOnly ? undefined : <GestaoInstrumentosCategoryTabs counts={tabCounts} active={activeTab} onSelect={selectTabAndDock} />}
+        trilho={saldosOnly ? undefined : <GestaoInstrumentosCategoryTabs counts={tabCounts} active={activeTab} onSelect={selectTabAndDock} carregando={isLoading} />}
       >
         {gaveta}
         <div style={{
@@ -720,6 +743,7 @@ export const GestaoInstrumentosDashboard: React.FC = () => {
             onResetFilters={handleResetFilters}
             onResolver={resolucao.abrir}
             podeResolverAlvo={resolucao.podeResolverAlvo}
+            pendenciasIncompletas={fontesComFalha.some((f) => f.situacao === 'NAO_CARREGOU')}
           />
         )}
       </PainelComFaixa>
