@@ -64,7 +64,7 @@ export const PcaConsultaDfdPage: React.FC = () => {
     setDigitado(n);
     mudar({ dfd: n });
   };
-  const abrirDfd = (n: string) => { setDigitado(n); setErroDfd(undefined); mudar({ dfd: n }); };
+  const abrirDfd = (d: DfdDoPca) => { setDigitado(d.numeroDfd); setErroDfd(undefined); mudar({ dfd: d.numeroDfd, area: d.area }); };
 
   const areas = useMemo(() => [...new Set((dfdsQ.data ?? []).map((d) => d.area))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [dfdsQ.data]);
   const dfds = useMemo(() => (dfdsQ.data ?? []).filter((d) => !area || d.area === area), [dfdsQ.data, area]);
@@ -73,22 +73,22 @@ export const PcaConsultaDfdPage: React.FC = () => {
     <PageContainer style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <PageHeader
         title="Consulta DFD"
-        subtitle="Em que contratação do PCA entrou cada item de um DFD."
+        subtitle="Escolha a área requisitante e o DFD: a resposta mostra em que contratação do PCA entrou cada item."
         hint="Os dados vêm do CSV do PCA exportado do PGC (PCA › Cargas). No PGC, a numeração dos itens recomeça entre material e serviço: um DFD pode ter o item 1 de material e o item 1 de serviço."
         icon={<Search size={26} color="var(--primary)" aria-hidden="true" />}
         actions={<HeaderRefreshAction onRefresh={() => Promise.all([dfdsQ.refetch(), dfd ? itensQ.refetch() : Promise.resolve()])} isRefreshing={dfdsQ.isFetching || itensQ.isFetching} lastUpdated={dfdsQ.dataUpdatedAt || null} dataTestId="pca-consulta-atualizar" tooltipTitle="Recarregar o PCA" />}
       />
 
       <form onSubmit={consultar} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.75rem', alignItems: 'end' }} data-testid="pca-consulta-filtros">
-        <AppSelect label="UASG" value={uasg} onChange={(e) => mudar({ uasg: e.target.value, area: null, dfd: null })} data-testid="pca-consulta-uasg">
-          {UASGS_CGLIC.map((u) => <option key={u} value={u}>{u}</option>)}
-        </AppSelect>
         <AppSelect label="Área requisitante" value={area} onChange={(e) => mudar({ area: e.target.value || null })} data-testid="pca-consulta-area">
-          <option value="">Todas</option>
+          <option value="">Todas as áreas</option>
           {areas.map((a) => <option key={a} value={a}>{a}</option>)}
         </AppSelect>
         <AppInput label="DFD (número/ano)" placeholder="121/2026" value={digitado} error={erroDfd} inputMode="numeric"
           onChange={(e) => setDigitado(e.target.value)} data-testid="pca-consulta-dfd" />
+        <AppSelect label="UASG" value={uasg} onChange={(e) => mudar({ uasg: e.target.value, area: null, dfd: null })} data-testid="pca-consulta-uasg">
+          {UASGS_CGLIC.map((u) => <option key={u} value={u}>{u}</option>)}
+        </AppSelect>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           <AppButton type="submit" variant="primary" icon={<Search size={16} aria-hidden="true" />} data-testid="pca-consulta-buscar">Consultar</AppButton>
           {dfd && <AppButton type="button" variant="ghost" onClick={() => { setDigitado(''); mudar({ dfd: null }); }} data-testid="pca-consulta-limpar">Ver todos os DFDs</AppButton>}
@@ -96,13 +96,13 @@ export const PcaConsultaDfdPage: React.FC = () => {
       </form>
 
       {dfd
-        ? <ResultadoDoDfd dfd={dfd} uasg={uasg} q={itensQ} />
+        ? <ResultadoDoDfd dfd={dfd} uasg={uasg} area={area} q={itensQ} trocarArea={(a) => mudar({ area: a })} />
         : <ListaDeDfds dfds={dfds} q={dfdsQ} abrir={abrirDfd} />}
     </PageContainer>
   );
 };
 
-const ListaDeDfds: React.FC<{ dfds: DfdDoPca[]; q: ReturnType<typeof usePcaDfdsDaUasg>; abrir: (n: string) => void }> = ({ dfds, q, abrir }) => {
+const ListaDeDfds: React.FC<{ dfds: DfdDoPca[]; q: ReturnType<typeof usePcaDfdsDaUasg>; abrir: (d: DfdDoPca) => void }> = ({ dfds, q, abrir }) => {
   const colunas: Column<DfdDoPca>[] = [
     { key: 'dfd', header: 'DFD', priority: 'primary', sortValue: (d) => d.dfdAno * 1e6 + d.dfdNumero, sortFirstDir: 'desc', render: (d) => <b>{d.numeroDfd}</b> },
     { key: 'area', header: 'Área requisitante', minWidth: '200px', sortValue: (d) => d.area, render: (d) => <>{d.area}{d.prioridade && <div style={fraco}>Prioridade {d.prioridade.toLowerCase()}</div>}</> },
@@ -124,12 +124,14 @@ const ListaDeDfds: React.FC<{ dfds: DfdDoPca[]; q: ReturnType<typeof usePcaDfdsD
       emptyDescription="Os DFDs entram pela carga do CSV do PCA exportado do PGC, em PCA › Cargas."
     >
       <DataTable<DfdDoPca> testId="pca-consulta-dfds-tabela" className="data-table-container--flush" data={dfds}
-        keyExtractor={(d) => `${d.numeroDfd}|${d.anoPca}|${d.area}`} columns={colunas} rowOpen={(d) => () => abrir(d.numeroDfd)} />
+        keyExtractor={(d) => `${d.numeroDfd}|${d.anoPca}|${d.area}`} columns={colunas} rowOpen={(d) => () => abrir(d)} />
     </AdminListShell>
   );
 };
 
-const ResultadoDoDfd: React.FC<{ dfd: string; uasg: string; q: ReturnType<typeof usePcaItensDoDfd> }> = ({ dfd, uasg, q }) => {
+interface ResultadoProps { dfd: string; uasg: string; area: string; q: ReturnType<typeof usePcaItensDoDfd>; trocarArea: (area: string | null) => void }
+
+const ResultadoDoDfd: React.FC<ResultadoProps> = ({ dfd, uasg, area, q, trocarArea }) => {
   const itens = useMemo(() => q.data ?? [], [q.data]);
   const grupos = useMemo(() => agruparPorContratacao(itens), [itens]);
   const comContratacao = grupos.filter((g) => g.numero !== SEM_CONTRATACAO);
@@ -163,6 +165,14 @@ const ResultadoDoDfd: React.FC<{ dfd: string; uasg: string; q: ReturnType<typeof
   if (itens.length === 0) {
     return <EmptyState title={`O DFD ${dfd} não está no PCA carregado da UASG ${uasg}.`}
       description="Confira o número e o ano do DFD. Se ele foi aprovado depois da última carga, importe de novo o CSV do PCA em PCA › Cargas." />;
+  }
+  // No PGC o número do DFD é único na UASG; a área escolhida tem de ser a do DFD.
+  if (area && !areas.includes(area)) {
+    return <EmptyState title={`O DFD ${dfd} não é da área ${area}.`}
+      description={`No PCA carregado da UASG ${uasg}, ele é da área ${areas.join(' e ')}.`}
+      action={<div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+        {areas.map((a) => <AppButton key={a} variant="outline" onClick={() => trocarArea(a)} data-testid="pca-consulta-trocar-area">Ver na área {a}</AppButton>)}
+      </div>} />;
   }
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }} data-testid="pca-consulta-resultado">

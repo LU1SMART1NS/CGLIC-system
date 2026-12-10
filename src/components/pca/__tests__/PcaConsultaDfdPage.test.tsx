@@ -52,6 +52,23 @@ describe('PcaConsultaDfdPage', () => {
     expect(agruparPorContratacao(itensDoDfd('121/2026')).map((g) => g.numero)).toEqual(['23/2027', '64/2027']);
   });
 
+  it('a busca é pela área requisitante: com a área do DFD mostra os itens; com outra, diz de que área ele é', () => {
+    vi.mocked(usePcaItensDoDfd).mockReturnValue(leitura(itensDoDfd('121/2026')) as never);
+    const certa = render('/pca/consulta?area=DIRETORIA%20DO%20SISTEMA%20%C3%9ANICO%20DE%20SEGURAN%C3%87A%20P%C3%9ABLICA&dfd=121/2026');
+    expect(certa).toContain('data-testid="pca-consulta-resultado"');
+    const errada = render('/pca/consulta?area=DIRETORIA%20DE%20ENSINO&dfd=121/2026');
+    expect(errada).not.toContain('data-testid="pca-consulta-resultado"');
+    expect(errada).toContain('O DFD 121/2026 não é da área DIRETORIA DE ENSINO.');
+    expect(errada).toContain('Ver na área DIRETORIA DO SISTEMA ÚNICO DE SEGURANÇA PÚBLICA');
+  });
+
+  it('a Área requisitante vem antes do DFD e da UASG no formulário', () => {
+    const html = render('/pca/consulta');
+    const pos = (id: string) => html.indexOf(`data-testid="${id}"`);
+    expect(pos('pca-consulta-area')).toBeLessThan(pos('pca-consulta-dfd'));
+    expect(pos('pca-consulta-dfd')).toBeLessThan(pos('pca-consulta-uasg'));
+  });
+
   it('DFD fora do PCA carregado: diz onde atualizar', () => {
     vi.mocked(usePcaItensDoDfd).mockReturnValue(leitura([]) as never);
     expect(render('/pca/consulta?dfd=999/2026')).toContain('O DFD 999/2026 não está no PCA carregado da UASG 200331.');
