@@ -17,7 +17,7 @@ Cada regra traz a sua base: o dispositivo legal, a tela do PGC ([fontes/pgc-tela
 | Relatório de riscos | a partir de julho do ano de execução, no mínimo bimestral, ao menos em julho, setembro e novembro | art. 19, § 1º | Lembrete e geração do relatório |
 | Não realizadas | fim do ano de execução | art. 19, § 3º | Lista de contratações a justificar e reprojetar |
 
-O calendário interno proposto no manual (envio interno até 28/2, devolução de 1º a 20/3) cabe dentro desses limites e deve ser parametrizável por ciclo.
+O calendário interno do manual (envio interno até 28/2, devolução de 1º a 20/3, reenvio até 1º/4) cabe dentro desses limites e deve ser parametrizável por ciclo. UASG do PCA: 200331.
 
 **Regra do PGC:** a data pretendida de conclusão define o PCA do DFD. Ano corrente: PCA em execução. Ano seguinte: PCA em elaboração (pgc-telas, seção 6).
 
@@ -26,9 +26,9 @@ O calendário interno proposto no manual (envio interno até 28/2, devolução d
 | Papel (Decreto, art. 2º) | Perfil no PGC | Na SENASP |
 |---|---|---|
 | Requisitante | PAC-REQUI (área requisitante) | Diretorias da SENASP |
-| Área técnica | PAC-TIC para TIC; nos demais casos, a própria área | A definir |
+| Área técnica | PAC-TIC para TIC; nos demais casos, a própria área | A própria área; TIC passa antes pela CGLIC (2025-3118) |
 | Setor de contratações | PAC-UNCOMP (unidade de compras): analisa, devolve e aprova itens | CGLIC |
-| Autoridade competente | PAC-AUTOR: aprova, reprova e devolve | A definir após a MP 1.405/2026 |
+| Autoridade competente | PAC-AUTOR: aprova, reprova e devolve | Direção da DGFNSP |
 
 Os nomes dos perfis vêm das perguntas frequentes do PGC; o manual da Saúde usa PCA-REQUI, PCA-UNCOMP e PCA-AUTOR. Um usuário tem um só perfil por UASG, e a tramitação ocorre só dentro da mesma UASG.
 
@@ -111,7 +111,7 @@ Medição no PCA 2027 da UASG 200331 (CSV exportado do PGC): 758 itens, 129 DFDs
 
 ## 6. Prioridade e complexidade
 
-**Prioridade** (Portaria 405/2020, art. 13): relevância (governo 3, ministerial 2, setorial 1) + urgência (urgente 2, sem urgência 1) + tendência (imediato 3, no exercício 2, longo prazo 1). Soma de 3 a 8. Faixas propostas: 7–8 Alta, 5–6 Média, 3–4 Baixa.
+**Prioridade** (Portaria 405/2020, art. 13): relevância (governo 3, ministerial 2, setorial 1) + urgência (urgente 2, sem urgência 1) + tendência (imediato 3, no exercício 2, longo prazo 1). Soma de 3 a 8. Faixas adotadas no manual: 7–8 Alta, 5–6 Média, 3–4 Baixa.
 
 **Complexidade** (art. 12, lida por analogia à Lei 14.133): alta, média ou baixa. As demandas de alta complexidade devem ser encaminhadas à CGLIC no primeiro semestre (art. 13, par. único). Serve ao calendário de contratação (Decreto, art. 11, III).
 
@@ -150,7 +150,7 @@ Datas de publicação observadas: PCA 2025 em 05/07/2024, PCA 2026 em 30/10/2025
 
 ## 10. Lacunas
 
-1. Estrutura do Ministério da Segurança Pública e posição da SENASP; vigência do ComprasSusp.
+1. Estrutura do Ministério da Segurança Pública e posição da SENASP (o manual mantém por ora a estrutura atual: autoridade competente na Direção da DGFNSP, UASG 200331); vigência do ComprasSusp.
 2. Norma interna de PCA sob a Lei 14.133 (a Portaria 405/2020 está em revisão) e calendários internos de 2023 em diante.
 3. Significado de `statusContratacaoExecucao` e de `codigoCategoriaArtefato`.
 4. O que acontece com o DFD depois de "Devolvido" e como aparecem a consolidação e a aprovação no PGC atual: os materiais oficiais lidos cobrem só a fase de demanda.

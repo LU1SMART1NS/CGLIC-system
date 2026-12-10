@@ -1,12 +1,12 @@
 # Manual do Plano de Contratações Anual (PCA) da SENASP
 
-**Minuta para discussão, 10/12/2026.** Adaptação do *Manual de PCA: planejamento, fluxos e cronogramas* do Ministério da Saúde (1ª ed., 2026) à Secretaria Nacional de Segurança Pública e às UASGs 200330 e 200331, operadas pela CGLIC.
+**Minuta para discussão, 10/12/2026.** Adaptação do *Manual de PCA: planejamento, fluxos e cronogramas* do Ministério da Saúde (1ª ed., 2026) à Secretaria Nacional de Segurança Pública. O PCA da SENASP é elaborado na UASG 200331, operada pela CGLIC.
 
 O texto se apoia no Decreto nº 10.947/2022, na Lei nº 13.675/2018 (SUSP), na Lei nº 13.756/2018 (FNSP), na Portaria MJSP nº 669/2020 (ComprasSusp) e na Portaria MJSP nº 405/2020 (governança das contratações). A transcrição literal das normas está em [fontes/legislacao.md](fontes/legislacao.md).
 
-Os trechos marcados **[a definir]** dependem de decisão da SENASP. Os trechos marcados **[proposta]** são sugestões desta minuta e ainda não têm aprovação.
+Os trechos marcados **[a definir]** ainda dependem de decisão da SENASP.
 
-> **Mudança institucional em curso.** A Medida Provisória nº 1.405, de 3/12/2026, criou o **Ministério da Segurança Pública** e transformou o Ministério da Justiça e Segurança Pública em Ministério da Justiça. A coordenação do SUSP e a gestão do FNSP passaram para a nova pasta (art. 45-A, VII, da Lei nº 14.600/2023 e art. 2º, § 1º, da Lei nº 13.756/2018, na redação da MP). O art. 5º da MP prevê um arranjo colaborativo entre os dois ministérios para as atividades de planejamento, serviços gerais e material. Enquanto a estrutura regimental da nova pasta não for publicada, este manual chama as normas pelo nome com que foram editadas ("Portaria MJSP") e trata como **[a definir]** a autoridade competente, o CNPJ e as UASGs do PCA a partir de 2027.
+> **Mudança institucional em curso.** A Medida Provisória nº 1.405, de 3/12/2026, criou o **Ministério da Segurança Pública** e transformou o Ministério da Justiça e Segurança Pública em Ministério da Justiça. A coordenação do SUSP e a gestão do FNSP passaram para a nova pasta (art. 45-A, VII, da Lei nº 14.600/2023 e art. 2º, § 1º, da Lei nº 13.756/2018, na redação da MP). O art. 5º da MP prevê um arranjo colaborativo entre os dois ministérios para as atividades de planejamento, serviços gerais e material. Por ora, este manual mantém a estrutura atual: chama as normas pelo nome com que foram editadas ("Portaria MJSP"), adota a Direção da DGFNSP como autoridade competente e a UASG 200331 como UASG do PCA. O texto será revisto quando a estrutura regimental da nova pasta for publicada.
 
 ---
 
@@ -78,7 +78,7 @@ O sigilo merece atenção na SENASP: parte das contratações de inteligência e
 | Lei nº 13.756/2018 e Decreto nº 9.609/2018 | Fundo Nacional de Segurança Pública | Finalidades e vedações dos recursos (art. 5º), execução direta pela União (art. 6º), SENASP como gestora (Decreto, art. 8º) |
 | Portaria MJSP nº 669/2020 | ComprasSusp | Escritório ComprasSusp na CGLIC, consolidação das demandas do SUSP, Cadernos de Referência e Plano Anual de Atividades |
 | Portaria MJSP nº 405/2020 | Governança das contratações do Ministério | Conteúdo mínimo das demandas (art. 14), metodologia de prioridade (art. 13) e complexidade (art. 12), contratação compartilhada (arts. 8º e 9º), alteração do plano (art. 18) |
-| Portaria MJSP nº 665/2024 | Delegação de competências | Aprovação do PCA delegada ao Secretário-Executivo (art. 1º, IV) |
+| Portaria MJSP nº 665/2024 | Delegação de competências | Aprovação do PCA e do PCCom do Ministério delegada ao Secretário-Executivo (art. 1º, IV); referência para a estrutura de delegação |
 | MP nº 1.405/2026 | Cria o Ministério da Segurança Pública | Nova vinculação da SENASP, do SUSP e do FNSP |
 | Orientação SEGES nº 35 | Estimativa preliminar do valor | Procedimento simplificado para o valor do DFD |
 
@@ -93,9 +93,9 @@ O Decreto define os papéis (art. 2º). Na SENASP, eles ficam assim:
 | Papel no Decreto | Na SENASP | O que faz |
 |---|---|---|
 | Requisitante (art. 2º, II) | Diretorias e coordenações-gerais da SENASP. No PCA 2027: DFNSP, DSUSP, DIOPI, DEP, DGFNSP e DGI | Identifica a necessidade, preenche e envia o DFD no PGC, corrige o DFD devolvido |
-| Área técnica (art. 2º, III, e art. 9º) | A própria área requisitante, quando tem conhecimento técnico do objeto, ou a área designada para o tema (TIC, por exemplo) **[a definir]** | Analisa e complementa o DFD, compila demandas da mesma natureza |
+| Área técnica (art. 2º, III, e art. 9º) | A própria área requisitante, quando tem conhecimento técnico do objeto. Para demandas de TIC, a área requisitante entra em contato com a CGLIC (2025-3118) antes de criar o DFD | Analisa e complementa o DFD, compila demandas da mesma natureza |
 | Setor de contratações (art. 2º, VI) | CGLIC, que também abriga o Escritório ComprasSusp (Portaria nº 669/2020, art. 4º, § 1º) | Analisa os DFDs enviados, devolve os que precisam de ajuste, agrega demandas, consolida o PCA, elabora o calendário de contratação, acompanha a execução e emite o relatório de riscos |
-| Autoridade competente (art. 2º, I) | **[a definir na nova estrutura]**. Até a MP 1.405/2026, a aprovação do PCA do Ministério estava delegada ao Secretário-Executivo (Portaria nº 665/2024, art. 1º, IV) | Aprova, reprova ou devolve itens do PCA no PGC; aprova revisões e alterações |
+| Autoridade competente (art. 2º, I) | Direção da DGFNSP | Aprova, reprova ou devolve itens do PCA no PGC; aprova revisões e alterações |
 
 **Perfis no PGC.** O PGC separa o módulo "Demandas (DFD)", de quem cria o DFD, do módulo de gestão do PCA, onde a CGLIC analisa e devolve. Os responsáveis incluídos no DFD tornam-se editores dele. A área requisitante deve indicar **pelo menos dois responsáveis**, para que o DFD não fique sem editor em caso de mudança de lotação.
 
@@ -116,9 +116,9 @@ O Decreto define os papéis (art. 2º). Na SENASP, eles ficam assim:
 | Alteração no ano de execução | a qualquer tempo, com justificativa aprovada | art. 16 |
 | Relatório de riscos | a partir de julho do ano de execução, no mínimo bimestral, apresentado ao menos em julho, setembro e novembro | art. 19 |
 
-### 5.2 Calendário interno da SENASP **[proposta]**
+### 5.2 Calendário interno da SENASP
 
-O Decreto fixa só os limites finais. Para que a CGLIC tenha tempo de analisar e devolver os DFDs antes de 1º de abril, esta minuta propõe:
+O Decreto fixa só os limites finais. Para que a CGLIC tenha tempo de analisar e devolver os DFDs antes de 1º de abril, a SENASP adota este calendário:
 
 | Período | Etapa | Responsável |
 |---|---|---|
@@ -127,9 +127,9 @@ O Decreto fixa só os limites finais. Para que a CGLIC tenha tempo de analisar e
 | 1º a 20 de março | Análise e devolução dos DFDs com ajustes | CGLIC |
 | até 1º de abril | Reenvio dos DFDs corrigidos (prazo do Decreto) | Áreas requisitantes |
 | 2 a 30 de abril | Agregação, consolidação, calendário de contratação | CGLIC |
-| 1º a 15 de maio | Aprovação | Autoridade competente |
+| 1º a 15 de maio | Aprovação | Direção da DGFNSP |
 
-A data de envio interno deve ser aprovada pela autoridade competente e divulgada às áreas no início de cada ano. **[a definir]**
+No início de cada ano, a CGLIC divulga às áreas as datas do ciclo, ajustadas ao calendário do exercício.
 
 ### 5.3 A data do DFD define o PCA
 
@@ -137,7 +137,7 @@ No PGC, a data pretendida para a conclusão da contratação decide em qual plan
 
 ## 6. Integração com o orçamento, o FNSP e o planejamento da segurança pública
 
-**Orçamento.** O PCA subsidia as leis orçamentárias (Decreto, art. 5º, III) e é revisto duas vezes: quando a proposta orçamentária vai ao Congresso e quando a LOA é publicada (art. 15). O PGC permite registrar a disponibilidade orçamentária da UASG e distribuí-la entre as áreas requisitantes; o sistema não bloqueia demanda acima do valor distribuído, mas mostra o saldo. **[proposta: a CGLIC registra no PGC a estimativa orçamentária de cada área no início do ciclo, para que o saldo negativo apareça já na elaboração.]**
+**Orçamento.** O PCA subsidia as leis orçamentárias (Decreto, art. 5º, III) e é revisto duas vezes: quando a proposta orçamentária vai ao Congresso e quando a LOA é publicada (art. 15). O PGC permite registrar a disponibilidade orçamentária da UASG e distribuí-la entre as áreas requisitantes; o sistema não bloqueia demanda acima do valor distribuído, mas mostra o saldo. A CGLIC registra no PGC a estimativa orçamentária de cada área no início do ciclo, para que o saldo negativo apareça já na elaboração.
 
 **FNSP.** Grande parte das contratações da SENASP usa recursos do Fundo Nacional de Segurança Pública. A área requisitante deve verificar, já no DFD, se o objeto se enquadra numa das finalidades do art. 5º da Lei nº 13.756/2018, por exemplo:
 
@@ -161,7 +161,7 @@ Escolha a área na lista cadastrada no PGC para a UASG. Se a área não aparecer
 
 ### 7.2 UASG
 
-A SENASP tem duas UASGs operadas pela CGLIC, a 200330 e a 200331. O PGC funciona por UASG: o DFD criado numa UASG só tramita dentro dela. **[a definir: critério para o DFD ir a uma ou outra UASG.]** No PCA 2027 publicado, todos os itens da SENASP estavam na 200331.
+O PCA da SENASP é elaborado na **UASG 200331**. Todo DFD deve ser criado nela. O PGC funciona por UASG: o DFD criado em outra UASG não tramita para a 200331 e não entra no PCA da SENASP.
 
 ### 7.3 Data pretendida para a conclusão (art. 8º, V)
 
@@ -194,7 +194,7 @@ O Decreto manda classificar a prioridade em baixa, média ou alta "de acordo com
 | Urgência: necessidade em relação ao tempo | urgente 2 · sem urgência 1 |
 | Tendência: agravamento se a demanda não for atendida | imediato 3 · no exercício planejado 2 · a longo prazo 1 |
 
-A soma vai de 3 a 8. **[proposta]** Para registrar no PGC:
+A soma vai de 3 a 8. Para registrar no PGC:
 
 | Soma | Prioridade no PGC |
 |---|---|
@@ -259,7 +259,7 @@ Indique pelo menos dois servidores. Eles passam a ser editores do DFD. Se todos 
 ### 7.11 Antes de criar o DFD
 
 - **Bens de uso comum e de consumo administrativo:** verificar se já existe contratação centralizada no Ministério ou ata vigente que atenda.
-- **TIC:** seguir o fluxo da área de TIC competente antes de criar o DFD. **[a definir na nova estrutura]**
+- **TIC:** entrar em contato com a CGLIC (2025-3118) antes de criar o DFD, para alinhar a demanda e o enquadramento.
 - **Equipamentos de segurança pública com Caderno de Referência:** usar a especificação do CRSusp.
 - **Objeto já registrado em ata da SENASP com saldo:** avaliar a adesão ou o uso da ata antes de pedir nova contratação.
 
@@ -269,7 +269,7 @@ A SENASP planeja contratações que vão além das suas necessidades internas. A
 
 Consequências para o PCA:
 
-1. **As demandas consolidadas do SUSP entram no PCA da SENASP** como contratações da UASG gerenciadora. A área requisitante dessas demandas é a diretoria finalística que articula com os entes **[a definir: DSUSP, DGFNSP ou outra]**, e o DFD deve indicar que se trata de registro de preços nacional.
+1. **As demandas consolidadas do SUSP entram no PCA da SENASP** como contratações da UASG 200331. A área requisitante dessas demandas é a diretoria finalística que articula com os entes **[a definir: DSUSP, DGFNSP ou outra]**, e o DFD deve indicar que se trata de registro de preços nacional.
 2. **O Plano Anual de Atividades (PAA) do ComprasSusp** tem o PCA como referência (art. 13) e deve ser coerente com ele.
 3. **Os Cadernos de Referência (CRSusp)** padronizam a especificação dos objetos e devem orientar a escolha do item do catálogo.
 4. A identificação de demandas dos entes **não obriga** o Ministério a comprar (art. 15). O PCA registra a intenção de contratar, sujeita ao orçamento.
@@ -297,7 +297,7 @@ A CGLIC devolve o DFD quando encontrar uma destas situações:
 | Objeto que já tem ata vigente com saldo ou contratação compartilhada prevista | Decreto, art. 5º, I e IV; Portaria nº 405/2020, art. 9º, § 5º |
 | Área ou UASG errada | Decreto, art. 8º, VIII |
 
-A devolução exige um despacho em texto, que a área lê no acompanhamento do DFD. **[proposta]** O despacho deve indicar o critério, o que corrigir e o prazo de reenvio. Exemplo:
+A devolução exige um despacho em texto, que a área lê no acompanhamento do DFD. O despacho deve indicar o critério, o que corrigir e o prazo de reenvio. Exemplo:
 
 > DFD devolvido para ajuste. Os itens 1 a 3 estão registrados apenas na classe 7110, e a justificativa lista cadeiras, mesas e gaveteiros. Inclua cada item no nível do item CATMAT, com quantidade e valor unitário, e retire a lista da justificativa. Itens frequentes desta classe em outros órgãos: PDM 313 (cadeira de escritório), 321 (mesa de escritório), 336 (gaveteiro móvel). Reenvie até 1º de abril.
 
@@ -385,10 +385,8 @@ Se o DFD já estiver associado a ETP, TR ou mapa de riscos, a área precisa desa
 
 ## 14. Pendências desta minuta
 
-1. **Estrutura após a MP nº 1.405/2026:** posição da SENASP no Ministério da Segurança Pública, autoridade competente para aprovar o PCA, CNPJ e UASGs do PCA de 2027 em diante, e o arranjo colaborativo com o Ministério da Justiça (art. 5º da MP).
+1. **Revisão após a MP nº 1.405/2026:** quando a estrutura do Ministério da Segurança Pública for publicada, rever a autoridade competente, o CNPJ e a UASG do PCA e o arranjo colaborativo com o Ministério da Justiça (art. 5º da MP).
 2. **Vigência do ComprasSusp:** confirmar se o Escritório ComprasSusp segue ativo e vinculado à CGLIC depois das reestruturações.
 3. **Norma interna:** a Portaria nº 405/2020 está em revisão. Esta minuta pode servir de base para a parte de PCA da nova norma, ou ser aprovada como orientação da SENASP.
-4. **Critério de UASG** (200330 ou 200331) para cada tipo de demanda.
-5. **Calendário interno** da seção 5.2 e faixas de prioridade da seção 7.5.
-6. **Procedimento para contratações sigilosas** e para demandas de TIC.
-7. **Área requisitante** das demandas consolidadas do SUSP.
+4. **Procedimento para contratações sigilosas.**
+5. **Área requisitante** das demandas consolidadas do SUSP.
