@@ -12,16 +12,15 @@ import type { DfdDoPca, ItemDoDfd } from '../../services/pcaService';
 import type { NivelDoItem } from '../../utils/pcaCsv';
 import { numeroComAno } from '../../utils/pcaCsv';
 import { agruparPorContratacao, SEM_CONTRATACAO } from '../../utils/pcaConsulta';
-import { UASGS_CGLIC } from '../../config/unidadesGestoras';
+import { UASGS_CGLIC, UASG_DO_PCA } from '../../config/unidadesGestoras';
 import { formatCurrency, formatNumber } from '../../utils/format';
 import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 
-const UASG_PADRAO = '200331';
-
 const NIVEL: Record<NivelDoItem, { label: string; variant: StatusBadgeVariant }> = {
-  ITEM: { label: 'Item', variant: 'success' },
+  // Padrão de cores das situações: item detalhado é o normal (neutro); PDM e classe são aviso (amarelo).
+  ITEM: { label: 'Item', variant: 'neutral' },
   PDM: { label: 'PDM', variant: 'warning' },
-  CLASSE: { label: 'Classe', variant: 'danger' }
+  CLASSE: { label: 'Classe', variant: 'warning' }
 };
 
 const fraco: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)' };
@@ -33,12 +32,12 @@ const descricaoDoItem = (i: ItemDoDfd) => {
 };
 
 /**
- * PCA › Consulta DFD (migration 331): escolhida a UASG e informado o DFD (número/ano), mostra em que contratação do PCA
+ * PCA › Consulta DFD (migration 333): escolhida a UASG e informado o DFD (número/ano), mostra em que contratação do PCA
  * cada item do DFD entrou. Os dados vêm do CSV exportado do PGC (PCA › Cargas); o PGC é a fonte, aqui só se lê.
  */
 export const PcaConsultaDfdPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
-  const uasg = UASGS_CGLIC.includes(params.get('uasg') ?? '') ? (params.get('uasg') as string) : UASG_PADRAO;
+  const uasg = UASGS_CGLIC.includes(params.get('uasg') ?? '') ? (params.get('uasg') as string) : UASG_DO_PCA;
   const area = params.get('area') ?? '';
   const dfd = numeroComAno(params.get('dfd') ?? undefined);
   const [digitado, setDigitado] = useState(params.get('dfd') ?? '');
@@ -67,6 +66,7 @@ export const PcaConsultaDfdPage: React.FC = () => {
   const abrirDfd = (d: DfdDoPca) => { setDigitado(d.numeroDfd); setErroDfd(undefined); mudar({ dfd: d.numeroDfd, area: d.area }); };
 
   const areas = useMemo(() => [...new Set((dfdsQ.data ?? []).map((d) => d.area))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [dfdsQ.data]);
+  const siglaDaArea = useMemo(() => new Map((dfdsQ.data ?? []).filter((d) => d.siglaArea).map((d) => [d.area, d.siglaArea as string])), [dfdsQ.data]);
   const dfds = useMemo(() => (dfdsQ.data ?? []).filter((d) => !area || d.area === area), [dfdsQ.data, area]);
 
   return (
@@ -82,7 +82,7 @@ export const PcaConsultaDfdPage: React.FC = () => {
       <form onSubmit={consultar} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.75rem', alignItems: 'end' }} data-testid="pca-consulta-filtros">
         <AppSelect label="Área requisitante" value={area} onChange={(e) => mudar({ area: e.target.value || null })} data-testid="pca-consulta-area">
           <option value="">Todas as áreas</option>
-          {areas.map((a) => <option key={a} value={a}>{a}</option>)}
+          {areas.map((a) => <option key={a} value={a}>{siglaDaArea.has(a) ? `${siglaDaArea.get(a)} · ${a}` : a}</option>)}
         </AppSelect>
         <AppInput label="DFD (número/ano)" placeholder="121/2026" value={digitado} error={erroDfd} inputMode="numeric"
           onChange={(e) => setDigitado(e.target.value)} data-testid="pca-consulta-dfd" />
@@ -105,7 +105,7 @@ export const PcaConsultaDfdPage: React.FC = () => {
 const ListaDeDfds: React.FC<{ dfds: DfdDoPca[]; q: ReturnType<typeof usePcaDfdsDaUasg>; abrir: (d: DfdDoPca) => void }> = ({ dfds, q, abrir }) => {
   const colunas: Column<DfdDoPca>[] = [
     { key: 'dfd', header: 'DFD', priority: 'primary', sortValue: (d) => d.dfdAno * 1e6 + d.dfdNumero, sortFirstDir: 'desc', render: (d) => <b>{d.numeroDfd}</b> },
-    { key: 'area', header: 'Área requisitante', minWidth: '200px', sortValue: (d) => d.area, render: (d) => <>{d.area}{d.prioridade && <div style={fraco}>Prioridade {d.prioridade.toLowerCase()}</div>}</> },
+    { key: 'area', header: 'Área requisitante', minWidth: '200px', sortValue: (d) => d.area, render: (d) => <>{d.siglaArea ? <><b>{d.siglaArea}</b><div style={fraco}>{d.area}</div></> : d.area}{d.prioridade && <div style={fraco}>Prioridade {d.prioridade.toLowerCase()}</div>}</> },
     { key: 'pca', header: 'PCA', align: 'right', sortValue: (d) => d.anoPca, render: (d) => d.anoPca },
     { key: 'itens', header: 'Itens', align: 'right', sortValue: (d) => d.itens, sortFirstDir: 'desc', render: (d) => <>{d.itens}{d.itensGenericos > 0 && <div style={fraco}>{d.itensGenericos} genérico{d.itensGenericos === 1 ? '' : 's'}</div>}</> },
     { key: 'contratacoes', header: 'Contratações', align: 'right', sortValue: (d) => d.contratacoes, sortFirstDir: 'desc', render: (d) => <>{d.contratacoes}{d.itensSemContratacao > 0 && <div style={fraco}>{d.itensSemContratacao} sem contratação</div>}</> },
@@ -157,7 +157,7 @@ const ResultadoDoDfd: React.FC<ResultadoProps> = ({ dfd, uasg, area, q, trocarAr
     { key: 'valor', header: 'Valor', align: 'right', hideBelow: 'md', sortValue: (i) => i.valorTotal ?? 0, sortFirstDir: 'desc', render: (i) => formatCurrency(i.valorTotal) },
     { key: 'contratacao', header: 'Contratação', minWidth: '220px', sortValue: (i) => i.numeroContratacao ?? 'zzz', render: (i) => i.numeroContratacao
       ? <><b>{i.numeroContratacao}</b>{i.tituloContratacao && <div style={fraco}>{i.tituloContratacao}</div>}</>
-      : <StatusBadge label="Sem contratação" variant="danger" size="sm" dot={false} /> }
+      : <StatusBadge label="Sem contratação" variant="neutral" size="sm" dot={false} /> }
   ];
 
   if (q.isLoading) return <AdminListShell testId="pca-consulta-itens" isLoading isError={false} isEmpty={false}><span /></AdminListShell>;

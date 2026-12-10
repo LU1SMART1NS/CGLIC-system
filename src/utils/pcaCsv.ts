@@ -1,6 +1,6 @@
 /**
  * Leitura do CSV "exportar PCA" do PGC (Compras.gov.br): 25 colunas, separador ';', Latin-1 (aceita também UTF-8).
- * Função pura: roda no navegador antes de gravar e nos testes. A gravação é da RPC importar_carga_pca (migration 331).
+ * Função pura: roda no navegador antes de gravar e nos testes. A gravação é da RPC importar_carga_pca (migration 333).
  *
  * Regras observadas no PCA 2027 da UASG 200331 (docs/pca/base-de-conhecimento.md):
  * - o CSV não traz o ano do PCA: ele vem da data de conclusão do DFD (a data define o PCA) ou do número da contratação;

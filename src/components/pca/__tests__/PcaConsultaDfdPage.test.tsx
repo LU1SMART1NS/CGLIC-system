@@ -10,7 +10,7 @@ import { usePcaDfdsDaUasg, usePcaItensDoDfd } from '../../../hooks/usePca';
 import { PcaConsultaDfdPage } from '../PcaConsultaDfdPage';
 
 /**
- * Consulta DFD (migration 331) com as linhas reais do CSV do PCA 2027 (amostra em utils/__tests__/fixtures): o DFD
+ * Consulta DFD (migration 333) com as linhas reais do CSV do PCA 2027 (amostra em utils/__tests__/fixtures): o DFD
  * 159/2026 foi distribuído em três contratações e o 121/2026 tem o item 1 de material e o item 1 de serviço.
  */
 const modFs = 'node:fs';
@@ -20,7 +20,7 @@ const contratacao = new Map(carga.contratacoes.map((c) => [c.numero, c]));
 const itensDoDfd = (dfd: string): ItemDoDfd[] => carga.itens.filter((i) => i.numeroDfd === dfd).map((i) => {
   const c = i.numeroContratacao ? contratacao.get(i.numeroContratacao) : undefined;
   return {
-    ...i, anoPca: carga.anoPca, tituloContratacao: c?.titulo ?? null, statusContratacao: c?.status ?? null,
+    ...i, anoPca: carga.anoPca, siglaArea: null, tituloContratacao: c?.titulo ?? null, statusContratacao: c?.status ?? null,
     situacaoExecucao: c?.situacaoExecucao ?? null, carregadoEm: '2026-12-10T12:00:00Z'
   };
 });
@@ -28,8 +28,8 @@ const leitura = (data: unknown) => ({ data, isLoading: false, isError: false, is
 const render = (url: string) => renderToStaticMarkup(<MemoryRouter initialEntries={[url]}><PcaConsultaDfdPage /></MemoryRouter>);
 
 const DFDS: DfdDoPca[] = [
-  { uasg: '200331', numeroDfd: '159/2026', dfdNumero: 159, dfdAno: 2026, anoPca: 2027, area: 'Área A', prioridade: 'Alta', itens: 10, itensGenericos: 9, itensSemContratacao: 0, contratacoes: 3, valorTotal: 1000 },
-  { uasg: '200331', numeroDfd: '121/2026', dfdNumero: 121, dfdAno: 2026, anoPca: 2027, area: 'Área B', prioridade: null, itens: 2, itensGenericos: 1, itensSemContratacao: 0, contratacoes: 2, valorTotal: 500 }
+  { uasg: '200331', numeroDfd: '159/2026', dfdNumero: 159, dfdAno: 2026, anoPca: 2027, area: 'Área A', siglaArea: 'DFNSP', prioridade: 'Alta', itens: 10, itensGenericos: 9, itensSemContratacao: 0, contratacoes: 3, valorTotal: 1000 },
+  { uasg: '200331', numeroDfd: '121/2026', dfdNumero: 121, dfdAno: 2026, anoPca: 2027, area: 'Área B', siglaArea: null, prioridade: null, itens: 2, itensGenericos: 1, itensSemContratacao: 0, contratacoes: 2, valorTotal: 500 }
 ];
 
 describe('PcaConsultaDfdPage', () => {
@@ -80,6 +80,13 @@ describe('PcaConsultaDfdPage', () => {
     expect(vi.mocked(usePcaItensDoDfd)).toHaveBeenLastCalledWith('200331', null);
     expect(html).toContain('121/2026');
     expect(html).not.toContain('159/2026');
+  });
+
+  it('área ligada a uma unidade interna: a lista mostra a sigla, e o nome do PGC embaixo', () => {
+    vi.mocked(usePcaItensDoDfd).mockReturnValue(leitura(undefined) as never);
+    const html = render('/pca/consulta');
+    expect(html).toContain('<b>DFNSP</b>');
+    expect(html).toContain('DFNSP · Área A');
   });
 
   it('agrupa os itens sem contratação por último', () => {

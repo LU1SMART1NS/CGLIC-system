@@ -152,6 +152,20 @@ describe('RequireRole — Autorização Central de Rotas (Fase Frontend RBAC)', 
     expect(renderRequireRole(['admin', 'gestor_saldos'])).not.toContain(PROTECTED_CONTENT);
   });
 
+  it('libera gestor_pca no menu PCA e não em Atas e Contratos', () => {
+    vi.spyOn(authContextModule, 'useAuth').mockReturnValue({
+      user: { id: 'u8' } as any,
+      session: {} as any,
+      loading: false,
+      role: 'gestor_pca',
+      roleStatus: 'ready',
+      signOut: vi.fn()
+    });
+
+    expect(renderRequireRole(['admin', 'gestor_pca', 'leitor'])).toContain(PROTECTED_CONTENT);
+    expect(renderRequireRole(['admin', 'gestor', 'gestor_saldos', 'leitor'])).not.toContain(PROTECTED_CONTENT);
+  });
+
   it('ignora a checagem de role quando o Supabase não está configurado (mesmo bypass já usado por ProtectedLayout)', () => {
     vi.spyOn(supabaseClientModule, 'isSupabaseConfigured', 'get').mockReturnValue(false);
     vi.spyOn(authContextModule, 'useAuth').mockReturnValue({

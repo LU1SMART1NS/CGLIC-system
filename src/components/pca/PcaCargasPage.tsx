@@ -16,7 +16,7 @@ import { ImportarCsvPcaModal } from './ImportarCsvPcaModal';
 const fraco: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)' };
 
 /**
- * PCA › Cargas (migration 331): as cargas do CSV do PCA exportado do PGC, da mais nova para a mais antiga. Cada carga
+ * PCA › Cargas (migration 333): as cargas do CSV do PCA exportado do PGC, da mais nova para a mais antiga. Cada carga
  * substitui o PCA da UASG naquele ano e registra o que entrou, mudou e saiu.
  */
 export const PcaCargasPage: React.FC = () => {

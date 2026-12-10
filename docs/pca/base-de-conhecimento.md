@@ -112,7 +112,7 @@ Base comum: Decreto 10.947, art. 5º, I e IV, e art. 11, I; Portaria 405/2020, a
 | Q5 | Itens na justificativa | justificativa com lista ou tabela | só na tela ou no PDF do DFD | alerta manual |
 | Q6 | Prioridade alta sem justificativa | prioridade Alta e justificativa de prioridade vazia | tela | devolver |
 | Q7 | Datas concentradas | data em 1º/1 ou 31/12, ou muitos DFDs da mesma área na mesma data | CSV e API | alerta |
-| Q8 | Objeto com ata vigente | código do item igual ao de item de ata vigente da SENASP com saldo | CSV/API cruzados com as atas do sistema | alerta |
+| Q8 | Objeto com ata vigente | código do item igual ao de item de ata vigente da SENASP com saldo | CSV/API cruzados com as atas do sistema. Hoje `itens_ata` não guarda o código CATMAT/CATSER (só o PDM): é preciso gravá-lo antes | alerta |
 | Q9 | Demanda repetida entre áreas | mesmo código, PDM ou classe em DFDs de áreas diferentes | CSV e API | sugestão de agregação |
 | Q10 | Valor fora da referência | valor unitário muito distante do de outros órgãos para o mesmo item | API, endpoint 2 | alerta |
 | Q11 | Contratação fora do PCA | contratação da UASG criada pelo "+ Criar" do Novo DC, sem DFD, fora das exceções do art. 7º | a investigar: PNCP (contratações) e dados abertos de compras | alerta e registro no relatório de riscos |

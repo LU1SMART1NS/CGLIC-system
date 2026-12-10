@@ -16,7 +16,7 @@ const ordem = (numero: string) => {
   return m ? Number(m[2]) * 1e6 + Number(m[1]) : Number.MAX_SAFE_INTEGER;
 };
 
-/** Consulta DFD (migration 331): as contratações em que os itens do DFD entraram, por número; sem contratação por último. */
+/** Consulta DFD (migration 333): as contratações em que os itens do DFD entraram, por número; sem contratação por último. */
 export function agruparPorContratacao(itens: ItemDoDfd[]): ContratacaoDoDfd[] {
   const mapa = new Map<string, ContratacaoDoDfd>();
   for (const i of itens) {

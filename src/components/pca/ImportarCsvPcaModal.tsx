@@ -8,7 +8,7 @@ import { UASGS_CGLIC } from '../../config/unidadesGestoras';
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /**
- * Importa o CSV do PCA exportado do PGC (migration 331): lê o arquivo no navegador, pede a prévia ao banco (nada é
+ * Importa o CSV do PCA exportado do PGC (migration 333): lê o arquivo no navegador, pede a prévia ao banco (nada é
  * gravado) e só grava quando a pessoa confirma. A carga substitui o PCA daquela UASG e ano.
  */
 export const ImportarCsvPcaModal: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
@@ -55,6 +55,8 @@ export const ImportarCsvPcaModal: React.FC<{ onFechar: () => void }> = ({ onFech
   };
 
   const ocupado = lendo || importar.isPending;
+  // A carga substitui o PCA inteiro: uma linha que não pôde ser lida sairia daqui como "excluída" sem ter saído do PGC.
+  const comRejeitadas = Boolean(carga && carga.rejeitadas.length > 0);
   const mudancas = previa ? previa.incluidos + previa.alterados + previa.excluidos : 0;
 
   return (
@@ -68,7 +70,7 @@ export const ImportarCsvPcaModal: React.FC<{ onFechar: () => void }> = ({ onFech
       testId="importar-csv-pca"
       footer={<>
         <ActionButton action="cancelar" onClick={onFechar} disabled={importar.isPending} />
-        <AppButton variant="primary" onClick={gravar} disabled={!previa || ocupado} data-testid="importar-csv-pca-gravar">
+        <AppButton variant="primary" onClick={gravar} disabled={!previa || ocupado || comRejeitadas} data-testid="importar-csv-pca-gravar">
           {importar.isPending && previa ? 'Gravando…' : 'Gravar'}
         </AppButton>
       </>}
@@ -90,9 +92,11 @@ export const ImportarCsvPcaModal: React.FC<{ onFechar: () => void }> = ({ onFech
         {erro && <NoticeBar tone="danger" testId="importar-csv-pca-erro">{erro}</NoticeBar>}
 
         {carga && carga.rejeitadas.length > 0 && (
-          <NoticeBar tone="warning" testId="importar-csv-pca-rejeitadas"
+          <NoticeBar tone="danger" testId="importar-csv-pca-rejeitadas"
             action={<AppButton variant="ghost" size="xs" onClick={() => setVerRejeitadas((v) => !v)}>{verRejeitadas ? 'Ocultar' : 'Ver linhas'}</AppButton>}>
-            {plural(carga.rejeitadas.length, 'linha ficou de fora', 'linhas ficaram de fora')} do arquivo.
+            {plural(carga.rejeitadas.length, 'linha não pôde ser lida', 'linhas não puderam ser lidas')}. A carga substitui
+            todo o PCA, e esses itens sairiam daqui sem ter saído do PGC: exporte o CSV de novo no PGC. Se o erro
+            continuar, o formato do arquivo mudou e a leitura precisa ser ajustada.
           </NoticeBar>
         )}
         {verRejeitadas && carga && (

@@ -4,7 +4,7 @@ import { lerTodasAsPaginas } from './lerTodasAsPaginas';
 import type { CargaPca, ClassificacaoDoItem, NivelDoItem } from '../utils/pcaCsv';
 
 /**
- * PCA (migration 331): carga do CSV exportado do PGC e Consulta DFD. O PCA nasce no PGC; aqui só se lê.
+ * PCA (migration 333): carga do CSV exportado do PGC e Consulta DFD. O PCA nasce no PGC; aqui só se lê.
  */
 
 function cliente() {
@@ -34,6 +34,8 @@ export interface ItemDoDfd {
   numeroItem: number;
   anoPca: number;
   area: string;
+  /** Unidade interna ligada à área do PGC (PCA › Áreas); null enquanto não ligada. */
+  siglaArea: string | null;
   prioridade: string | null;
   dataConclusaoDfd: string | null;
   numeroContratacao: string | null;
@@ -61,12 +63,24 @@ export interface DfdDoPca {
   dfdAno: number;
   anoPca: number;
   area: string;
+  siglaArea: string | null;
   prioridade: string | null;
   itens: number;
   itensGenericos: number;
   itensSemContratacao: number;
   contratacoes: number;
   valorTotal: number | null;
+}
+
+/** Área requisitante como vem do PGC, com a unidade interna ligada (pca_areas) ou sem ela. */
+export interface AreaDoPca {
+  areaPgc: string;
+  sigla: string | null;
+  definidoPorNome: string | null;
+  definidoEm: string | null;
+  dfds: number;
+  itens: number;
+  ultimoAnoPca: number;
 }
 
 export interface CargaRegistrada {
@@ -148,6 +162,7 @@ export function linhaParaItemDoDfd(r: any): ItemDoDfd {
     numeroItem: Number(r.numero_item),
     anoPca: Number(r.ano_pca),
     area: String(r.area ?? ''),
+    siglaArea: r.sigla_area ?? null,
     prioridade: r.prioridade ?? null,
     dataConclusaoDfd: r.data_conclusao_dfd ?? null,
     numeroContratacao: r.numero_contratacao ?? null,
@@ -177,12 +192,25 @@ function linhaParaDfd(r: any): DfdDoPca {
     dfdAno: Number(r.dfd_ano),
     anoPca: Number(r.ano_pca),
     area: String(r.area ?? ''),
+    siglaArea: r.sigla_area ?? null,
     prioridade: r.prioridade ?? null,
     itens: Number(r.itens) || 0,
     itensGenericos: Number(r.itens_genericos) || 0,
     itensSemContratacao: Number(r.itens_sem_contratacao) || 0,
     contratacoes: Number(r.contratacoes) || 0,
     valorTotal: numeroOuNulo(r.valor_total)
+  };
+}
+
+function linhaParaArea(r: any): AreaDoPca {
+  return {
+    areaPgc: String(r.area_pgc),
+    sigla: r.sigla ?? null,
+    definidoPorNome: r.definido_por_nome ?? null,
+    definidoEm: r.definido_em ?? null,
+    dfds: Number(r.dfds) || 0,
+    itens: Number(r.itens) || 0,
+    ultimoAnoPca: Number(r.ultimo_ano_pca) || 0
   };
 }
 
@@ -254,4 +282,17 @@ export async function listarCargasPca(limite = 20): Promise<CargaRegistrada[]> {
     .limit(limite);
   if (error) throw mapPostgresErrorToAppError(error);
   return (data ?? []).map(linhaParaCarga);
+}
+
+/** Áreas requisitantes dos PCAs carregados, com a unidade interna ligada ou sem ela. */
+export async function listarAreasPca(): Promise<AreaDoPca[]> {
+  const { data, error } = await cliente().from('v_pca_areas').select('*').order('area_pgc', { ascending: true });
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaArea);
+}
+
+/** Liga a área do PGC a uma unidade interna ativa; sigla null desfaz a ligação. */
+export async function definirAreaPca(input: { areaPgc: string; sigla: string | null }): Promise<void> {
+  const { error } = await cliente().rpc('definir_area_pca', { p_area_pgc: input.areaPgc, p_sigla: input.sigla });
+  if (error) throw mapPostgresErrorToAppError(error);
 }

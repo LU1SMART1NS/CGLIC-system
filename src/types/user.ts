@@ -515,7 +515,7 @@ export const SYSTEM_ROLES: RoleDefinition[] = [
     }
   },
   {
-    // Plano de Contratações Anual (migration 331): responsável pelo Setor de Contratações da CGLIC, id idêntico ao
+    // Plano de Contratações Anual (migration 333): responsável pelo Setor de Contratações da CGLIC, id idêntico ao
     // role_id de backend (public.roles.id = 'gestor_pca'). A autoridade vem de pca.view/pca.manage
     // (public.role_permissions), não desta matriz de contratos: todas as flags ficam desligadas.
     id: 'gestor_pca',

@@ -3,6 +3,9 @@ import { useAuth } from '../context/AuthContext';
 import type { AppRole } from '../types/rbac';
 import {
   buscarItensDoDfd,
+  definirAreaPca,
+  listarAreasPca,
+  type AreaDoPca,
   importarCargaPca,
   listarCargasPca,
   listarDfdsDaUasg,
@@ -11,7 +14,7 @@ import {
   type ItemDoDfd
 } from '../services/pcaService';
 
-/** PCA (migration 331): o gestor de PCA e o coordenador importam; a consulta lê. */
+/** PCA (migration 333): o gestor de PCA e o coordenador importam; a consulta lê. */
 export function podeVerPca(role: AppRole | null | undefined): boolean {
   return role === 'admin' || role === 'gestor_pca' || role === 'leitor';
 }
@@ -58,5 +61,27 @@ export function useImportarCargaPca() {
   return useMutation({
     mutationFn: importarCargaPca,
     onSuccess: (_r, input) => (input.aplicar ? qc.invalidateQueries({ queryKey: PCA_KEY }) : undefined)
+  });
+}
+
+export function usePcaAreas() {
+  const { role } = useAuth();
+  return useQuery<AreaDoPca[], Error>({
+    queryKey: [...PCA_KEY, 'areas'],
+    queryFn: listarAreasPca,
+    enabled: podeVerPca(role),
+    staleTime: 60 * 1000
+  });
+}
+
+/** Ligar a área muda a sigla nos DFDs e itens: limpa todas as leituras do PCA e o "em uso" das unidades internas. */
+export function useDefinirAreaPca() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: definirAreaPca,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: PCA_KEY });
+      void qc.invalidateQueries({ queryKey: ['internal-departments'] });
+    }
   });
 }
