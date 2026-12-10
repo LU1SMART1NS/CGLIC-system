@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { mapPostgresErrorToAppError } from '../adapters/rpcErrorAdapter';
 import { lerTodasAsPaginas } from './lerTodasAsPaginas';
 import type { CargaPca, ClassificacaoDoItem, NivelDoItem } from '../utils/pcaCsv';
+import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
 
 /**
  * PCA (migration 333): carga do CSV exportado do PGC e Consulta DFD. O PCA nasce no PGC; aqui só se lê.
@@ -294,5 +295,147 @@ export async function listarAreasPca(): Promise<AreaDoPca[]> {
 /** Liga a área do PGC a uma unidade interna ativa; sigla null desfaz a ligação. */
 export async function definirAreaPca(input: { areaPgc: string; sigla: string | null }): Promise<void> {
   const { error } = await cliente().rpc('definir_area_pca', { p_area_pgc: input.areaPgc, p_sigla: input.sigla });
+  if (error) throw mapPostgresErrorToAppError(error);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Entrega 2 (migration 336): triagem e devolução.
+
+/** Todos os itens de um PCA (UASG + ano), para o detector. */
+export async function listarItensDoPca(uasg: string, anoPca: number): Promise<ItemDoDfd[]> {
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('v_pca_itens')
+      .select('*')
+      .eq('uasg', uasg)
+      .eq('ano_pca', anoPca)
+      .order('numero_dfd', { ascending: true })
+      .order('classificacao', { ascending: true })
+      .order('numero_item', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaItemDoDfd);
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function linhaParaAtaDoItem(r: any): AtaDoItemPca {
+  return {
+    uasg: String(r.uasg),
+    numeroDfd: String(r.numero_dfd),
+    classificacao: r.classificacao,
+    numeroItem: Number(r.numero_item),
+    comparadoPor: r.comparado_por === 'PDM' ? 'PDM' : 'CODIGO',
+    numeroAta: String(r.numero_ata),
+    uasgAta: String(r.uasg_ata),
+    numeroItemAta: String(r.numero_item_ata),
+    saldoDisponivel: Number(r.saldo_disponivel) || 0
+  };
+}
+
+export function linhaParaDevolucao(r: any): DevolucaoPca {
+  return {
+    id: String(r.id),
+    uasg: String(r.uasg),
+    numeroDfd: String(r.numero_dfd),
+    devolvidoEm: String(r.devolvido_em),
+    prazoReenvio: r.prazo_reenvio ?? null,
+    despacho: String(r.despacho ?? ''),
+    achados: Array.isArray(r.achados) ? r.achados.map(String) : [],
+    registradoPorNome: r.registrado_por_nome ?? null,
+    registradoEm: String(r.registrado_em),
+    reenviadoEm: r.reenviado_em ?? null
+  };
+}
+
+export interface AlteracaoDoDfd {
+  id: number;
+  tipo: 'INCLUIDO' | 'ALTERADO' | 'EXCLUIDO';
+  classificacao: ClassificacaoDoItem;
+  numeroItem: number;
+  /** ALTERADO: { campo: { antes, depois } }; INCLUIDO e EXCLUIDO: a linha inteira. */
+  campos: Record<string, unknown> | null;
+  cargaEm: string;
+  anoPca: number;
+}
+
+function linhaParaAlteracao(r: any): AlteracaoDoDfd {
+  return {
+    id: Number(r.id),
+    tipo: r.tipo,
+    classificacao: r.classificacao,
+    numeroItem: Number(r.numero_item),
+    campos: r.campos ?? null,
+    cargaEm: String(r.pca_cargas?.importado_em ?? ''),
+    anoPca: Number(r.pca_cargas?.ano_pca) || 0
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Itens do PCA com ata vigente da SENASP com saldo (Q8). */
+export async function listarAtasDosItensPca(uasg: string, anoPca: number): Promise<AtaDoItemPca[]> {
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('v_pca_itens_com_ata')
+      .select('*')
+      .eq('uasg', uasg)
+      .eq('ano_pca', anoPca)
+      .order('numero_dfd', { ascending: true })
+      .order('numero_ata', { ascending: true })
+      .order('numero_item_ata', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaAtaDoItem);
+}
+
+/** Devoluções registradas da UASG, com o reenvio reconhecido pelas cargas. */
+export async function listarDevolucoesPca(uasg: string): Promise<DevolucaoPca[]> {
+  const { data, error } = await cliente()
+    .from('v_pca_devolucoes')
+    .select('*')
+    .eq('uasg', uasg)
+    .order('registrado_em', { ascending: false });
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaDevolucao);
+}
+
+/** O que as cargas mudaram nos itens do DFD (todas as cargas), da mais nova para a mais antiga. */
+export async function listarAlteracoesDoDfd(uasg: string, numeroDfd: string): Promise<AlteracaoDoDfd[]> {
+  const { data, error } = await cliente()
+    .from('pca_alteracoes')
+    .select('id, tipo, classificacao, numero_item, campos, pca_cargas(importado_em, ano_pca)')
+    .eq('uasg', uasg)
+    .eq('numero_dfd', numeroDfd)
+    .order('id', { ascending: false })
+    .limit(500);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaAlteracao);
+}
+
+export async function registrarDevolucaoPca(input: {
+  uasg: string;
+  numeroDfd: string;
+  devolvidoEm: string;
+  prazoReenvio: string | null;
+  despacho: string;
+  achados: string[];
+}): Promise<string> {
+  const { data, error } = await cliente().rpc('registrar_devolucao_pca', {
+    p_uasg: input.uasg,
+    p_numero_dfd: input.numeroDfd,
+    p_devolvido_em: input.devolvidoEm,
+    p_prazo_reenvio: input.prazoReenvio,
+    p_despacho: input.despacho,
+    p_achados: input.achados
+  });
+  if (error) throw mapPostgresErrorToAppError(error);
+  return String(data);
+}
+
+export async function desfazerDevolucaoPca(id: string): Promise<void> {
+  const { error } = await cliente().rpc('desfazer_devolucao_pca', { p_id: id });
   if (error) throw mapPostgresErrorToAppError(error);
 }

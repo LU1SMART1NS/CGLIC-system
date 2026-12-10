@@ -1,0 +1,29 @@
+import type React from 'react';
+import { COR_DA_SITUACAO, type StatusBadgeVariant } from '../../design-system';
+import type { GravidadePca, SituacaoDfdPca } from '../../utils/pcaDetector';
+
+/**
+ * Cores no padrão das situações: devolver é aviso (amarelo); atenção é conferência (roxo); devolvido está em
+ * andamento (azul); apto é concluído (verde). Prazo de reenvio vencido é urgente (vermelho).
+ */
+export const COR_SITUACAO_DFD: Record<SituacaoDfdPca, StatusBadgeVariant> = {
+  DEVOLVER: COR_DA_SITUACAO.ATENCAO,
+  ATENCAO: COR_DA_SITUACAO.CONFERENCIA,
+  DEVOLVIDO: COR_DA_SITUACAO.ANDAMENTO,
+  APTO: COR_DA_SITUACAO.CONCLUIDO
+};
+
+export const COR_GRAVIDADE: Record<GravidadePca, StatusBadgeVariant> = {
+  DEVOLVER: COR_DA_SITUACAO.ATENCAO,
+  ALERTA: COR_DA_SITUACAO.CONFERENCIA,
+  SUGESTAO: COR_DA_SITUACAO.NEUTRO
+};
+
+/** Rota do DFD 360: /pca/dfds/<ano do DFD>/<número>?uasg=&pca= (o número do DFD tem barra). */
+export function rotaDoDfd(uasg: string, numeroDfd: string, anoPca?: number | null): string {
+  const [numero, ano] = numeroDfd.split('/');
+  return `/pca/dfds/${ano}/${numero}?uasg=${uasg}${anoPca ? `&pca=${anoPca}` : ''}`;
+}
+
+export const fraco: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)' };
+export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;

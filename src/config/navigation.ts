@@ -88,7 +88,7 @@ export interface NavItem {
  * - Vínculos: Contratos à ata · Empenhos ao contrato (citadas em fatura · sem contrato) · Empenhos aos itens (na ordem do caminho: ata → contrato → empenho → item)
  * - Emendas: Parlamentares (/emendas/parlamentares) · Emendas (/emendas/emendas) · Pedidos (/emendas/pedidos) · Itens
  *   (/emendas/itens: Por item · Por kit). Cada linha abre a tela 360 (Pedido, Parlamentar, Emenda), como na Carteira.
- * - PCA: Consulta DFD (/pca/consulta: em que contratação entrou cada item do DFD) · Cargas (/pca/cargas: importar o CSV do PGC)
+ * - PCA: DFDs (/pca/dfds: triagem e devolução; DFD 360) · Consulta DFD (/pca/consulta: em que contratação entrou cada item do DFD) · Cargas (/pca/cargas: importar o CSV do PGC)
  *   · Áreas (/pca/areas: área do PGC → unidade interna). O Painel do PCA fica no Início (/pca/inicio).
  * - Financeiro (última área antes de Ajustes): Empenhos (/empenhos) · Pagamentos (/pagamentos; a previsão do mês fica em /pagamentos/previsao)
  * - Ajustes (no pé do menu), em três grupos: Gestão (Modelos de Gestão · Regras de Alertas ·
@@ -416,13 +416,23 @@ export const navigationConfig: NavItem[] = [
   },
   {
     // Plano de Contratações Anual (migration 333; plano em docs/pca/plano-do-modulo.md): o gestor de PCA e o coordenador
-    // importam o CSV do PGC; a consulta lê. Abre na Consulta DFD, o trabalho do dia a dia.
+    // importam o CSV do PGC; a consulta lê. Abre nos DFDs (triagem, entrega 2).
     id: 'pca',
     label: 'PCA',
     icon: CalendarRange,
     status: 'active',
-    entradaId: 'pca-consulta',
+    entradaId: 'pca-dfds',
     children: [
+      {
+        // Entrega 2 (migration 336): triagem dos DFDs e DFD 360 (/pca/dfds/<ano>/<número>).
+        id: 'pca-dfds',
+        label: 'DFDs',
+        icon: ListChecks,
+        route: '/pca/dfds',
+        status: 'active',
+        matchPrefixes: ['/pca/dfds'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
       {
         id: 'pca-consulta',
         label: 'Consulta DFD',

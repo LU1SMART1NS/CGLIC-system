@@ -24,6 +24,7 @@ import { UASGS_CGLIC, UASG_DO_PCA } from '../../config/unidadesGestoras';
 import { etapaDoCiclo } from '../../utils/pcaCiclo';
 import { hojeEmBrasilia } from '../../utils/fiscalizacao';
 import { formatCurrency } from '../../utils/format';
+import { rotaDoDfd } from './pcaTriagem';
 
 const POR_PAGINA = 25;
 /** Carga mais velha que isto pede nova exportação do PGC (o PGC muda sem avisar). */
@@ -96,7 +97,8 @@ export const PcaInicioPage: React.FC = () => {
     setParams(p, { replace: true });
   };
   const irPara = (s: Segmento) => { setSegmento(s); scrollToDock(dockRef.current); };
-  const abrirDfd = (d: DfdDoPca) => navigate(`/pca/consulta?uasg=${uasg}&dfd=${encodeURIComponent(d.numeroDfd)}`);
+  // A linha abre o DFD 360 (triagem, entrega 2).
+  const abrirDfd = (d: DfdDoPca) => navigate(rotaDoDfd(uasg, d.numeroDfd, d.anoPca));
 
   const chips: PainelFaixaChip[] = [
     { id: 'etapa', rotulo: 'Próximo marco', valor: dataBR(ciclo.proximoMarco.data), onClick: () => scrollToDock(dockRef.current) },
@@ -198,7 +200,7 @@ export const PcaInicioPage: React.FC = () => {
               <SectionHeader
                 className="section-header--flush"
                 title={anoEscolhido ? `DFDs do PCA ${anoEscolhido}` : 'DFDs'}
-                subtitle="DFDs com itens só no PDM ou na classe e itens que não entraram em contratação. A linha abre a Consulta DFD."
+                subtitle="DFDs com itens só no PDM ou na classe e itens que não entraram em contratação. A linha abre o DFD 360."
               />
             </>
           }

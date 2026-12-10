@@ -56,15 +56,15 @@ das entregas seguintes.
 | `pca_contratacoes` | contratação do PCA | número, título, categoria, datas, situação no PGC e situação da execução (do CSV) | 1 (feita) |
 | `pca_alteracoes` | item mudado por uma carga | tipo (incluído, alterado, excluído); em alterado, os campos com antes e depois; em incluído e excluído, a linha inteira | 1 (feita) |
 | `pca_areas` | área do PGC | **de-para**: nome da área como vem no CSV → `sigla` de `internal_departments` (FK, `ON UPDATE CASCADE`). Não é cadastro de unidade; a unidade ligada fica "em uso" | 1 (feita) |
-| `pca_dfd_situacao` | DFD na triagem | situação gravada (devolver → devolvido → reenviado → apto), quem e quando. Os DFDs em si são a view `v_pca_dfds` | 2 |
-| `pca_devolucoes` | devolução feita no PGC | DFD, achados incluídos, despacho gerado, data registrada pela responsável, reenvio detectado | 2 |
+| `pca_devolucoes` | devolução feita no PGC | DFD, data da devolução, prazo de reenvio, despacho, achados incluídos, quem registrou. O reenvio é calculado em `v_pca_devolucoes` (primeira carga depois do registro que mudou item do DFD). **Não há `pca_dfd_situacao`**: a situação do DFD sai dos achados e das devoluções, como os avisos (migration 336) | 2 (feita) |
 | `pca_publicado` | item do PCA publicado (dados abertos) | **tabela própria**: o publicado não entra em `pca_itens`, porque a carga troca o PCA inteiro e apagaria o consolidado | 4 |
 | `pca_contratacao_vinculos` | contratação do PCA ligada a compra, ata ou contrato | só o vínculo; a situação é calculada (ver seção 7.1) | 5 |
 | `pca_relatorios_riscos` | relatório do art. 19 entregue | data, período, conteúdo congelado (JSON gerado), quem | 5 |
 
 **Achados não viram tabela.** O detector calcula os achados a cada leitura, como os avisos do sistema. "Resolvido" é a
 regra parar de disparar; "devolução pedida" é haver devolução registrada; "aceito com motivo" é um registro em
-`avisos_resolvidos` com o tipo novo `PCA` e a chave `PCA::<uasg>::<ano>::<dfd>::<classificação>::<item>::<regra>`,
+`avisos_resolvidos` com o tipo novo `PCA` e a chave `PCA::<uasg>::<dfd>::<regra>[::<classificação>-<item>]::<assinatura>`
+(a assinatura muda quando o achado muda: outro PDM, outra ata, outra data; aí o achado volta),
 liberado em `resolver_aviso` por `pca.manage` (como o tipo EMPENHO, por `emendas.manage`).
 
 Situações (base, seção 3.3):
@@ -104,15 +104,17 @@ As áreas requisitantes **não** usam o módulo na primeira versão. Elas contin
 
 ## 7. Detector
 
-As regras Q1 a Q11 da base de conhecimento (seção 5) rodam a cada carga, em função pura de `src/utils`, com testes. O banco recebe os achados pela RPC da carga.
+As regras Q1 a Q11 da base de conhecimento (seção 5) rodam a cada leitura, em função pura (`src/utils/pcaDetector.ts`), com testes. O banco não grava os achados: grava só a devolução registrada e o achado aceito com motivo.
+
+Situação do DFD na triagem (aba DFDs): **Devolvido** (há devolução sem reenvio; prazo vencido em vermelho) > **Devolver** (achado Q1, Q2 ou Q3 aberto) > **Atenção** (achado Q7 ou Q8 aberto, ou sugestão Q9) > **Apto**.
 
 | Regra | Primeira versão | Observação |
 |---|---|---|
-| Q1, Q2, Q3 (itens genéricos) | sim | o núcleo do problema |
-| Q4 (lista no objeto) | sim | expressão regular no objeto (até 200 caracteres) |
-| Q7 (datas concentradas) | sim | |
-| Q9 (repetido entre áreas) | sim | só com `pca_itens` (código, PDM e classe vêm do CSV); não precisa de catálogo |
-| Q8 (ata vigente) | sim, depois de gravar `itens_ata.codigo_item` | cruza com as atas vigentes e o saldo (`v_arp_item_saldo_detalhado`); até lá, só pelo PDM |
+| Q1, Q2, Q3 (itens genéricos) | sim (entrega 2) | o núcleo do problema; são os motivos de devolução |
+| Q4 (lista no objeto) | entrega 4 | o CSV não traz o objeto do DFD; espera os dados abertos (decisão de 10/12/2026) |
+| Q7 (datas concentradas) | sim (entrega 2) | data em 1/1 ou 31/12, ou 5 ou mais DFDs da mesma área na mesma data |
+| Q9 (repetido entre áreas) | sim (entrega 2) | mesmo código (item) ou mesmo PDM (material sem código) em outra área; a classe não conta. Sugestão, não entra no despacho |
+| Q8 (ata vigente) | sim (entrega 2) | `v_pca_itens_com_ata`: pelo código CATMAT/CATSER (migration 334) com o tipo certo, ou pelo PDM no item de material; só ata vigente, não cancelada, com saldo (`v_arp_item_saldo_detalhado`) |
 | Q10 (valor fora da referência) | depois | depende de consulta por classe ao endpoint 2 |
 | Q6 (prioridade alta sem justificativa) | não | o campo não sai no CSV nem nos dados abertos |
 | Q5 (itens na justificativa) | não | a justificativa não sai em nenhuma fonte; ver seção 10 |
@@ -144,7 +146,7 @@ Cada entrega é uma PR para a `main`, com migration, RPC, telas e testes. As dat
 | 0 | Teste do CSV com DFD enviado | ação da responsável, sem código; feito no ciclo de 2027 (decisão 6) | quando houver DFDs enviados no ciclo do PCA 2028 |
 | 1 | Base, importação e consulta | perfil Gestor de PCA e permissões; tabelas; importação do CSV com prévia do que muda; de-para de áreas; carga do PCA 2026 e 2027 como histórico; **Início do PCA**; **Consulta DFD** | fim de janeiro/2027 |
 | 1b | Código do item nas atas | `itens_ata.codigo_item` e `tipo_item` gravados pela sincronização de atas (migration 334; corrige também o código falso no Item 360); pré-requisito da Q8 | antes da entrega 2 |
-| 2 | Triagem e devolução | detector Q1–Q4, Q7–Q9; abas DFDs e DFD 360; despacho; controle de devolvidos e reenviados; aceito com motivo em `avisos_resolvidos` | antes de 1/3/2027 (início da análise) |
+| 2 | Triagem e devolução | detector Q1–Q3, Q7–Q9 (Q4 foi para a entrega 4); abas DFDs e DFD 360; despacho; controle de devolvidos e reenviados; aceito com motivo em `avisos_resolvidos` (migration 336) | antes de 1/3/2027 (início da análise) |
 | 3 | Consolidação | aba Itens; aba Contratações com prioridade, complexidade e calendário de contratação | antes de 2/4/2027 (início da consolidação) |
 | 4 | Publicado e alterações | recurso `pca_publicado` na `sincronizar-fontes` (endpoints 1 e 3); conferência consolidado × publicado; histórico de alterações do PCA em execução | antes de 15/5/2027 (aprovação) |
 | 5 | Execução e relatório de riscos | aba Execução; situação de cada contratação do PCA 2027; relatório do art. 19; não realizadas para o PCA seguinte | antes de julho/2027 (primeiro relatório) |
