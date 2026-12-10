@@ -94,7 +94,7 @@ export function useDefinirAreaPca() {
   });
 }
 
-// Entrega 2 (migration 336): triagem e devolução.
+// Entrega 2 (migration 338): triagem e devolução.
 
 /** Itens do PCA inteiro (UASG + ano), base do detector. */
 export function usePcaItensDoPca(uasg: string, anoPca: number | null) {

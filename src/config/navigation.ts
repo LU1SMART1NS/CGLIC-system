@@ -424,7 +424,7 @@ export const navigationConfig: NavItem[] = [
     entradaId: 'pca-dfds',
     children: [
       {
-        // Entrega 2 (migration 336): triagem dos DFDs e DFD 360 (/pca/dfds/<ano>/<número>).
+        // Entrega 2 (migration 338): triagem dos DFDs e DFD 360 (/pca/dfds/<ano>/<número>).
         id: 'pca-dfds',
         label: 'DFDs',
         icon: ListChecks,

@@ -299,7 +299,7 @@ export async function definirAreaPca(input: { areaPgc: string; sigla: string | n
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Entrega 2 (migration 336): triagem e devolução.
+// Entrega 2 (migration 338): triagem e devolução.
 
 /** Todos os itens de um PCA (UASG + ano), para o detector. */
 export async function listarItensDoPca(uasg: string, anoPca: number): Promise<ItemDoDfd[]> {

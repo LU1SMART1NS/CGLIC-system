@@ -1,5 +1,5 @@
 -- ==============================================================================
--- REGRESSÃO — 20261210000336_pca_triagem_e_devolucao.sql
+-- REGRESSÃO — 20261210000338_pca_triagem_e_devolucao.sql
 -- Garante que:
 --   1) só o gestor de PCA e o coordenador registram e desfazem devolução (pca.manage); a consulta só lê;
 --   2) o registro valida DFD carregado, data não futura, prazo depois da devolução e despacho de 10 a 5.000 letras;
@@ -170,7 +170,7 @@ BEGIN
   IF (SELECT count(*) FROM public.v_pca_devolucoes WHERE uasg = '999336') <> 1 THEN
     RAISE EXCEPTION 'FALHA: a consulta não lê as devoluções';
   END IF;
-  RAISE NOTICE 'OK: regressão da migration 336 passou';
+  RAISE NOTICE 'OK: regressão da migration 338 passou';
 END $$;
 
 ROLLBACK;
