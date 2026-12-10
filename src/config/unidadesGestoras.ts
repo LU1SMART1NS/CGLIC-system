@@ -15,6 +15,12 @@ export const UASGS_CGLIC: readonly string[] = ['200330', '200331'];
  */
 export const UASG_LINK_LEGADO = '200331';
 
+/**
+ * UASG em que a SENASP elabora o PCA no PGC (manual de PCA, seção 4). Valor inicial da Consulta DFD e do Início do
+ * PCA; a pessoa pode trocar. Muda aqui se a reorganização da MP 1.405/2026 criar outra UASG.
+ */
+export const UASG_DO_PCA = '200331';
+
 /** Código do órgão (MJSP) das UASGs do CGLIC no Compras.gov.br. */
 export const CODIGO_ORGAO_CGLIC = '30911';
 

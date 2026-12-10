@@ -1,6 +1,6 @@
 import {
   Archive, ArrowLeft, ArrowLeftRight, CalendarClock, ArrowRight, Ban, Check, FlaskConical, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Eye, EyeOff, FileSearch, FileX, Link2, Pencil, Plus,
-  Merge, RefreshCw, RotateCcw, Search, Send, SplitSquareHorizontal, Trash2, Unlink, UserCheck, UserPlus, UserX, X, XCircle,
+  Merge, RefreshCw, RotateCcw, Search, Send, SplitSquareHorizontal, Trash2, Unlink, Upload, UserCheck, UserPlus, UserX, X, XCircle,
   type LucideIcon
 } from 'lucide-react';
 import type { AppButtonVariant } from './components/AppButton';
@@ -32,6 +32,8 @@ export const ACTIONS = {
   vincular: { label: 'Vincular', icon: Link2, variant: 'primary' },
   /** Coordenador registra o envio da previsão de pagamentos ao SEI (Portaria 50): ação principal da Previsão do mês. */
   registrarEnvio: { label: 'Registrar envio', icon: Send, variant: 'primary' },
+  /** Envia um arquivo exportado de outro sistema (ex.: o CSV do PCA exportado do PGC). */
+  importar: { label: 'Importar', icon: Upload, variant: 'primary' },
   // sugestão automática
   aplicarSugestao: { label: 'Aplicar sugestão', icon: Check, variant: 'success' },
   // auxiliares

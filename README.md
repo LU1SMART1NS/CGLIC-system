@@ -16,7 +16,7 @@ Os dados vêm das fontes oficiais abertas (Compras.gov.br, PNCP, Contratos.gov.b
 | **Emendas** | Pedidos · Parlamentares · Emendas · Itens (CAEP); telas de detalhe Pedido 360, Parlamentar 360 e Emenda 360 |
 | **Ajustes** | Modelos de gestão, regras de alertas, feriados, unidades internas, beneficiários das emendas, usuários e perfis |
 
-Perfis: **Coordenador** (`admin`), **Gestor de atas e contratos** (`gestor`), **Gestor de saldos** (`gestor_saldos`), **Gestor de emendas** (`gestor_emendas`, da CAEP) e **Consulta** (`leitor`). O detalhe de quem vê e faz o quê está em [CONTEXT.md](CONTEXT.md).
+Perfis: **Coordenador** (`admin`), **Gestor de atas e contratos** (`gestor`), **Gestor de saldos** (`gestor_saldos`), **Gestor de emendas** (`gestor_emendas`, da CAEP), **Gestor de PCA** (`gestor_pca`) e **Consulta** (`leitor`). O detalhe de quem vê e faz o quê está em [CONTEXT.md](CONTEXT.md).
 
 ## Tecnologia
 

@@ -22,25 +22,30 @@ const abas = (role: AppRole, rota: string) => {
 
 describe('abas do Início (grupos como em Ajustes)', () => {
   it('coordenador: Atas e Contratos · Emendas, e embaixo Painel · Distribuição', () => {
-    expect(abas('admin', '/instrumentos')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização'], paginas: ['Painel', 'Distribuição'] });
-    expect(abas('admin', '/atas/distribuicao')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização'], paginas: ['Painel', 'Distribuição'] });
+    expect(abas('admin', '/instrumentos')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização', 'PCA'], paginas: ['Painel', 'Distribuição'] });
+    expect(abas('admin', '/atas/distribuicao')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização', 'PCA'], paginas: ['Painel', 'Distribuição'] });
   });
 
   it('em Emendas, que tem uma página só, a segunda linha mostra o Painel (padrão do Início)', () => {
-    expect(abas('admin', '/emendas/inicio')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização'], paginas: ['Painel'] });
+    expect(abas('admin', '/emendas/inicio')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização', 'PCA'], paginas: ['Painel'] });
   });
 
   it('coordenador: em Fiscalização, Painel · Distribuição; a consulta só o Painel', () => {
-    expect(abas('admin', '/fiscalizacao/distribuicao')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização'], paginas: ['Painel', 'Distribuição'] });
-    expect(abas('leitor', '/fiscalizacao/inicio')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização'], paginas: ['Painel'] });
+    expect(abas('admin', '/fiscalizacao/distribuicao')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização', 'PCA'], paginas: ['Painel', 'Distribuição'] });
+    expect(abas('leitor', '/fiscalizacao/inicio')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização', 'PCA'], paginas: ['Painel'] });
   });
 
   it('o gestor de fiscalização tem só o Painel dele, sem abas, como o gestor de emendas', () => {
     expect(abas('gestor_fiscalizacao', '/fiscalizacao/inicio').html).toBe('');
   });
 
+  it('o gestor de PCA tem só o Painel dele, sem abas; o coordenador vê o grupo PCA com o Painel', () => {
+    expect(abas('gestor_pca', '/pca/inicio').html).toBe('');
+    expect(abas('admin', '/pca/inicio')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização', 'PCA'], paginas: ['Painel'] });
+  });
+
   it('a consulta vê os grupos e o Painel de cada um; o gestor não vê abas', () => {
-    expect(abas('leitor', '/instrumentos')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização'], paginas: ['Painel'] });
+    expect(abas('leitor', '/instrumentos')).toMatchObject({ grupos: ['Atas e Contratos', 'Emendas', 'Fiscalização', 'PCA'], paginas: ['Painel'] });
     expect(abas('gestor', '/instrumentos').html).toBe('');
   });
 });

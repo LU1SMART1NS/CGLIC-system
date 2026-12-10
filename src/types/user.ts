@@ -513,6 +513,36 @@ export const SYSTEM_ROLES: RoleDefinition[] = [
       gerenciarUsuarios: false,
       gerenciarPerfis: false
     }
+  },
+  {
+    // Plano de Contratações Anual (migration 333): responsável pelo Setor de Contratações da CGLIC, id idêntico ao
+    // role_id de backend (public.roles.id = 'gestor_pca'). A autoridade vem de pca.view/pca.manage
+    // (public.role_permissions), não desta matriz de contratos: todas as flags ficam desligadas.
+    id: 'gestor_pca',
+    nome: 'Gestor de PCA',
+    badgeColor: '#4d7c0f',
+    descricao: 'Responsável pelo Setor de Contratações da CGLIC: importa o PCA exportado do PGC e consulta em que contratação entrou cada item dos DFDs. Sem contratos, financeiro, alocação ou administração.',
+    isCustom: false,
+    permissoes: {
+      contractScope: 'ASSIGNED',
+      visualizarTodosContratos: false,
+      visualizarContratos: false,
+      visualizarAtas: false,
+      visualizarItens: false,
+      distribuirContratos: false,
+      editarTarefasContratuais: false,
+      aplicarTemplates: false,
+      visualizarEmpenhos: false,
+      sincronizarEmpenhos: false,
+      visualizarPagamentos: false,
+      registrarPagamentos: false,
+      visualizarPrazos: false,
+      gerenciarEventosContratuais: false,
+      gerenciarDepartamentos: false,
+      exportarRelatorios: false,
+      gerenciarUsuarios: false,
+      gerenciarPerfis: false
+    }
   }
 ];
 
