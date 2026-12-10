@@ -4,7 +4,7 @@
 
 O texto se apoia no Decreto nº 10.947/2022, na Lei nº 13.675/2018 (SUSP), na Lei nº 13.756/2018 (FNSP), na Portaria MJSP nº 669/2020 (ComprasSusp) e na Portaria MJSP nº 405/2020 (governança das contratações). A transcrição literal das normas está em [fontes/legislacao.md](fontes/legislacao.md).
 
-Os trechos marcados **[a definir]** ainda dependem de decisão da SENASP.
+Os trechos marcados **[a definir]** ainda dependem de decisão da SENASP. Os marcados **[proposta]** são sugestões desta minuta, a aprovar.
 
 > **Mudança institucional em curso.** A Medida Provisória nº 1.405, de 3/12/2026, criou o **Ministério da Segurança Pública** e transformou o Ministério da Justiça e Segurança Pública em Ministério da Justiça. A coordenação do SUSP e a gestão do FNSP passaram para a nova pasta (art. 45-A, VII, da Lei nº 14.600/2023 e art. 2º, § 1º, da Lei nº 13.756/2018, na redação da MP). O art. 5º da MP prevê um arranjo colaborativo entre os dois ministérios para as atividades de planejamento, serviços gerais e material. Por ora, este manual mantém a estrutura atual: chama as normas pelo nome com que foram editadas ("Portaria MJSP"), adota a Direção da DGFNSP como autoridade competente e a UASG 200331 como UASG do PCA. O texto será revisto quando a estrutura regimental da nova pasta for publicada.
 
@@ -354,19 +354,71 @@ Se o DFD já estiver associado a ETP, TR ou mapa de riscos, a área precisa desa
 
 ## 12. Execução e monitoramento
 
-**Verificação antes de contratar.** A CGLIC verifica se cada demanda que recebe consta do PCA (Decreto, art. 17). A demanda que não consta exige a revisão do plano, com justificativa (art. 17, parágrafo único). A Portaria nº 405/2020 manda devolver o processo para inclusão no plano (art. 26) e só permite a declaração de disponibilidade orçamentária para contratação prevista no plano (art. 24).
+### 12.1 Verificação antes de contratar
 
-**Encaminhamento no prazo.** As áreas encaminham o processo de contratação à CGLIC com a antecedência necessária para cumprir a data pretendida, já com a instrução processual (art. 18).
+A CGLIC verifica se cada demanda que recebe consta do PCA (Decreto, art. 17). A demanda que não consta exige a revisão do plano, com justificativa (art. 17, parágrafo único). A Portaria nº 405/2020 manda devolver o processo para inclusão no plano (art. 26) e só permite a declaração de disponibilidade orçamentária para contratação prevista no plano (art. 24).
 
-**Relatório de riscos.** A partir de julho do ano de execução, a CGLIC elabora relatórios sobre a provável não efetivação das contratações previstas, no mínimo a cada dois meses e, pelo menos, em julho, setembro e novembro. O relatório vai à autoridade competente para as medidas de correção (art. 19). O monitoramento considera:
+As áreas encaminham o processo de contratação à CGLIC com a antecedência necessária para cumprir a data pretendida, já com a instrução processual (art. 18).
+
+### 12.2 Do PGC ao Novo Divulgação de Compras
+
+A execução das contratações do PCA ocorre no **Novo Divulgação de Compras** (Novo DC), no Compras.gov.br, com o perfil **Divulga1**. Esse perfil incorporou o antigo PCA-EXEC.
+
+1. No Novo DC, selecione o contexto "PCA *ano* – Em Execução". As contratações aprovadas no PGC aparecem na aba "Contratações Minhas UASG", com a situação "Aprovada".
+2. Em "Ações", use **Receber** para iniciar a execução ou **Devolver** para devolvê-la ao PGC.
+3. Ao receber, o Novo DC importa do PGC o título, a categoria, a descrição do objeto e os itens. Os dados básicos que faltam são preenchidos ali: processo, tipo de contratação, fundamento legal e SRP.
+4. A partir daí, o ETP, o TR e o mapa de riscos são vinculados ao número dessa contratação.
+
+**Como os itens chegam ao Novo DC.** O nível em que o item foi registrado no DFD importa também na execução:
+
+| Nível no DFD | Como chega ao Novo DC | O que falta fazer |
+|---|---|---|
+| Item CATMAT/CATSER | código, unidade, quantidade e valor unitário | conferir e informar os locais de entrega |
+| PDM | descrição do PDM e valor, sem quantidade ("não detalhado") | escolher o item, informar unidade, quantidade e locais de entrega |
+| Classe | só o valor; código e quantidade "não detalhados" | escolher o item, informar unidade, quantidade e locais de entrega |
+
+O Novo DC permite detalhar, adicionar e excluir itens a qualquer tempo. Isso não convalida um DFD genérico. O PCA publicado no PNCP continua a mostrar a classe com quantidade 1, e fica mais difícil comparar o planejado com o executado. Por isso, a regra continua a da seção 7.7: o item é detalhado no DFD.
+
+**Regra da SENASP [proposta]:**
+
+- **Detalhar no Novo DC** apenas quando o item escolhido pertence à classe ou ao PDM registrado no DFD e o valor total cabe no valor planejado.
+- **Alterar o PCA antes** (seção 11.2) quando a execução muda o objeto, inclui itens de outra classe ou excede o valor planejado. Nesse caso, a contratação é devolvida e o DFD corrigido. O roteiro é:
+  1. a autoridade competente devolve a contratação na aba "Aprovadas";
+  2. a CGLIC retira o DFD da contratação e o devolve à área, com comentário;
+  3. a área corrige o DFD, registra a justificativa em "Acompanhamento" e reenvia;
+  4. a CGLIC refaz a contratação e a submete de novo à aprovação.
+- Se a demanda de um DFD vai ser executada em duas compras, o DFD é corrigido e desdobrado em dois, cada um vinculado à sua contratação. Assim cada contratação continua ligada ao seu DFD.
+
+### 12.3 Contratações criadas direto no Novo Divulgação de Compras
+
+O Novo DC tem o botão **"+ Criar"**. A própria tela informa que se destina à execução das contratações do PCA "bem como à criação de novas contratações não planejadas". Os tutoriais do Compras.gov.br preveem esse caminho para a dispensa eletrônica, com ou sem disputa, e para a inexigibilidade: a contratação pode vir do PGC ou nascer de um novo processo.
+
+**O sistema não bloqueia a contratação fora do PCA, mas as normas exigem o plano.** Contratar pelo "+ Criar" não dispensa a demanda de constar do PCA (Decreto, arts. 6º e 17; Portaria nº 405/2020, arts. 24 e 26). As contratações diretas entram no PCA (seção 2). As dispensas por valor (art. 75, I e II, da Lei nº 14.133/2021) **não** estão entre as exceções do art. 7º do Decreto.
+
+**Regra da SENASP [proposta]:**
+
+| Situação | Caminho |
+|---|---|
+| A demanda está no PCA | **Receber** a contratação planejada (seção 12.2). Não criar outra pelo "+ Criar", porque isso duplica a contratação e desliga a execução do plano. |
+| A demanda não está no PCA e não está no art. 7º | A área cria o DFD no PGC no ano corrente (PCA em execução), com a justificativa da inclusão excepcional (seção 11.2). A CGLIC forma a contratação, a autoridade competente aprova a alteração e o PCA atualizado vai ao PNCP. Só então a contratação é recebida no Novo DC. |
+| A demanda está numa exceção do art. 7º (sigilo, suprimento de fundos, art. 75, VI a VIII, como a emergência, e pronto pagamento) | Pode ser criada direto no Novo DC. O processo registra a hipótese do art. 7º. Se a necessidade continuar depois da emergência, ela entra no PCA seguinte. |
+
+A CGLIC é a única unidade que usa o "+ Criar" na UASG 200331. Cada uso fica registrado com o enquadramento (exceção do art. 7º, ou número do DFD incluído). As contratações sem vínculo com o PCA entram no relatório de riscos (seção 12.4).
+
+### 12.4 Relatório de riscos
+
+A partir de julho do ano de execução, a CGLIC elabora relatórios sobre a provável não efetivação das contratações previstas, no mínimo a cada dois meses e, pelo menos, em julho, setembro e novembro. O relatório vai à autoridade competente para as medidas de correção (art. 19). O monitoramento considera:
 
 - as contratações concluídas, em andamento, não iniciadas, adiadas ou canceladas;
 - o cumprimento das datas pretendidas;
 - o risco de não conclusão até o fim do exercício e a causa dos atrasos;
 - a necessidade de ajustar quantidades, valores, prioridades ou datas;
-- a disponibilidade orçamentária, inclusive do FNSP.
+- a disponibilidade orçamentária, inclusive do FNSP;
+- as contratações criadas direto no Novo DC e o seu enquadramento (seção 12.3).
 
-**Fim do exercício.** As contratações planejadas e não realizadas são justificadas. Se continuarem necessárias, entram no PCA do ano seguinte (art. 19, § 3º). Basta mudar a data do DFD? Não: a área revisa a data, o valor, a quantidade, a prioridade e a justificativa.
+### 12.5 Fim do exercício
+
+As contratações planejadas e não realizadas são justificadas. Se continuarem necessárias, entram no PCA do ano seguinte (art. 19, § 3º). Basta mudar a data do DFD? Não: a área revisa a data, o valor, a quantidade, a prioridade e a justificativa.
 
 ## 13. Erros comuns e boas práticas
 
@@ -382,6 +434,8 @@ Se o DFD já estiver associado a ETP, TR ou mapa de riscos, a área precisa desa
 | Não vincular o DFD ao ETP, ao TR e ao mapa de riscos | Associar o DFD aos artefatos seguintes no Compras.gov.br |
 | Indicar um único responsável | Indicar pelo menos dois responsáveis |
 | Deixar a contratação não concluída sumir do planejamento | Reavaliar e incluir no PCA do ano seguinte |
+| Criar a contratação pelo "+ Criar" do Novo DC quando ela já está no PCA, ou quando não está e não é exceção do art. 7º | Receber a contratação planejada; se a demanda não está no PCA, incluí-la antes pelo PGC (seção 12.3) |
+| Detalhar no Novo DC um item de classe que muda o objeto ou o valor planejado | Corrigir o DFD e alterar o PCA antes (seção 12.2) |
 
 ## 14. Pendências desta minuta
 
@@ -390,3 +444,4 @@ Se o DFD já estiver associado a ETP, TR ou mapa de riscos, a área precisa desa
 3. **Norma interna:** a Portaria nº 405/2020 está em revisão. Esta minuta pode servir de base para a parte de PCA da nova norma, ou ser aprovada como orientação da SENASP.
 4. **Procedimento para contratações sigilosas.**
 5. **Área requisitante** das demandas consolidadas do SUSP.
+6. **Novo Divulgação de Compras:** aprovar as regras das seções 12.2 e 12.3 e confirmar quem tem o perfil Divulga1 na UASG 200331.

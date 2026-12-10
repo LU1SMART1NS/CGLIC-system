@@ -28,9 +28,10 @@ O calendário interno do manual (envio interno até 28/2, devolução de 1º a 2
 | Requisitante | PAC-REQUI (área requisitante) | Diretorias da SENASP |
 | Área técnica | PAC-TIC para TIC; nos demais casos, a própria área | A própria área; TIC passa antes pela CGLIC (2025-3118) |
 | Setor de contratações | PAC-UNCOMP (unidade de compras): analisa, devolve e aprova itens | CGLIC |
-| Autoridade competente | PAC-AUTOR: aprova, reprova e devolve | Direção da DGFNSP |
+| Autoridade competente | PAC-AUTOR: aprova, reprova e devolve; PCA-AUTORG faz o mesmo para várias UASGs | Direção da DGFNSP |
+| Execução da contratação | Divulga1 no Novo Divulgação de Compras (incorporou o antigo PCA-EXEC) | CGLIC |
 
-Os nomes dos perfis vêm das perguntas frequentes do PGC; o manual da Saúde usa PCA-REQUI, PCA-UNCOMP e PCA-AUTOR. Um usuário tem um só perfil por UASG, e a tramitação ocorre só dentro da mesma UASG.
+Os nomes dos perfis vêm das perguntas frequentes do PGC e do material "Tira dúvidas PCA" (Compras.gov.br/SP, 08/04/2025); o manual da Saúde usa PCA-REQUI, PCA-UNCOMP e PCA-AUTOR. Um usuário tem um só perfil por UASG, e a tramitação ocorre só dentro da mesma UASG.
 
 **Visibilidade:** o rascunho do DFD fica com quem o criou e com os editores indicados. A CGLIC só vê o DFD depois do envio. O módulo não tem acesso a rascunhos.
 
@@ -53,6 +54,15 @@ Em todos os itens consultados do PCA 2026 e do PCA 2027 do Ministério (os 2.568
 ### 3.3 Situações do módulo **[proposta]**
 
 Para cada DFD acompanhado pelo módulo: `recebido` → `em triagem` → `devolver` → `devolvido` → `reenviado` → `apto` → `consolidado` → `publicado`. Para cada item publicado: `planejado` → `em processo` → `contratado` / `adiado` / `cancelado` / `não realizado`.
+
+### 3.4 Contratação no PGC e no Novo Divulgação de Compras
+
+Etapas do PGC (abas): Elaboração de DFDs → Consolidação das demandas → Formação do PCA → Aprovação do PCA.
+
+- **Contratação no PGC:** Rascunho (em "Formação do PCA", aba "Em elaboração") → Aguardando aprovação → Aprovada ou Reprovada. A autoridade pode **devolver** uma contratação aprovada; ela volta à CGLIC como "Devolvida", em rascunho.
+- **DFD na consolidação:** a CGLIC pode devolver o DFD com comentário e incluir acompanhamentos ("Incluir acompanhamento") enquanto ele não estiver numa contratação. Para devolver um DFD que já está numa contratação aprovada, é preciso devolver a contratação, excluir o DFD dela ("Itens incluídos" → "Excluir selecionados") e então devolvê-lo.
+- **Novo DC:** a contratação aprovada aparece em "PCA *ano* – Em Execução" com as ações **Receber** e **Devolver**. Situações vistas: Aprovada, Preparação, Edição. Abas: Contratações Minhas UASG, Em Andamento, Encerradas. O botão "+ Criar" abre contratação não planejada.
+- **Itens no Novo DC:** item de classe chega sem código nem quantidade ("não detalhado"), só com o valor; item de PDM chega sem quantidade; item CATMAT chega completo. No Novo DC é possível detalhar, adicionar e excluir itens a qualquer tempo. O PCA publicado não reflete esse detalhamento.
 
 ## 4. O DFD
 
@@ -101,6 +111,7 @@ Base comum: Decreto 10.947, art. 5º, I e IV, e art. 11, I; Portaria 405/2020, a
 | Q8 | Objeto com ata vigente | código do item igual ao de item de ata vigente da SENASP com saldo | CSV/API cruzados com as atas do sistema | alerta |
 | Q9 | Demanda repetida entre áreas | mesmo código, PDM ou classe em DFDs de áreas diferentes | CSV e API | sugestão de agregação |
 | Q10 | Valor fora da referência | valor unitário muito distante do de outros órgãos para o mesmo item | API, endpoint 2 | alerta |
+| Q11 | Contratação fora do PCA | contratação da UASG criada pelo "+ Criar" do Novo DC, sem DFD, fora das exceções do art. 7º | a investigar: PNCP (contratações) e dados abertos de compras | alerta e registro no relatório de riscos |
 
 Medição no PCA 2027 da UASG 200331 (CSV exportado do PGC): 758 itens, 129 DFDs, 112 contratações.
 
@@ -146,13 +157,14 @@ Datas de publicação observadas: PCA 2025 em 05/07/2024, PCA 2026 em 30/10/2025
 | a) Elaboração | Calendário (seção 1), regras de preenchimento (seção 4), histórico de qualidade por área (seção 5, medição), sugestão de itens por classe (endpoint 2) |
 | b) Consolidação | Detector Q1 a Q10, fila de devolução com despacho, agregação (Q9), cruzamento com atas (Q8), prioridade e complexidade (seção 6), calendário de contratação |
 | c) Aprovação e divulgação | Conferência do consolidado com o publicado (endpoint 1), prazo do link no sítio |
-| d) Execução, monitoramento e alteração | Histórico de alterações (datas de atualização e cópias a cada sincronização), situação de execução, relatório de riscos (art. 19), não realizadas (art. 19, § 3º), verificação de demanda fora do PCA (art. 17) |
+| d) Execução, monitoramento e alteração | Histórico de alterações (datas de atualização e cópias a cada sincronização), situação de execução, relatório de riscos (art. 19), não realizadas (art. 19, § 3º), verificação de demanda fora do PCA (art. 17), contratações criadas direto no Novo DC (Q11) |
 
 ## 10. Lacunas
 
 1. Estrutura do Ministério da Segurança Pública e posição da SENASP (o manual mantém por ora a estrutura atual: autoridade competente na Direção da DGFNSP, UASG 200331); vigência do ComprasSusp.
 2. Norma interna de PCA sob a Lei 14.133 (a Portaria 405/2020 está em revisão) e calendários internos de 2023 em diante.
 3. Significado de `statusContratacaoExecucao` e de `codigoCategoriaArtefato`.
-4. O que acontece com o DFD depois de "Devolvido" e como aparecem a consolidação e a aprovação no PGC atual: os materiais oficiais lidos cobrem só a fase de demanda.
+4. Telas da consolidação e da formação do PCA: o "Tira dúvidas PCA" (SP, 2025) mostra o fluxo de devolução (seção 3.4), mas não há material oficial federal lido sobre agregação e calendário de contratação.
 5. Conteúdo do CSV exportado durante a elaboração.
 6. Textos não conferidos no DOU: as normas foram lidas na compilação da Câmara dos Deputados e na Biblioteca Digital do MJ.
+7. Campo, nos dados públicos (PNCP ou dados abertos de compras), que ligue a contratação executada à contratação do PCA. Sem ele, a regra Q11 e a conciliação planejado × executado dependem do número da contratação.
