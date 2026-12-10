@@ -28,7 +28,7 @@ export interface VoltaDoCiclo {
   apaga: string | null;
   /** Por que não volta. */
   impede: string | null;
-  /** Há passo a mostrar: sem nenhum marco além do Recebido o botão nem aparece. */
+  /** O botão aparece: no Recebido também, com a explicação de que não há etapa antes. */
   mostrar: boolean;
 }
 
@@ -67,10 +67,13 @@ export function voltaDoCiclo(cycle: PaymentFollowUpCycle): VoltaDoCiclo {
   const eventos = cycle.eventos ?? [];
   const marcos = marcosEmVigor(eventos);
   const ultimo = marcos[marcos.length - 1];
-  if (!ultimo || ultimo.tipo === 'RECEBIDO') {
-    return { para: null, apaga: null, impede: null, mostrar: false };
-  }
   const nao = (impede: string): VoltaDoCiclo => ({ para: null, apaga: null, impede, mostrar: true });
+  if (!ultimo) return { para: null, apaga: null, impede: null, mostrar: false };
+  if (ultimo.tipo === 'RECEBIDO') {
+    return nao(
+      'Este é o primeiro passo do ciclo: não há etapa para voltar. Para corrigir o processo SEI, as datas, o vencimento, o prazo de conferência ou as notas, use "Corrigir dados do recebimento". Se o ciclo foi aberto por engano, cancele-o.'
+    );
+  }
   if (ultimo.automatico) {
     return nao(
       'Este passo foi registrado pelo sistema a partir do SIAFI/Tesouro (liquidação ou ordem bancária) e não volta por aqui. Se a CGOFI devolveu o processo, use "Registrar resultado da CGOFI".'

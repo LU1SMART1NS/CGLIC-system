@@ -14,8 +14,17 @@ const conferido = ev('e2', 'CONFERIDO', '2026-12-02T10:00:00Z');
 const enviado = ev('e3', 'ENVIADO_CGOFI', '2026-12-03T10:00:00Z', { sei: '1234567' });
 
 describe('voltaDoCiclo', () => {
-  it('só com o Recebido não há botão', () => {
-    expect(voltaDoCiclo(ciclo('RECEBIDO', [recebido])).mostrar).toBe(false);
+  it('no Recebido o botão aparece e explica que não há etapa antes', () => {
+    const v = voltaDoCiclo(ciclo('RECEBIDO', [recebido]));
+    expect(v.mostrar).toBe(true);
+    expect(v.para).toBeNull();
+    expect(v.impede).toContain('Corrigir dados do recebimento');
+  });
+
+  it('depois de voltar até o Recebido, o botão continua com a explicação', () => {
+    const v = voltaDoCiclo(ciclo('RECEBIDO', [recebido, { ...conferido, desfeito: true }, ev('e5', 'VOLTA', '2026-12-04T10:00:00Z')]));
+    expect(v.mostrar).toBe(true);
+    expect(v.para).toBeNull();
   });
 
   it('conferido volta para a conferência', () => {
