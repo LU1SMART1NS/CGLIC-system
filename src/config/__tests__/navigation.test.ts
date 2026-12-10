@@ -357,11 +357,11 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
       expect(findAreaForTabs(visible, '/emendas/beneficiarios')?.id).toBe('configuracoes');
     });
 
-    it('Gestor de PCA vê o Painel dele no Início e a área PCA (Consulta DFD · Cargas · Áreas); a consulta também vê o PCA', () => {
+    it('Gestor de PCA vê o Painel dele no Início e a área PCA (DFDs · Consulta DFD · Cargas · Áreas); a consulta também vê o PCA', () => {
       const menu = filterNavigationByRole(navigationConfig, 'gestor_pca');
       expect(menu.map((i) => i.id)).toEqual(['visao-geral', 'pca']);
       expect(menu[0].children?.map((c) => [c.label, c.route, c.group])).toEqual([['Painel', '/pca/inicio', undefined]]);
-      expect(menu[1].children?.map((c) => [c.label, c.route])).toEqual([['Consulta DFD', '/pca/consulta'], ['Cargas', '/pca/cargas'], ['Áreas', '/pca/areas']]);
+      expect(menu[1].children?.map((c) => [c.label, c.route])).toEqual([['DFDs', '/pca/dfds'], ['Consulta DFD', '/pca/consulta'], ['Cargas', '/pca/cargas'], ['Áreas', '/pca/areas']]);
       expect(rotaInicialDoPerfil('gestor_pca')).toBe('/pca/inicio');
       for (const role of ['admin', 'leitor'] as const) {
         const inicio = filterNavigationByRole(navigationConfig, role).find((i) => i.id === 'visao-geral');

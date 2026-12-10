@@ -58,6 +58,8 @@ const PcaConsultaDfdPage = lazyComRecarga(() => import('./components/pca/PcaCons
 const PcaInicioPage = lazyComRecarga(() => import('./components/pca/PcaInicioPage').then((m) => ({ default: m.PcaInicioPage })));
 const PcaAreasPage = lazyComRecarga(() => import('./components/pca/PcaAreasPage').then((m) => ({ default: m.PcaAreasPage })));
 const PcaCargasPage = lazyComRecarga(() => import('./components/pca/PcaCargasPage').then((m) => ({ default: m.PcaCargasPage })));
+const PcaDfdsPage = lazyComRecarga(() => import('./components/pca/PcaDfdsPage').then((m) => ({ default: m.PcaDfdsPage })));
+const PcaDfd360Page = lazyComRecarga(() => import('./components/pca/PcaDfd360Page').then((m) => ({ default: m.PcaDfd360Page })));
 const EmendasInicioPage = lazyComRecarga(() => import('./components/emendas/EmendasInicioPage').then((m) => ({ default: m.EmendasInicioPage })));
 const EmendasPedidosPage = lazyComRecarga(() => import('./components/emendas/EmendasPedidosPage').then((m) => ({ default: m.EmendasPedidosPage })));
 const EmendasItensEKitsPage = lazyComRecarga(() => import('./components/emendas/EmendasItensEKitsPage').then((m) => ({ default: m.EmendasItensEKitsPage })));
@@ -575,6 +577,22 @@ const AppContent: React.FC = () => {
               element={
                 <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
                   <PcaAreasPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/pca/dfds"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaDfdsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/pca/dfds/:ano/:numero"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaDfd360Page />
                 </RequireRole>
               }
             />

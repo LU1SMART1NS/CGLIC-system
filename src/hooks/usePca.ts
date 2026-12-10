@@ -11,8 +11,16 @@ import {
   listarDfdsDaUasg,
   type CargaRegistrada,
   type DfdDoPca,
-  type ItemDoDfd
+  type ItemDoDfd,
+  desfazerDevolucaoPca,
+  listarAlteracoesDoDfd,
+  listarAtasDosItensPca,
+  listarDevolucoesPca,
+  listarItensDoPca,
+  registrarDevolucaoPca,
+  type AlteracaoDoDfd
 } from '../services/pcaService';
+import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
 
 /** PCA (migration 333): o gestor de PCA e o coordenador importam; a consulta lê. */
 export function podeVerPca(role: AppRole | null | undefined): boolean {
@@ -83,5 +91,65 @@ export function useDefinirAreaPca() {
       void qc.invalidateQueries({ queryKey: PCA_KEY });
       void qc.invalidateQueries({ queryKey: ['internal-departments'] });
     }
+  });
+}
+
+// Entrega 2 (migration 336): triagem e devolução.
+
+/** Itens do PCA inteiro (UASG + ano), base do detector. */
+export function usePcaItensDoPca(uasg: string, anoPca: number | null) {
+  const { role } = useAuth();
+  return useQuery<ItemDoDfd[], Error>({
+    queryKey: [...PCA_KEY, 'itens-do-pca', uasg, anoPca],
+    queryFn: () => listarItensDoPca(uasg, anoPca as number),
+    enabled: podeVerPca(role) && Boolean(uasg && anoPca),
+    staleTime: 60 * 1000
+  });
+}
+
+/** Itens do PCA com ata vigente e saldo (Q8). */
+export function usePcaAtasDosItens(uasg: string, anoPca: number | null) {
+  const { role } = useAuth();
+  return useQuery<AtaDoItemPca[], Error>({
+    queryKey: [...PCA_KEY, 'atas-dos-itens', uasg, anoPca],
+    queryFn: () => listarAtasDosItensPca(uasg, anoPca as number),
+    enabled: podeVerPca(role) && Boolean(uasg && anoPca),
+    staleTime: 5 * 60 * 1000
+  });
+}
+
+export function usePcaDevolucoes(uasg: string) {
+  const { role } = useAuth();
+  return useQuery<DevolucaoPca[], Error>({
+    queryKey: [...PCA_KEY, 'devolucoes', uasg],
+    queryFn: () => listarDevolucoesPca(uasg),
+    enabled: podeVerPca(role) && Boolean(uasg),
+    staleTime: 60 * 1000
+  });
+}
+
+export function usePcaAlteracoesDoDfd(uasg: string, numeroDfd: string | null) {
+  const { role } = useAuth();
+  return useQuery<AlteracaoDoDfd[], Error>({
+    queryKey: [...PCA_KEY, 'alteracoes', uasg, numeroDfd],
+    queryFn: () => listarAlteracoesDoDfd(uasg, numeroDfd as string),
+    enabled: podeVerPca(role) && Boolean(uasg && numeroDfd),
+    staleTime: 60 * 1000
+  });
+}
+
+export function useRegistrarDevolucaoPca() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: registrarDevolucaoPca,
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...PCA_KEY, 'devolucoes'] })
+  });
+}
+
+export function useDesfazerDevolucaoPca() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: desfazerDevolucaoPca,
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...PCA_KEY, 'devolucoes'] })
   });
 }
