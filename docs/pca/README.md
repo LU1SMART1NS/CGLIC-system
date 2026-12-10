@@ -5,6 +5,7 @@ Artefatos de conhecimento do módulo PCA, reunidos em 10/12/2026, antes de qualq
 | Documento | Para quem | Conteúdo |
 |---|---|---|
 | [manual-pca-senasp.md](manual-pca-senasp.md) | Áreas requisitantes, CGLIC e autoridade competente | Minuta do Manual de PCA da SENASP, adaptada do manual do Ministério da Saúde: papéis, calendário, preenchimento do DFD, critérios de devolução, consolidação, revisão, monitoramento |
+| [plano-do-modulo.md](plano-do-modulo.md) | Quem decide e quem constrói | Objetivo, fontes, modelo de dados, telas, detector, entregas com datas, riscos e decisões pendentes |
 | [base-de-conhecimento.md](base-de-conhecimento.md) | Quem constrói o módulo | Prazos, perfis, situações, campos do DFD, regras de qualidade (detector), prioridade, fontes de dados e o que cada fase do módulo usa |
 | [fontes/legislacao.md](fontes/legislacao.md) | Consulta | Transcrição literal, com a fonte de cada texto: Decreto 10.947/2022, Lei 13.675/2018, Lei 13.756/2018, Decreto 9.609/2018, Decreto 10.822/2021, Portarias MJSP 669/2020, 405/2020 e 665/2024, Resolução SAA/SE/MJSP 1/2021 e MP 1.405/2026 |
 | [fontes/pgc-telas.md](fontes/pgc-telas.md) | Consulta | Leitura, página a página, dos materiais oficiais "Passo a passo PGC" e "DFD na prática": fluxo, situações, campos e níveis do item |
