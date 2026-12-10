@@ -79,6 +79,7 @@ As áreas requisitantes **não** usam o módulo na primeira versão. Elas contin
 
 | Aba | Rota | Para quê | Fase |
 |---|---|---|---|
+| Consulta DFD | `/pca/consulta` | Escolher a UASG (e, se quiser, a área requisitante), informar número e ano do DFD e ver, item por item, em que contratação cada um entrou: número, título e situação da contratação; itens ainda sem contratação aparecem como tal. Avisa quando o DFD foi dividido em mais de uma contratação | b, c, d |
 | Ciclo | `/pca` | Calendário interno (manual, 5.2), etapa atual, prazos, contagens por situação, última carga, botão "Importar CSV" | todas |
 | DFDs | `/pca/dfds` | Fila de triagem. Trilho: Devolver · Atenção · Aptos · Todos. Filtros: área, regra, prioridade, valor. Linha abre o DFD 360 | a, b |
 | DFD 360 | `/pca/dfds/:ano/:numero` | Itens com o nível marcado; achados; botão "Gerar despacho" (texto do modelo do manual, para copiar e colar no PGC); "Marcar como devolvido no PGC"; histórico de alterações | a, b |
@@ -86,6 +87,8 @@ As áreas requisitantes **não** usam o módulo na primeira versão. Elas contin
 | Contratações | `/pca/contratacoes` | Contratações do PCA, com prioridade, complexidade, data pretendida e calendário de contratação; conferência do consolidado com o publicado | b, c, d |
 | Execução | `/pca/execucao` | Andamento de cada contratação; risco de não conclusão; contratações fora do PCA (Q11); "Gerar relatório de riscos" (art. 19) para julho, setembro e novembro | d |
 | Áreas | `/pca/areas` | Qualidade por área ao longo dos ciclos (percentual de itens genéricos, devoluções, inclusões fora do prazo) | a, d |
+
+**Consulta DFD.** A chave é UASG + número/ano do DFD, que é como o PGC numera. O ano do DFD pode ser diferente do ano do PCA (o DFD 102/2026 está no PCA 2027), então a tela procura em todos os PCAs carregados. A resposta vem do CSV, que traz o número da contratação de cada item. Os dados abertos só trazem o título da contratação; servem de reserva enquanto não houver carga. No PCA 2027, 10 dos 129 DFDs foram divididos em mais de uma contratação.
 
 **Despacho.** É montado com os achados abertos do DFD, no texto do modelo do manual (seção 9.2), e é copiado para o "Devolver" do PGC. Quando a responsável marca o DFD como devolvido, o módulo espera o reenvio. O reenvio é reconhecido numa carga seguinte, pela mudança dos itens, e os achados resolvidos se fecham sozinhos.
 
@@ -114,14 +117,14 @@ Cada entrega é uma PR para a `main`, com migration, RPC, telas e testes. As dat
 | # | Entrega | Inclui | Quando precisa estar pronta |
 |---|---|---|---|
 | 0 | Teste do CSV com DFD enviado | ação da responsável, sem código | até 15/1/2027 |
-| 1 | Base e importação | perfil e permissões; tabelas; importação do CSV com prévia do que muda; mapa de áreas; carga do PCA 2026 e 2027 como histórico; aba Ciclo | fim de janeiro/2027 |
+| 1 | Base, importação e consulta | perfil Gestor de PCA e permissões; tabelas; importação do CSV com prévia do que muda; mapa de áreas; carga do PCA 2026 e 2027 como histórico; aba Ciclo; **Consulta DFD** | fim de janeiro/2027 |
 | 2 | Triagem e devolução | detector Q1–Q4, Q7–Q9; abas DFDs e DFD 360; despacho; controle de devolvidos e reenviados | antes de 1/3/2027 (início da análise) |
 | 3 | Consolidação | aba Itens; aba Contratações com prioridade, complexidade e calendário de contratação | antes de 2/4/2027 (início da consolidação) |
 | 4 | Publicado e alterações | recurso `pca_publicado` na `sincronizar-fontes` (endpoints 1 e 3); conferência consolidado × publicado; histórico de alterações do PCA em execução | antes de 15/5/2027 (aprovação) |
 | 5 | Execução e relatório de riscos | aba Execução; situação de cada contratação do PCA 2027; relatório do art. 19; não realizadas para o PCA seguinte | antes de julho/2027 (primeiro relatório) |
 | 6 | Fora do PCA e áreas | Q10, Q11 (se a lacuna 7 for resolvida); aba Áreas | segundo semestre/2027 |
 
-A entrega 4 pode vir antes da 3 se o acompanhamento do PCA 2027 em execução for mais urgente que a consolidação do PCA 2028.
+Decidido em 10/12/2026: a consolidação (entrega 3) vem antes do PCA publicado (entrega 4).
 
 ## 9. Testes
 
@@ -147,9 +150,13 @@ A entrega 4 pode vir antes da 3 se o acompanhamento do PCA 2027 em execução fo
 | A responsável deixa de importar | dados velhos | a aba Ciclo mostra a idade da última carga e avisa antes de cada etapa do calendário |
 | Códigos de área do PGC sem par interno | DFD sem área | tela de mapa de áreas; DFD aparece como "área não mapeada" |
 
-## 12. Decisões pendentes
+## 12. Decisões
 
-1. Perfil próprio "Gestor de PCA" ou permissão dada a um perfil existente.
-2. Ordem das entregas 3 e 4.
-3. Quem faz a entrega 0 e quando.
-4. Se a primeira versão já deve mostrar às áreas a qualidade dos seus DFDs.
+Tomadas em 10/12/2026:
+
+1. Perfil próprio **Gestor de PCA** (`gestor_pca`).
+2. Consolidação (entrega 3) antes do PCA publicado (entrega 4).
+3. As áreas requisitantes não usam o módulo na primeira versão.
+4. Tela **Consulta DFD** na entrega 1.
+
+Pendente: quem faz o teste da entrega 0 e quando.
