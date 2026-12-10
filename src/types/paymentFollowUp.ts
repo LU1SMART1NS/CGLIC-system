@@ -132,7 +132,7 @@ export interface PaymentCycleDocument {
 
 export type PaymentCycleEventTipo =
   | 'RECEBIDO' | 'CONFERIDO' | 'PENDENCIA' | 'RETORNO' | 'ENVIADO_CGOFI' | 'DEVOLVIDO' | 'LIQUIDADO' | 'PAGO' | 'OB_CANCELADA'
-  | 'CANCELADO' | 'PRAZO_ALONGADO' | 'PRORROGACAO_LIQUIDACAO' | 'ENVIADO_COLOG' | 'FATURA_VINCULADA';
+  | 'CANCELADO' | 'PRAZO_ALONGADO' | 'PRORROGACAO_LIQUIDACAO' | 'ENVIADO_COLOG' | 'FATURA_VINCULADA' | 'VOLTA';
 
 /** Registro do histórico do ciclo: marcos, pendências e prazos alongados. */
 export interface PaymentCycleEvent {
@@ -151,6 +151,8 @@ export interface PaymentCycleEvent {
   registradoPorNome?: string;
   /** Registrado pela conciliação do sistema. */
   automatico?: boolean;
+  /** Desfeito pelo Voltar etapa (migration 335): fica no histórico, riscado, e não conta. */
+  desfeito?: boolean;
   criadoEm: string;
 }
 

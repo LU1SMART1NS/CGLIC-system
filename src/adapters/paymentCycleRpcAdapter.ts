@@ -236,6 +236,19 @@ export function ligarFaturasCicloRpc(input: {
   });
 }
 
+/** Voltar etapa: desfaz o último marco do ciclo, com motivo (migration 335). */
+export function voltarEtapaCicloRpc(input: {
+  cycleKey: string;
+  motivo: string;
+  registradoPorNome?: string;
+}): Promise<{ success: boolean; cycle_key: string; status: string; desfeito: string }> {
+  return callRpc('voltar_etapa_ciclo_pagamento', {
+    p_cycle_key: input.cycleKey,
+    p_motivo: input.motivo,
+    p_registrado_por_nome: input.registradoPorNome ?? null
+  });
+}
+
 export function addPaymentDocumentRpc(input: {
   cycleKey: string;
   tipo: string;

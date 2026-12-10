@@ -77,6 +77,7 @@ function hookResult(cycles: PaymentFollowUpCycle[] = []): ReturnType<typeof paym
     removeDocument: vi.fn().mockResolvedValue(undefined),
     updateCycleInfo: vi.fn().mockResolvedValue(undefined),
     ligarFaturas: vi.fn().mockResolvedValue(undefined),
+    voltarEtapa: vi.fn().mockResolvedValue(undefined),
     deleteCycle: vi.fn().mockResolvedValue(undefined),
     refetch: vi.fn()
   };
@@ -388,6 +389,19 @@ describe('PaymentCyclePanel', () => {
     expect(html).toContain('Pago (OB emitida)');
     expect(html).not.toContain('title="Conferir"');
     expect(html).not.toContain('title="Enviar à CGOFI"');
+  });
+
+  it('Voltar etapa: aparece depois do primeiro marco, só para quem edita', () => {
+    const ev = (id: string, tipo: any, criadoEm: string, over: any = {}) => ({ id, tipo, dataEvento: criadoEm.slice(0, 10), criadoEm, ...over });
+    const conferido: PaymentFollowUpCycle = {
+      ...baseCycle,
+      status: 'CONFERIDO',
+      eventos: [ev('e1', 'RECEBIDO', '2026-09-10T09:00:00Z'), ev('e2', 'CONFERIDO', '2026-09-12T09:00:00Z')]
+    };
+    expect(renderPanel(conferido)).toContain('data-testid="payment-voltar-');
+    expect(renderPanel(conferido)).toContain('voltar para &quot;Em conferência&quot;');
+    expect(renderPanel(conferido, { canEdit: false })).not.toContain('payment-voltar-');
+    expect(renderPanel({ ...baseCycle, eventos: [ev('e1', 'RECEBIDO', '2026-09-10T09:00:00Z')] })).not.toContain('payment-voltar-');
   });
 
   it('o acompanhamento é só pelos marcos: não há checklist de tarefas aberto no ciclo', () => {

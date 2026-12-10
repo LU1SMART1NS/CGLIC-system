@@ -46,6 +46,7 @@ import {
   updatePaymentCycleInfoRpc,
   deletePaymentCycleRpc,
   ligarFaturasCicloRpc,
+  voltarEtapaCicloRpc,
   type CreatePaymentCycleInput,
   type RegisterPaymentMarcoInput
 } from '../adapters/paymentCycleRpcAdapter';
@@ -85,6 +86,8 @@ export interface UseContractPaymentFollowUpResult {
   updateCycleInfo: (input: { cycleKey: string; responsavelNome?: string; responsavelUserId?: string; observacoes?: string }) => Promise<void>;
   /** Escolhe (ou troca) as faturas de um ciclo já enviado à CGOFI. */
   ligarFaturas: (input: { cycleKey: string; faturas: number[]; justificativa?: string; registradoPorNome?: string }) => Promise<void>;
+  /** Voltar etapa: desfaz o último marco, com motivo (migration 335). */
+  voltarEtapa: (input: { cycleKey: string; motivo: string; registradoPorNome?: string }) => Promise<void>;
   /** A leitura dos ciclos, para a faixa "não carregou" (sem ela, o contrato pareceria sem ciclos). */
   consulta?: { data?: unknown; isError: boolean; error: unknown; isFetching?: boolean; refetch: () => Promise<unknown> };
   refetch: () => void;
@@ -141,6 +144,14 @@ export function useContractPaymentFollowUp(
   const infoMutation = useMutation({ mutationFn: updatePaymentCycleInfoRpc, onSuccess: invalidate });
   const deleteMutation = useMutation({ mutationFn: deletePaymentCycleRpc, onSuccess: invalidate });
   const faturasMutation = useMutation({ mutationFn: ligarFaturasCicloRpc, onSuccess: invalidate });
+  const voltarMutation = useMutation({ mutationFn: voltarEtapaCicloRpc, onSuccess: invalidate });
+
+  const voltarEtapa = useCallback(
+    async (input: { cycleKey: string; motivo: string; registradoPorNome?: string }): Promise<void> => {
+      await voltarMutation.mutateAsync(input);
+    },
+    [voltarMutation]
+  );
 
   const ligarFaturas = useCallback(
     async (input: { cycleKey: string; faturas: number[]; justificativa?: string; registradoPorNome?: string }): Promise<void> => {
@@ -205,6 +216,7 @@ export function useContractPaymentFollowUp(
     updateCycleInfo,
     deleteCycle,
     ligarFaturas,
+    voltarEtapa,
     consulta: consultaCiclos,
     refetch: refetchQuery
   };

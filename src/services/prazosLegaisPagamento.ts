@@ -48,7 +48,7 @@ function diasUteisEntre(inicio: Date | null, fim: Date | null): number {
  * ou hoje, se ainda não voltou).
  */
 export function diasUteisComContratado(cycle: Pick<PaymentFollowUpCycle, 'eventos'>, hoje: Date): number {
-  const eventos = [...(cycle.eventos ?? [])].sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
+  const eventos = (cycle.eventos ?? []).filter((e) => !e.desfeito).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
   let total = 0;
   let desde: Date | null = null;
   for (const e of eventos) {
