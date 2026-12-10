@@ -68,7 +68,8 @@ export interface ArpItemRecord {
   dataVigenciaInicial: string;
   dataVigenciaFinal: string;
   numeroItem: string;
-  codigoItem: number;
+  /** CATMAT/CATSER como o Compras.gov.br publica; nulo quando a fonte não traz (PNCP). */
+  codigoItem: number | null;
   descricaoItem: string;
   tipoItem: string;
   quantidadeHomologadaItem: number;

@@ -159,10 +159,11 @@ Situação em 14/10/2026: 126 arquivos, de `20260917000001` a `20261014000124`.
 | 240 | `20261029000240_divisao_da_ata_montada.sql` | Atas a montar, entrega 3 (D5): view `v_divisao_da_ata_montada` — a divisão do gerenciador entre as unidades internas planejada no Quadro 2 da montagem, por item da ata já publicada (ligada pela compra, pelo fornecedor e pelo número do item). Só sugestão: a janela "Alocação do item" oferece "Usar esta divisão" em item sem alocação e a gravação continua pelo `save_allocations_atomic`. |
 | 252 | `20261103000252_emendas_painel_siop.sql` | Emendas registradas sozinhas pelo Painel do Orçamento Federal do SIOP (recurso `emendas_siop_painel`, só o órgão 30000 - MJSP): `siop_painel_emendas` (foto a partir de 2026, uma linha por emenda × ação × GND × modalidade), `emenda_autor_codigos` (código do autor no SIOP → parlamentar ou bancada; as 27 bancadas da 155 não tinham código), `emendas_siop.origem` (CAEP ou PAINEL), views `v_emendas_do_painel` e `v_emendas_painel_sem_parlamentar`, `gravar_emendas_siop_painel` (só servidor, uma transação: troca a foto, aprende os códigos, registra a emenda nova de compra direta 21BM/90 com valor > 0 e, sem pedido, acompanha valor e GND do painel), `disparar_sincronizacao` com `x-region: sa-east-1`; agendamento diário às 13:22 UTC. |
 | 333 | `20261210000333_pca_perfil_e_carga_do_csv.sql` | PCA, entrega 1: perfil `gestor_pca` (Gestor de PCA) e permissões `pca.view` (coordenador, gestor de PCA e consulta) e `pca.manage` (coordenador e gestor de PCA); tabelas `pca_cargas`, `pca_contratacoes`, `pca_itens` (chave UASG + ano do PCA + DFD + classificação + nº do item: no PGC a numeração recomeça entre material e serviço, e o mesmo DFD pode estar em dois PCAs) e `pca_alteracoes` (o que cada carga incluiu e excluiu, com a linha inteira, e alterou, campo a campo); `pca_areas` (de-para da área do PGC para a unidade interna, FK em `internal_departments.sigla`; a unidade ligada fica em uso em `uso_unidade_interna`/`unidades_internas_em_uso`); RPCs `importar_carga_pca` (prévia sem gravar ou gravação; cada carga substitui o PCA da UASG naquele ano) e `definir_area_pca`; views `v_pca_itens`, `v_pca_dfds` e `v_pca_areas`. Só leitura direta pelas telas; a escrita é só pelas RPCs. Teste: `supabase/tests/pca_regression.sql`. |
+| 334 | `20261210000334_codigo_do_item_da_ata.sql` | `itens_ata.codigo_item` (CATMAT/CATSER) e `tipo_item` (Material/Serviço), gravados pela sincronização das atas com o que o Compras.gov.br publica; o PNCP não traz o código e, pelo gatilho `trg_itens_ata_mantem_codigo`, a leitura por ele não apaga o já gravado. Índice (tipo, código) para a Q8 do PCA. Antes, a leitura do banco punha o número do item no lugar do código. |
 
 ## Por tema
 
-- **Atas e itens:** 1, 56, 73, 84, 91–92, 96, 102, 105–107, 109, 111, 114, 116, 238, 240.
+- **Atas e itens:** 1, 56, 73, 84, 91–92, 96, 102, 105–107, 109, 111, 114, 116, 238, 240; código do item 334.
 - **Contratos e gestão:** planos e modelos 5, 12–14, 19, 34, 21b, 23b, 37–44, 64; complexidade 66; gestor e distribuição 69–71, 86; contratos oficiais 72, itens 78, detalhes 93; avisos 46, 101.
 - **Notas de empenho:** 16–18, 51–54, 80–82, 85, 94, 99, 104, 113, 117, 118, 121.
 - **Faturas e OB:** 83, 119, 120, 122, 123.
@@ -171,7 +172,7 @@ Situação em 14/10/2026: 126 arquivos, de `20260917000001` a `20261014000124`.
 - **Vínculos automáticos:** item ↔ contrato 15, 48–50, 95, 100, 112, 115; nota ↔ item 94 (contrato de um item), 118 (pelo valor), 121 (SIAFI).
 - **Sincronização e cron:** 72, 76, 77, 78, 80, 82, 83, 87, 91, 95, 105, 109, 111, 121, 123, 238, 252.
 - **Segurança, perfis e RLS:** 2, 3, 6, 11, 20, 22–32, 33, 36, 47, 55, 65, 67, 68, 74, 75, 76, 84, 97, 98, 124.
-- **PCA (Plano de Contratações Anual):** 333.
+- **PCA (Plano de Contratações Anual):** 333; código do item nas atas (para a Q8) 334.
 - **Limpezas e acertos de dados:** 41, 53, 60, 99, 101, 110.
 
 ## Jobs do pg_cron

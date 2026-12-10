@@ -34,7 +34,7 @@ No PCA 2027 da UASG 200331, 22% dos itens (168 de 758) estavam só na classe ou 
 | Dados abertos, `1_consultarPgcDetalhe` (CNPJ `00394494000136`, ano, UASG) | servidor, de hora em hora | c, d | testado; só o PCA publicado |
 | Dados abertos, `3_consultarPgcAgregacao` | servidor; só a data de atualização, como gatilho | c, d | testado |
 | Dados abertos, `2_consultarPgcDetalheCatalogo` | servidor, sob demanda, por classe | b (Q10) | testado |
-| Atas da SENASP já no sistema | banco | b (Q8) | **falta o código do item**: `itens_ata` só guarda o PDM, e a leitura do banco põe o número do item no lugar do código (`dbCacheService.ts`). Antes da Q8, gravar `itens_ata.codigo_item` pela sincronização de atas no servidor; até lá, Q8 só pelo PDM, como alerta fraco |
+| Atas da SENASP já no sistema | banco | b (Q8) | código do item em `itens_ata.codigo_item` + `tipo_item` (entrega 1b, migration 334): o Compras.gov.br traz o código em todos os itens (medição de 10/12/2026: 69 de 69, CATSER nos serviços); o PNCP não traz (`catalogoCodigoItem` vazio), então ata só lida pelo PNCP fica sem código até o Compras.gov.br publicar. A Q8 compara o par tipo + código (CATMAT e CATSER repetem números) |
 | Contratações no PNCP e dados abertos de compras | servidor | d (Q11, execução) | **a investigar** (base, lacuna 7) |
 
 **Dúvida que decide a fase a.** Não sabemos se o CSV exportado *durante* o ciclo traz os DFDs enviados e ainda não aprovados. Teste proposto: pedir a uma área que envie um DFD de teste do PCA 2028 e exportar o CSV. A responsável já vê esse DFD no PGC.
@@ -143,7 +143,7 @@ Cada entrega é uma PR para a `main`, com migration, RPC, telas e testes. As dat
 |---|---|---|---|
 | 0 | Teste do CSV com DFD enviado | ação da responsável, sem código; feito no ciclo de 2027 (decisão 6) | quando houver DFDs enviados no ciclo do PCA 2028 |
 | 1 | Base, importação e consulta | perfil Gestor de PCA e permissões; tabelas; importação do CSV com prévia do que muda; de-para de áreas; carga do PCA 2026 e 2027 como histórico; **Início do PCA**; **Consulta DFD** | fim de janeiro/2027 |
-| 1b | Código do item nas atas | `itens_ata.codigo_item` gravado pela sincronização de atas (corrige também o código falso no Item 360); pré-requisito da Q8 | antes da entrega 2 |
+| 1b | Código do item nas atas | `itens_ata.codigo_item` e `tipo_item` gravados pela sincronização de atas (migration 334; corrige também o código falso no Item 360); pré-requisito da Q8 | antes da entrega 2 |
 | 2 | Triagem e devolução | detector Q1–Q4, Q7–Q9; abas DFDs e DFD 360; despacho; controle de devolvidos e reenviados; aceito com motivo em `avisos_resolvidos` | antes de 1/3/2027 (início da análise) |
 | 3 | Consolidação | aba Itens; aba Contratações com prioridade, complexidade e calendário de contratação | antes de 2/4/2027 (início da consolidação) |
 | 4 | Publicado e alterações | recurso `pca_publicado` na `sincronizar-fontes` (endpoints 1 e 3); conferência consolidado × publicado; histórico de alterações do PCA em execução | antes de 15/5/2027 (aprovação) |
@@ -153,6 +153,8 @@ Cada entrega é uma PR para a `main`, com migration, RPC, telas e testes. As dat
 Decidido em 10/12/2026: a consolidação (entrega 3) vem antes do PCA publicado (entrega 4).
 
 **Andamento da entrega 1 (10/12/2026):** feitos o perfil Gestor de PCA, as tabelas, a importação do CSV com prévia, a Consulta DFD, o de-para de áreas e o Início do PCA (migration 333; área PCA com Consulta DFD, Cargas e Áreas; Painel no Início). O CSV do PCA 2027 da UASG 200331 (758 itens, 129 DFDs, 112 contratações) é a base de testes: uma amostra de 18 linhas está em `src/utils/__tests__/fixtures/`. Falta a carga do PCA 2026 como histórico, feita pela tela depois da migration aplicada. A migration ainda não foi aplicada no banco real.
+
+**Andamento da entrega 1b (10/12/2026):** migration 334 (`itens_ata.codigo_item` e `tipo_item`), gravação na sincronização das atas e leitura nas telas; o Item 360 mostra o código como CATMAT ou CATSER, e não mais o número do item. As colunas se completam na releitura semanal dos itens (ou na releitura forçada da sincronização); a Edge Function `sincronizar-fontes` precisa ser publicada de novo.
 
 **Correções da auditoria de 10/12/2026** (antes de aplicar a migration):
 - número da migration: 331 → 333 (a main já tinha 331 e 332);

@@ -208,7 +208,7 @@ export const ItemHero: React.FC<ItemHeroProps> = ({
       identifiers={[
         { label: 'Processo', value: formatProcessoSei(arp.processoCompra) || undefined },
         { label: 'Tipo', value: item.tipoItem },
-        { label: 'Código do item', value: item.codigoItem ? String(item.codigoItem) : undefined },
+        { label: /servi/i.test(item.tipoItem || '') ? 'CATSER' : 'CATMAT', value: item.codigoItem ? String(item.codigoItem) : undefined },
         { label: 'Valor unitário', value: Number(item.valorUnitario) > 0 ? formatCurrency(item.valorUnitario) : undefined },
         { label: 'PDM', value: item.codigoPdm ? String(item.codigoPdm) : undefined }
       ]}
