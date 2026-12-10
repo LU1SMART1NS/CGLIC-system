@@ -33,6 +33,12 @@ Levantamentos e medições feitos antes de mudar o sistema. Nenhum estudo altera
 |---|---|---|
 | [modulo-fiscalizacao.md](modulo-fiscalizacao.md) | 10/11/2026 | Como a SFC/CGLIC controla a fiscalização hoje (planilha e fluxo) e como o módulo de Fiscalização entra no sistema. |
 
+## Plano de Contratações Anual
+
+| Estudo | Data | Pergunta |
+|---|---|---|
+| [../pca/README.md](../pca/README.md) | 10/12/2026 | Que normas, telas do PGC e dados sustentam o módulo PCA, e como fica o manual de PCA da SENASP. |
+
 ## Desempenho das telas
 
 | Estudo | Data | Pergunta |
