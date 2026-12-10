@@ -245,6 +245,34 @@ export type AvisoDaEntrega =
 export type MotivoDoEncerramento = 'ITEM_CANCELADO' | 'OUTRO_CONTRATO' | 'OUTRO';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/*
+ * A lista vem do banco sem os campos vazios (migration 332: json_strip_nulls tira ~30% dos 8 MB). Fora dos dois objetos
+ * abaixo, campo ausente e campo nulo dão o mesmo resultado em linhaParaEntrega. Nos objetos, os campos voltam como
+ * null, para o item ficar igual ao de antes (as telas comparam e mostram esses campos).
+ */
+const ouNulo = <T,>(v: T | undefined): T | null => (v === undefined ? null : v);
+
+function ocorrenciasDaLinha(o: any): OcorrenciasDoItem | null {
+  if (!o) return null;
+  const n = o.notificacao;
+  const p = o.pedido;
+  const s = o.substituicao;
+  return {
+    ultimaCobranca: ouNulo(o.ultimaCobranca),
+    cobrancas: ouNulo(o.cobrancas),
+    notificacao: n ? { em: ouNulo(n.em), ate: ouNulo(n.ate), sei: ouNulo(n.sei) } : null,
+    pedido: p ? { em: ouNulo(p.em), sei: ouNulo(p.sei), novaData: ouNulo(p.novaData) } : null,
+    substituicao: s ? { recusadoEm: ouNulo(s.recusadoEm), notificadoEm: ouNulo(s.notificadoEm), ate: ouNulo(s.ate), motivo: ouNulo(s.motivo) } : null
+  };
+}
+
+function avisoDaLinha(a: any): AvisoDaEntrega | null {
+  if (!a?.tipo) return null;
+  if (a.tipo === 'ITEM_CANCELADO') return { tipo: 'ITEM_CANCELADO', data: ouNulo(a.data), sei: ouNulo(a.sei) };
+  if (a.tipo === 'OUTRO_CONTRATO') return { tipo: 'OUTRO_CONTRATO', contrato: ouNulo(a.contrato) };
+  return a as AvisoDaEntrega;
+}
+
 export function linhaParaEntrega(r: any): EntregaFiscalizacao {
   return {
     id: r.id,
@@ -285,7 +313,7 @@ export function linhaParaEntrega(r: any): EntregaFiscalizacao {
     trpAte: r.trp_ate || null,
     trdAte: r.trd_ate || null,
     envioAte: r.envio_ate || null,
-    ocorrencias: r.ocorrencias || null,
+    ocorrencias: ocorrenciasDaLinha(r.ocorrencias),
     comissaoEnviadaEm: r.comissao_enviada_em || null,
     comissaoCobradaEm: r.comissao_cobrada_em || null,
     comissaoCobrancas: Number(r.comissao_cobrancas) || 0,
@@ -305,7 +333,7 @@ export function linhaParaEntrega(r: any): EntregaFiscalizacao {
     entregaComplemento: r.entrega_complemento || null,
     entregaBairro: r.entrega_bairro || null,
     entregaCep: r.entrega_cep || null,
-    aviso: r.aviso?.tipo ? (r.aviso as AvisoDaEntrega) : null,
+    aviso: avisoDaLinha(r.aviso),
     encerradaEm: r.encerrada_em || null
   };
 }
