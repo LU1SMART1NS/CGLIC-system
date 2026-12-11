@@ -1,4 +1,4 @@
--- 336 — PCA, entrega 2: triagem e devolução dos DFDs (docs/pca/plano-do-modulo.md, seções 4, 6 e 7).
+-- 338 — PCA, entrega 2: triagem e devolução dos DFDs (docs/pca/plano-do-modulo.md, seções 4, 6 e 7).
 --
 -- 1) pca_devolucoes: devolução feita no PGC e registrada aqui (data, prazo de reenvio, despacho, achados). O reenvio
 --    não se grava: v_pca_devolucoes o reconhece pela primeira carga que mudou itens do DFD depois do registro.
@@ -168,7 +168,7 @@ BEGIN
       RAISE EXCEPTION 'UNAUTHORIZED: Só o gestor de emendas e o coordenador marcam este aviso como resolvido.'
         USING ERRCODE = '42501';
     END IF;
-  -- Migration 336: achado do PCA aceito com motivo, por quem gere o PCA.
+  -- Migration 338: achado do PCA aceito com motivo, por quem gere o PCA.
   ELSIF v_tipo = 'PCA' THEN
     IF public.has_permission('pca.manage') IS NOT TRUE THEN
       RAISE EXCEPTION 'UNAUTHORIZED: Só o gestor de PCA e o coordenador aceitam achado do PCA.'
@@ -232,7 +232,7 @@ BEGIN
       RAISE EXCEPTION 'UNAUTHORIZED: Só o gestor de emendas e o coordenador reexibem este aviso.'
         USING ERRCODE = '42501';
     END IF;
-  -- Migration 336: achado do PCA aceito com motivo.
+  -- Migration 338: achado do PCA aceito com motivo.
   ELSIF v_chave LIKE 'PCA::%' THEN
     IF public.has_permission('pca.manage') IS NOT TRUE THEN
       RAISE EXCEPTION 'UNAUTHORIZED: Só o gestor de PCA e o coordenador reexibem achado do PCA.'

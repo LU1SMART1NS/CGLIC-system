@@ -8,7 +8,7 @@ import { lerTodasAsPaginas } from './lerTodasAsPaginas';
  * do lembrete. Tarefa se resolve concluindo-a no plano; pagamento, registrando a etapa.
  */
 /** EMPENHO: empenhado × pedido das emendas (migration 187), resolvido pelo gestor de emendas ou pelo coordenador. */
-/** PCA: achado do detector do PCA aceito com motivo (migration 336), pelo gestor de PCA ou pelo coordenador. */
+/** PCA: achado do detector do PCA aceito com motivo (migration 338), pelo gestor de PCA ou pelo coordenador. */
 export type AvisoResolvivelTipo = 'SALDO' | 'REAJUSTE' | 'LEMBRETE' | 'FONTE' | 'EMPENHO' | 'PCA';
 
 export interface AvisoResolvido {

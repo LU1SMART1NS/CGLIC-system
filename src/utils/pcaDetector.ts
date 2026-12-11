@@ -2,7 +2,7 @@ import type { ItemDoDfd } from '../services/pcaService';
 import type { ClassificacaoDoItem } from './pcaCsv';
 
 /**
- * Detector do PCA (entrega 2, migration 336): regras de qualidade da base de conhecimento (seção 5) calculadas na
+ * Detector do PCA (entrega 2, migration 338): regras de qualidade da base de conhecimento (seção 5) calculadas na
  * tela, a cada leitura, como os avisos do sistema. Não há tabela de achados: "resolvido" é a regra parar de disparar;
  * "aceito com motivo" é a chave do achado em avisos_resolvidos (tipo PCA). A chave embute o que faz o achado voltar.
  *

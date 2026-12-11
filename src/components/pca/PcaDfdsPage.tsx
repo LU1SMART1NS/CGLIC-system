@@ -36,7 +36,7 @@ function resumoDosAchados(t: DfdNaTriagem): string {
 }
 
 /**
- * PCA › DFDs (entrega 2, migration 336): fila de triagem dos DFDs do PCA. Trilho Devolver · Devolvidos · Atenção ·
+ * PCA › DFDs (entrega 2, migration 338): fila de triagem dos DFDs do PCA. Trilho Devolver · Devolvidos · Atenção ·
  * Aptos · Todos, pelas regras do detector (src/utils/pcaDetector.ts) e pelas devoluções registradas. A linha abre o
  * DFD 360, onde se aceita achado com motivo, se gera o despacho e se registra a devolução feita no PGC.
  */
