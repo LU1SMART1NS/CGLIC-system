@@ -56,7 +56,7 @@ function resumoDaAlteracao(a: AlteracaoDoDfd): string {
 }
 
 /**
- * DFD 360 (entrega 2, migration 336): achados do detector (com "aceitar com motivo"), itens com o nível, devoluções
+ * DFD 360 (entrega 2, migration 338): achados do detector (com "aceitar com motivo"), itens com o nível, devoluções
  * registradas e o histórico das cargas. "Gerar despacho" monta o texto do modelo do manual para o PGC e registra a
  * devolução feita lá.
  */

@@ -14,7 +14,7 @@ export interface DfdNaTriagem extends SituacaoDoDfd {
 }
 
 /**
- * Triagem dos DFDs de um PCA (entrega 2, migration 336): junta os itens do PCA, as atas vigentes dos itens (Q8),
+ * Triagem dos DFDs de um PCA (entrega 2, migration 338): junta os itens do PCA, as atas vigentes dos itens (Q8),
  * as devoluções registradas e os achados aceitos com motivo (avisos_resolvidos, tipo PCA), e calcula os achados e a
  * situação de cada DFD. O PCA é o mais recente carregado da UASG, salvo `anoPedido`.
  */
