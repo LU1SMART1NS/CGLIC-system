@@ -8,17 +8,24 @@ import type { ClassificacaoDoItem } from './pcaCsv';
  *
  * Fora desta versão: Q4 (o CSV não traz a descrição do objeto; entra com o PCA publicado, entrega 4), Q5 e Q6 (sem
  * fonte), Q10 e Q11 (entrega 6).
+ *
+ * Entrega 2b (decisões de 11/12/2026): a Q7 (data de conclusão concentrada) saiu da triagem e vai para a consolidação
+ * (entrega 3), como carga de trabalho da CGLIC por mês: não é defeito do DFD a devolver. Na Q8 só a ata com o mesmo
+ * código CATMAT/CATSER vira alerta; a do mesmo PDM é "item parecido" e só aparece em Atas e contratos
+ * (src/utils/pcaInstrumentos.ts), como os contratos. A sugestão da Q9 não muda a situação do DFD.
  */
 
-export type RegraPca = 'Q1' | 'Q2' | 'Q3' | 'Q7' | 'Q8' | 'Q9';
-/** DEVOLVER: motivo de devolução (manual, 9.2). ALERTA: conferir. SUGESTAO: agregação, para a consolidação. */
+export type RegraPca = 'Q1' | 'Q2' | 'Q3' | 'Q8' | 'Q9';
+/**
+ * DEVOLVER: motivo de devolução (manual, 9.2). ALERTA: conferir (põe o DFD em Atenção). SUGESTAO: agregação, para a
+ * consolidação (não muda a situação do DFD nem entra no despacho).
+ */
 export type GravidadePca = 'DEVOLVER' | 'ALERTA' | 'SUGESTAO';
 
 export const ROTULO_REGRA: Record<RegraPca, string> = {
   Q1: 'Item só na classe',
   Q2: 'Item só no PDM',
   Q3: 'DFD só com itens genéricos',
-  Q7: 'Data concentrada',
   Q8: 'Ata vigente com saldo',
   Q9: 'Mesma demanda em outra área'
 };
@@ -41,7 +48,7 @@ export interface AchadoPca {
   gravidade: GravidadePca;
   uasg: string;
   numeroDfd: string;
-  /** Item do DFD; nulo nos achados do DFD inteiro (Q3, Q7). */
+  /** Item do DFD; nulo nos achados do DFD inteiro (Q3). */
   item: ItemDoAchado | null;
   /** Frase curta para a lista e para o despacho. */
   detalhe: string;
@@ -58,10 +65,9 @@ export interface AtaDoItemPca {
   uasgAta: string;
   numeroItemAta: string;
   saldoDisponivel: number;
+  /** Fim da vigência da ata (aaaa-mm-dd). */
+  vigenciaFim?: string | null;
 }
-
-/** Q7: quantos DFDs da mesma área na mesma data viram alerta (decisão de 10/12/2026). */
-export const DFDS_NA_MESMA_DATA = 5;
 
 const ROTULO_CLASSIFICACAO: Record<ClassificacaoDoItem, string> = { MATERIAL: 'material', SERVICO: 'serviço' };
 
@@ -74,8 +80,6 @@ export function dataBR(iso: string | null | undefined): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
 }
-
-const dataDoDfd = (itens: ItemDoDfd[]) => itens.map((i) => i.dataConclusaoDfd).find((d): d is string => Boolean(d)) ?? null;
 
 /** Agrupa os itens por DFD (UASG + número), na ordem em que aparecem. */
 export function itensPorDfd(itens: ItemDoDfd[]): Map<string, ItemDoDfd[]> {
@@ -116,26 +120,17 @@ function grupoQ9(i: ItemDoDfd): string | null {
 }
 
 /**
- * Achados de um PCA (itens de uma UASG num ano). As atas da Q8 vêm de v_pca_itens_com_ata. Ordem: por DFD, os do DFD
- * inteiro primeiro, depois os dos itens.
+ * Achados de um PCA (itens de uma UASG num ano). As atas da Q8 vêm de v_pca_itens_com_ata (vigentes no ano do PCA, de
+ * qualquer UASG, migration 339); só as do mesmo código contam. Ordem: por DFD, os do DFD inteiro primeiro, depois os
+ * dos itens.
  */
 export function detectarAchadosPca(itens: ItemDoDfd[], atas: AtaDoItemPca[] = []): AchadoPca[] {
   const porDfd = itensPorDfd(itens);
 
-  // Q7: DFDs por área e data.
-  const dfdsPorAreaData = new Map<string, Set<string>>();
-  for (const [k, lista] of porDfd) {
-    const data = dataDoDfd(lista);
-    if (!data) continue;
-    const grupo = `${lista[0].area}::${data}`;
-    const s = dfdsPorAreaData.get(grupo) ?? new Set<string>();
-    s.add(k);
-    dfdsPorAreaData.set(grupo, s);
-  }
-
-  // Q8: atas por item.
+  // Q8: atas por item, só as do mesmo código (a do mesmo PDM é item parecido, não alerta).
   const atasPorItem = new Map<string, AtaDoItemPca[]>();
   for (const a of atas) {
+    if (a.comparadoPor !== 'CODIGO') continue;
     const k = `${a.uasg}::${a.numeroDfd}::${a.classificacao}-${a.numeroItem}`;
     const lista = atasPorItem.get(k) ?? [];
     lista.push(a);
@@ -166,24 +161,6 @@ export function detectarAchadosPca(itens: ItemDoDfd[], atas: AtaDoItemPca[] = []
       });
     }
 
-    // Q7: virada do ano ou muitos DFDs da área na mesma data.
-    const data = dataDoDfd(lista);
-    if (data) {
-      const viradaDoAno = /-(01-01|12-31)$/.test(data);
-      const naMesmaData = dfdsPorAreaData.get(`${lista[0].area}::${data}`)?.size ?? 0;
-      if (viradaDoAno || naMesmaData >= DFDS_NA_MESMA_DATA) {
-        const partes = [
-          ...(viradaDoAno ? [`data pretendida em ${dataBR(data)}, na virada do ano`] : []),
-          ...(naMesmaData >= DFDS_NA_MESMA_DATA ? [`${naMesmaData} DFDs da mesma área com a data ${dataBR(data)}`] : [])
-        ];
-        achados.push({
-          chave: chave(uasg, numeroDfd, 'Q7', null, data),
-          regra: 'Q7', gravidade: 'ALERTA', uasg, numeroDfd, item: null,
-          detalhe: partes.join('; ')
-        });
-      }
-    }
-
     for (const i of lista) {
       const item = { classificacao: i.classificacao, numeroItem: i.numeroItem };
       const generico = q1q2(i);
@@ -192,12 +169,11 @@ export function detectarAchadosPca(itens: ItemDoDfd[], atas: AtaDoItemPca[] = []
       const comAta = atasPorItem.get(`${uasg}::${numeroDfd}::${itemDaChave(item)}`);
       if (comAta?.length) {
         const [primeira] = [...comAta].sort((a, b) => b.saldoDisponivel - a.saldoDisponivel);
-        const porPdm = primeira.comparadoPor === 'PDM';
         const outras = comAta.length - 1;
         achados.push({
           chave: chave(uasg, numeroDfd, 'Q8', item, `${primeira.numeroAta}-${primeira.uasgAta}-${primeira.numeroItemAta}`),
           regra: 'Q8', gravidade: 'ALERTA', uasg, numeroDfd, item,
-          detalhe: `${porPdm ? 'mesmo PDM do' : 'tem'} item ${Number(primeira.numeroItemAta) || primeira.numeroItemAta} da ata ${primeira.numeroAta}, vigente e com saldo${outras > 0 ? ` (e mais ${outras} ${outras === 1 ? 'ata' : 'atas'})` : ''}`
+          detalhe: `tem item ${Number(primeira.numeroItemAta) || primeira.numeroItemAta} da ata ${primeira.numeroAta}, vigente no ano do PCA e com saldo${outras > 0 ? ` (e mais ${outras} ${outras === 1 ? 'ata' : 'atas'})` : ''}`
         });
       }
 
@@ -251,7 +227,7 @@ export interface SituacaoDoDfd {
 
 /**
  * Situação do DFD na triagem: devolvido (aguardando reenvio) > devolver (achado de devolução aberto) > atenção
- * (alerta ou sugestão aberta) > apto. Aberto = não aceito com motivo.
+ * (alerta aberto) > apto. A sugestão (Q9) não muda a situação. Aberto = não aceito com motivo.
  */
 export function situacaoDoDfd(
   achadosDoDfd: AchadoPca[],
@@ -266,7 +242,7 @@ export function situacaoDoDfd(
     ? 'DEVOLVIDO'
     : abertos.some((a) => a.gravidade === 'DEVOLVER')
       ? 'DEVOLVER'
-      : abertos.length > 0
+      : abertos.some((a) => a.gravidade === 'ALERTA')
         ? 'ATENCAO'
         : 'APTO';
   return {
@@ -322,13 +298,8 @@ export function textoDoDespacho(input: { numeroDfd: string; achados: AchadoPca[]
   if (comAta.length) {
     const linhas = comAta.map((a) => `item ${a.item!.numeroItem} (${ROTULO_CLASSIFICACAO[a.item!.classificacao]}): ${a.detalhe}`);
     paragrafos.push(
-      `Há ata de registro de preços da SENASP vigente e com saldo para o objeto: ${linhas.join('; ')}. Avalie o uso da ata antes de prever nova contratação (Decreto nº 10.947/2022, art. 5º, I e IV).`
+      `Há ata de registro de preços da SENASP vigente no ano do PCA e com saldo para o mesmo item: ${linhas.join('; ')}. Avalie o uso da ata antes de prever nova contratação (Decreto nº 10.947/2022, art. 5º, I e IV).`
     );
-  }
-
-  const data = achados.find((a) => a.regra === 'Q7');
-  if (data) {
-    paragrafos.push(`A data pretendida para a conclusão parece concentrada (${data.detalhe}). Informe a data em que a contratação é de fato necessária ou registre o fundamento (Decreto nº 10.947/2022, art. 8º, V).`);
   }
 
   paragrafos.push(input.prazoReenvio ? `Reenvie até ${dataBR(input.prazoReenvio)}.` : 'Reenvie após os ajustes.');

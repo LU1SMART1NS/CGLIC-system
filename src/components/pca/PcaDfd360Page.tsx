@@ -21,8 +21,9 @@ import type { NivelDoItem } from '../../utils/pcaCsv';
 import { ROTULO_REGRA, ROTULO_SITUACAO, dataBR, type AchadoPca, type DevolucaoPca } from '../../utils/pcaDetector';
 import { formatCurrency, formatDataHoraBR as dataHoraBR, formatNumber } from '../../utils/format';
 import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
+import { chaveDoItemPca } from '../../utils/pcaInstrumentos';
 import { DespachoPcaModal } from './DespachoPcaModal';
-import { GravidadeBadge } from './pcaTriagemUi';
+import { GravidadeBadge, InstrumentosDoPca } from './pcaTriagemUi';
 import { fraco, plural } from './pcaTriagem';
 
 type Aba = 'ACHADOS' | 'ITENS' | 'DEVOLUCOES' | 'HISTORICO';
@@ -58,7 +59,8 @@ function resumoDaAlteracao(a: AlteracaoDoDfd): string {
 /**
  * DFD 360 (entrega 2, migration 338): achados do detector (com "aceitar com motivo"), itens com o nível, devoluções
  * registradas e o histórico das cargas. "Gerar despacho" monta o texto do modelo do manual para o PGC e registra a
- * devolução feita lá.
+ * devolução feita lá. Entrega 2b (migration 339): na aba Itens, as atas e os contratos vigentes no ano do PCA de cada
+ * item, de qualquer UASG, com o link.
  */
 export const PcaDfd360Page: React.FC = () => {
   const { ano = '', numero = '' } = useParams<{ ano: string; numero: string }>();
@@ -140,6 +142,9 @@ export const PcaDfd360Page: React.FC = () => {
     { key: 'descricao', header: 'Item', minWidth: '260px', render: (i) => { const x = descricaoDoItem(i); return <>{x.texto ?? '—'}{x.codigo && <div style={fraco}>{i.nivel === 'ITEM' ? (i.classificacao === 'MATERIAL' ? 'CATMAT' : 'CATSER') : i.nivel === 'PDM' ? 'PDM' : 'Classe'} {x.codigo}</div>}</>; } },
     { key: 'qtd', header: 'Quantidade', align: 'right', hideBelow: 'md', sortValue: (i) => i.quantidade ?? 0, render: (i) => (i.quantidade !== null ? `${formatNumber(i.quantidade)}${i.unidade ? ` ${i.unidade}` : ''}` : '—') },
     { key: 'valor', header: 'Valor', align: 'right', sortValue: (i) => i.valorTotal ?? 0, render: (i) => formatCurrency(i.valorTotal) },
+    { key: 'instrumentos', header: 'Atas e contratos', minWidth: '220px', render: (i) => (
+      <InstrumentosDoPca instrumentos={t.instrumentosPorItem.get(chaveDoItemPca(i.numeroDfd, i.classificacao, i.numeroItem)) ?? []} testId={`pca-dfd-instrumentos-${i.classificacao}-${i.numeroItem}`} />
+    ) },
     { key: 'contratacao', header: 'Contratação', hideBelow: 'md', render: (i) => i.numeroContratacao ?? <span style={fraco}>sem contratação</span> },
     { key: 'achados', header: 'Achados', render: (i) => {
       const l = achadosPorItem.get(chaveDoItem(i.classificacao, i.numeroItem)) ?? [];
@@ -167,8 +172,10 @@ export const PcaDfd360Page: React.FC = () => {
               <NoticeBar tone={d.prazoVencido ? 'danger' : 'info'} testId="pca-dfd-aguardando">
                 Devolvido no PGC em {dataBR(d.devolucao.devolvidoEm)}{d.devolucao.prazoReenvio ? `, ${d.prazoVencido ? 'prazo de reenvio vencido em' : 'reenvio até'} ${dataBR(d.devolucao.prazoReenvio)}` : ''}. O reenvio é reconhecido na próxima carga do CSV que trouxer mudança nos itens.
               </NoticeBar>
-            ) : t.falhaAtas ? (
-              <NoticeBar tone="warning">A leitura das atas vigentes não carregou: a regra "ata vigente com saldo" ficou de fora.</NoticeBar>
+            ) : t.falhaAtas || t.falhaContratos ? (
+              <NoticeBar tone="warning">
+                {t.falhaAtas ? 'A leitura das atas vigentes não carregou: a regra "ata vigente com saldo" e as atas dos itens ficaram de fora.' : 'A leitura dos contratos vigentes não carregou: os itens aparecem só com as atas.'}
+              </NoticeBar>
             ) : undefined
           }
           identifiers={[
@@ -182,7 +189,7 @@ export const PcaDfd360Page: React.FC = () => {
         >
           <HealthTileGrid columns={4}>
             <HealthTile label="Para devolver" value={String(devolver)} hint={devolver ? 'item genérico ou DFD só com genéricos' : 'nenhum motivo de devolução'} tone={devolver ? 'ATENCAO' : undefined} badge={devolver ? 'Devolver' : undefined} positive={!devolver} onClick={() => setAba('ACHADOS')} testId="pca-dfd-tile-devolver" />
-            <HealthTile label="Alertas e sugestões" value={String(alertas)} hint={alertas ? 'ata vigente, data ou outra área' : 'nenhum'} onClick={() => setAba('ACHADOS')} testId="pca-dfd-tile-alertas" />
+            <HealthTile label="Alertas e sugestões" value={String(alertas)} hint={alertas ? 'ata com o mesmo item ou outra área' : 'nenhum'} onClick={() => setAba('ACHADOS')} testId="pca-dfd-tile-alertas" />
             <HealthTile label="Itens" value={String(d.itens.length)} hint={genericos ? `${genericos} no PDM ou na classe` : 'todos no nível do item'} tone={genericos ? 'ATENCAO' : undefined} badge={genericos ? 'Genéricos' : undefined} onClick={() => setAba('ITENS')} testId="pca-dfd-tile-itens" />
             <HealthTile label="Valor" value={formatCurrency(d.dfd.valorTotal)} hint={plural(contratacoes.length, 'contratação', 'contratações')} compact testId="pca-dfd-tile-valor" />
           </HealthTileGrid>
@@ -205,7 +212,7 @@ export const PcaDfd360Page: React.FC = () => {
 
         {aba === 'ACHADOS' && (
           <div data-testid="pca-dfd-achados">
-            {d.abertos.length === 0 && aceitos.length === 0 && <EmptyState title="Nenhum achado neste DFD" description="Os itens estão no nível do item, sem ata vigente para o objeto, sem data concentrada e sem repetição em outra área." />}
+            {d.abertos.length === 0 && aceitos.length === 0 && <EmptyState title="Nenhum achado neste DFD" description="Os itens estão no nível do item, sem ata com o mesmo item vigente no ano do PCA e sem repetição em outra área." />}
             {d.abertos.map((a) => linhaDoAchado(a, false))}
             {aceitos.length > 0 && (
               <>

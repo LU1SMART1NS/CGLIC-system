@@ -50,12 +50,12 @@ describe('leituraParaGravar', () => {
     expect(
       leituraParaGravar('200331-00173-2026', {
         fonte: 'CONTRATOS_GOV',
-        itens: [{ numeroItem: 4, descricao: 'CARRETA REBOQUE', tipo: 'Material', quantidade: 27, valorUnitario: 21357.95, valorTotal: 576664.65 }]
+        itens: [{ numeroItem: 4, descricao: 'CARRETA REBOQUE', tipo: 'Material', codigoItem: 606413, quantidade: 27, valorUnitario: 21357.95, valorTotal: 576664.65 }]
       })
     ).toEqual({
       contract_key: '200331-00173-2026',
       fonte: 'CONTRATOS_GOV',
-      itens: [{ numero_item: 4, descricao: 'CARRETA REBOQUE', tipo: 'Material', quantidade: 27, valor_unitario: 21357.95, valor_total: 576664.65 }]
+      itens: [{ numero_item: 4, descricao: 'CARRETA REBOQUE', tipo: 'Material', codigo_item: 606413, quantidade: 27, valor_unitario: 21357.95, valor_total: 576664.65 }]
     });
   });
 

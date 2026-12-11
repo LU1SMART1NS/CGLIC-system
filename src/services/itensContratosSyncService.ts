@@ -3,7 +3,7 @@
  * banco (recurso 'itens_contratos', por UASG).
  *
  * Lê os itens de cada contrato da carteira nas APIs oficiais (lerItensDoContrato) e grava a cópia que o
- * Contrato 360 mostra. Incremental: só lê o contrato nunca lido, o vigente lido há mais de 24 horas e o
+ * Contrato 360 mostra, com o código CATMAT/CATSER do item (migration 339, para o PCA). Incremental: só lê o contrato nunca lido, o vigente lido há mais de 24 horas e o
  * encerrado lido há mais de 30 dias, a menos que o coordenador force. Um contrato por vez, para respeitar o
  * limite das APIs, e dentro de um orçamento de tempo: o que não couber fica para a próxima execução (PARCIAL),
  * como na sincronização das atas.
@@ -110,6 +110,7 @@ export function leituraParaGravar(contractKey: string, leitura: LeituraItensCont
       numero_item: i.numeroItem,
       descricao: i.descricao,
       tipo: i.tipo,
+      codigo_item: i.codigoItem,
       quantidade: i.quantidade,
       valor_unitario: i.valorUnitario,
       valor_total: i.valorTotal
@@ -181,7 +182,7 @@ export async function sincronizarItensContratos(
         }
         const contract = fila[i];
         try {
-          lote.push(leituraParaGravar(contract.id, await lerItensDoContrato(contract)));
+          lote.push(leituraParaGravar(contract.id, await lerItensDoContrato(contract, { comCodigo: true })));
         } catch (err) {
           falhas++;
           console.warn(`[itensContratos] itens do contrato ${contract.id} não puderam ser lidos:`, mensagemDeErro(err));

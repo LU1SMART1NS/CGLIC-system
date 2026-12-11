@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useAvisosResolvidos } from './useAvisosResolvidos';
-import { usePcaAtasDosItens, usePcaDevolucoes, usePcaDfdsDaUasg, usePcaItensDoPca } from './usePca';
+import { usePcaAtasDosItens, usePcaContratosDosItens, usePcaDevolucoes, usePcaDfdsDaUasg, usePcaItensDoPca } from './usePca';
 import type { DfdDoPca, ItemDoDfd } from '../services/pcaService';
 import { detectarAchadosPca, situacaoDoDfd, type AchadoPca, type DevolucaoPca, type SituacaoDoDfd } from '../utils/pcaDetector';
 import { hojeEmBrasilia } from '../utils/fiscalizacao';
+import { instrumentosPorDfd, instrumentosPorItem, type InstrumentoPca } from '../utils/pcaInstrumentos';
 
 export interface DfdNaTriagem extends SituacaoDoDfd {
   dfd: DfdDoPca;
@@ -11,12 +12,15 @@ export interface DfdNaTriagem extends SituacaoDoDfd {
   /** Todos os achados do DFD, inclusive os aceitos com motivo. */
   achados: AchadoPca[];
   devolucoes: DevolucaoPca[];
+  /** Atas e contratos vigentes no ano do PCA ligados aos itens do DFD (entrega 2b). */
+  instrumentos: InstrumentoPca[];
 }
 
 /**
- * Triagem dos DFDs de um PCA (entrega 2, migration 338): junta os itens do PCA, as atas vigentes dos itens (Q8),
- * as devoluções registradas e os achados aceitos com motivo (avisos_resolvidos, tipo PCA), e calcula os achados e a
- * situação de cada DFD. O PCA é o mais recente carregado da UASG, salvo `anoPedido`.
+ * Triagem dos DFDs de um PCA (entrega 2, migration 338; 2b, migration 339): junta os itens do PCA, as atas e os
+ * contratos vigentes no ano do PCA (Q8 e Atas e contratos), as devoluções registradas e os achados aceitos com motivo
+ * (avisos_resolvidos, tipo PCA), e calcula os achados e a situação de cada DFD. O PCA é o mais recente carregado da
+ * UASG, salvo `anoPedido`.
  */
 export function usePcaTriagem(uasg: string, anoPedido: number | null) {
   const dfdsQ = usePcaDfdsDaUasg(uasg);
@@ -25,6 +29,7 @@ export function usePcaTriagem(uasg: string, anoPedido: number | null) {
 
   const itensQ = usePcaItensDoPca(uasg, ano);
   const atasQ = usePcaAtasDosItens(uasg, ano);
+  const contratosQ = usePcaContratosDosItens(uasg, ano);
   const devQ = usePcaDevolucoes(uasg);
   const avisos = useAvisosResolvidos();
   const hoje = hojeEmBrasilia();
@@ -42,6 +47,7 @@ export function usePcaTriagem(uasg: string, anoPedido: number | null) {
     for (const a of achados) achadosPorDfd.set(a.numeroDfd, [...(achadosPorDfd.get(a.numeroDfd) ?? []), a]);
     const itensPorDfd = new Map<string, ItemDoDfd[]>();
     for (const i of itens) itensPorDfd.set(i.numeroDfd, [...(itensPorDfd.get(i.numeroDfd) ?? []), i]);
+    const instrumentos = instrumentosPorDfd(atasQ.data ?? [], contratosQ.data ?? []);
     const devPorDfd = new Map<string, DevolucaoPca[]>();
     for (const d of devQ.data ?? []) devPorDfd.set(d.numeroDfd, [...(devPorDfd.get(d.numeroDfd) ?? []), d]);
 
@@ -55,10 +61,13 @@ export function usePcaTriagem(uasg: string, anoPedido: number | null) {
           itens: itensPorDfd.get(dfd.numeroDfd) ?? [],
           achados: doDfd,
           devolucoes,
+          instrumentos: instrumentos.get(dfd.numeroDfd) ?? [],
           ...situacaoDoDfd(doDfd, devolucoes, aceitos, hoje)
         };
       });
-  }, [ano, itensQ.data, atasQ.data, devQ.data, dfdsQ.data, aceitos, hoje]);
+  }, [ano, itensQ.data, atasQ.data, contratosQ.data, devQ.data, dfdsQ.data, aceitos, hoje]);
+
+  const porItem = useMemo(() => instrumentosPorItem(atasQ.data ?? [], contratosQ.data ?? []), [atasQ.data, contratosQ.data]);
 
   const carregando = dfdsQ.isLoading || itensQ.isLoading || devQ.isLoading || avisos.consulta.isLoading;
   const erro = dfdsQ.error ?? itensQ.error ?? devQ.error ?? avisos.consulta.error ?? null;
@@ -67,14 +76,18 @@ export function usePcaTriagem(uasg: string, anoPedido: number | null) {
     ano,
     anos,
     triagem,
+    /** Atas e contratos por item (chaveDoItemPca). */
+    instrumentosPorItem: porItem,
     aceitos,
     porChave: avisos.porChave,
     carregando,
     erro,
     /** A leitura das atas (Q8) falhou: a triagem segue sem a regra, com aviso na tela. */
     falhaAtas: atasQ.isError,
-    atualizando: dfdsQ.isFetching || itensQ.isFetching || atasQ.isFetching || devQ.isFetching,
+    /** A leitura dos contratos falhou: Atas e contratos segue sem eles, com aviso na tela. */
+    falhaContratos: contratosQ.isError,
+    atualizando: dfdsQ.isFetching || itensQ.isFetching || atasQ.isFetching || contratosQ.isFetching || devQ.isFetching,
     atualizadoEm: itensQ.dataUpdatedAt || null,
-    recarregar: () => Promise.all([dfdsQ.refetch(), itensQ.refetch(), atasQ.refetch(), devQ.refetch(), avisos.consulta.refetch()])
+    recarregar: () => Promise.all([dfdsQ.refetch(), itensQ.refetch(), atasQ.refetch(), contratosQ.refetch(), devQ.refetch(), avisos.consulta.refetch()])
   };
 }
