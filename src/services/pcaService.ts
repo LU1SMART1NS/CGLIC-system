@@ -3,6 +3,7 @@ import { mapPostgresErrorToAppError } from '../adapters/rpcErrorAdapter';
 import { lerTodasAsPaginas } from './lerTodasAsPaginas';
 import type { CargaPca, ClassificacaoDoItem, NivelDoItem } from '../utils/pcaCsv';
 import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
+import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
 
 /**
  * PCA (migration 333): carga do CSV exportado do PGC e Consulta DFD. O PCA nasce no PGC; aqui só se lê.
@@ -330,7 +331,23 @@ export function linhaParaAtaDoItem(r: any): AtaDoItemPca {
     numeroAta: String(r.numero_ata),
     uasgAta: String(r.uasg_ata),
     numeroItemAta: String(r.numero_item_ata),
-    saldoDisponivel: Number(r.saldo_disponivel) || 0
+    saldoDisponivel: Number(r.saldo_disponivel) || 0,
+    vigenciaFim: r.data_vigencia_final ?? null
+  };
+}
+
+export function linhaParaContratoDoItem(r: any): ContratoDoItemPca {
+  return {
+    uasg: String(r.uasg),
+    numeroDfd: String(r.numero_dfd),
+    classificacao: r.classificacao,
+    numeroItem: Number(r.numero_item),
+    contractKey: String(r.contract_key),
+    uasgContrato: String(r.uasg_contrato ?? ''),
+    numeroContrato: String(r.numero_contrato ?? r.contract_key),
+    fornecedor: r.fornecedor ?? null,
+    numeroItemContrato: r.numero_item_contrato === null || r.numero_item_contrato === undefined ? null : Number(r.numero_item_contrato),
+    vigenciaFim: r.data_vigencia_fim ?? null
   };
 }
 
@@ -373,7 +390,7 @@ function linhaParaAlteracao(r: any): AlteracaoDoDfd {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-/** Itens do PCA com ata vigente da SENASP com saldo (Q8). */
+/** Itens do PCA com ata da SENASP vigente no ano do PCA e com saldo, de qualquer UASG (Q8 e Atas e contratos). */
 export async function listarAtasDosItensPca(uasg: string, anoPca: number): Promise<AtaDoItemPca[]> {
   const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
     cliente()
@@ -389,6 +406,24 @@ export async function listarAtasDosItensPca(uasg: string, anoPca: number): Promi
     throw mapPostgresErrorToAppError(e);
   });
   return linhas.map(linhaParaAtaDoItem);
+}
+
+/** Itens do PCA com contrato vigente no ano do PCA, de qualquer UASG (migration 339; só informa). */
+export async function listarContratosDosItensPca(uasg: string, anoPca: number): Promise<ContratoDoItemPca[]> {
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('v_pca_itens_com_contrato')
+      .select('*')
+      .eq('uasg', uasg)
+      .eq('ano_pca', anoPca)
+      .order('numero_dfd', { ascending: true })
+      .order('contract_key', { ascending: true })
+      .order('numero_item_contrato', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaContratoDoItem);
 }
 
 /** Devoluções registradas da UASG, com o reenvio reconhecido pelas cargas. */

@@ -28,19 +28,9 @@ describe('detector do PCA', () => {
     expect(a.every((x) => x.chave.length <= 300)).toBe(true);
   });
 
-  it('Q7: virada do ano e 5 DFDs da mesma área na mesma data (4 não bastam)', () => {
-    const virada = detectarAchadosPca([it_({ dataConclusaoDfd: '2027-12-31' })]);
-    expect(virada.find((x) => x.regra === 'Q7')?.detalhe).toContain('31/12/2027');
-
-    const quatro = Array.from({ length: 4 }, (_, k) => it_({ numeroDfd: `${k + 1}/2026` }));
-    expect(detectarAchadosPca(quatro).some((x) => x.regra === 'Q7')).toBe(false);
-    const cinco = Array.from({ length: 5 }, (_, k) => it_({ numeroDfd: `${k + 1}/2026` }));
-    const q7 = detectarAchadosPca(cinco).filter((x) => x.regra === 'Q7');
-    expect(q7).toHaveLength(5);
-    expect(q7[0].detalhe).toContain('5 DFDs da mesma área');
-    // Outra área na mesma data não conta.
-    const misturado = [...quatro, it_({ numeroDfd: '9/2026', area: 'OUTRA', siglaArea: 'OU' })];
-    expect(detectarAchadosPca(misturado).some((x) => x.regra === 'Q7')).toBe(false);
+  it('data de conclusão concentrada não é achado da triagem (vai para a consolidação)', () => {
+    const cinco = Array.from({ length: 5 }, (_, k) => it_({ numeroDfd: `${k + 1}/2026`, dataConclusaoDfd: '2027-12-31' }));
+    expect(detectarAchadosPca(cinco)).toEqual([]);
   });
 
   it('Q8: item com ata vigente; a chave muda se mudar a ata', () => {
@@ -49,8 +39,15 @@ describe('detector do PCA', () => {
       { uasg: '200331', numeroDfd: '1/2026', classificacao: 'MATERIAL' as const, numeroItem: 1, comparadoPor: 'CODIGO' as const, numeroAta: '00010/2026', uasgAta: '200331', numeroItemAta: '00001', saldoDisponivel: 5 }
     ];
     const q8 = detectarAchadosPca([it_({})], atas).find((x) => x.regra === 'Q8')!;
-    expect(q8.detalhe).toBe('tem item 2 da ata 00042/2026, vigente e com saldo (e mais 1 ata)');
+    expect(q8.detalhe).toBe('tem item 2 da ata 00042/2026, vigente no ano do PCA e com saldo (e mais 1 ata)');
     expect(q8.chave).toBe('PCA::200331::1/2026::Q8::MATERIAL-1::00042/2026-200331-00002');
+    expect(q8.gravidade).toBe('ALERTA');
+  });
+
+  it('Q8: ata só pelo PDM é item parecido, não achado', () => {
+    const pdm = [{ uasg: '200331', numeroDfd: '1/2026', classificacao: 'MATERIAL' as const, numeroItem: 1, comparadoPor: 'PDM' as const, numeroAta: '00042/2026', uasgAta: '200331', numeroItemAta: '00002', saldoDisponivel: 50 }];
+    const a = detectarAchadosPca([it_({ nivel: 'PDM', codigoItem: null })], pdm);
+    expect(a.some((x) => x.regra === 'Q8')).toBe(false);
   });
 
   it('Q9: mesmo código ou mesmo PDM em áreas diferentes; na mesma área, não', () => {
@@ -80,6 +77,8 @@ describe('situação do DFD', () => {
   it('devolver, atenção e apto pelos achados abertos; aceito com motivo não conta', () => {
     expect(situacaoDoDfd([achado({})], [], new Set(), '2027-03-01').situacao).toBe('DEVOLVER');
     expect(situacaoDoDfd([achado({ gravidade: 'ALERTA' })], [], new Set(), '2027-03-01').situacao).toBe('ATENCAO');
+    // A sugestão da Q9 é para a consolidação: não põe o DFD em Atenção.
+    expect(situacaoDoDfd([achado({ regra: 'Q9', gravidade: 'SUGESTAO' })], [], new Set(), '2027-03-01').situacao).toBe('APTO');
     expect(situacaoDoDfd([achado({})], [], new Set(['k']), '2027-03-01').situacao).toBe('APTO');
   });
 
@@ -111,8 +110,6 @@ describe('texto do despacho', () => {
         'Todos os 4 itens estão em nível genérico. Os itens 1 e 2 (material) estão registrados apenas no nível da classe ou do grupo; ' +
         'o item 3 (material) e o item 1 (serviço) estão registrados apenas no nível do PDM. Inclua cada item no nível do item CATMAT/CATSER, ' +
         'com unidade, quantidade e valor unitário, ou registre no acompanhamento o motivo de manter o nível genérico (Portaria MJSP nº 405/2020, art. 14).\n\n' +
-        'A data pretendida para a conclusão parece concentrada (data pretendida em 31/12/2027, na virada do ano). ' +
-        'Informe a data em que a contratação é de fato necessária ou registre o fundamento (Decreto nº 10.947/2022, art. 8º, V).\n\n' +
         'Reenvie até 01/04/2027.'
     );
   });

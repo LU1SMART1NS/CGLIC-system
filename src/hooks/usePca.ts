@@ -15,12 +15,14 @@ import {
   desfazerDevolucaoPca,
   listarAlteracoesDoDfd,
   listarAtasDosItensPca,
+  listarContratosDosItensPca,
   listarDevolucoesPca,
   listarItensDoPca,
   registrarDevolucaoPca,
   type AlteracaoDoDfd
 } from '../services/pcaService';
 import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
+import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
 
 /** PCA (migration 333): o gestor de PCA e o coordenador importam; a consulta lê. */
 export function podeVerPca(role: AppRole | null | undefined): boolean {
@@ -107,12 +109,23 @@ export function usePcaItensDoPca(uasg: string, anoPca: number | null) {
   });
 }
 
-/** Itens do PCA com ata vigente e saldo (Q8). */
+/** Itens do PCA com ata vigente no ano do PCA e com saldo (Q8 e Atas e contratos). */
 export function usePcaAtasDosItens(uasg: string, anoPca: number | null) {
   const { role } = useAuth();
   return useQuery<AtaDoItemPca[], Error>({
     queryKey: [...PCA_KEY, 'atas-dos-itens', uasg, anoPca],
     queryFn: () => listarAtasDosItensPca(uasg, anoPca as number),
+    enabled: podeVerPca(role) && Boolean(uasg && anoPca),
+    staleTime: 5 * 60 * 1000
+  });
+}
+
+/** Itens do PCA com contrato vigente no ano do PCA (Atas e contratos; migration 339). */
+export function usePcaContratosDosItens(uasg: string, anoPca: number | null) {
+  const { role } = useAuth();
+  return useQuery<ContratoDoItemPca[], Error>({
+    queryKey: [...PCA_KEY, 'contratos-dos-itens', uasg, anoPca],
+    queryFn: () => listarContratosDosItensPca(uasg, anoPca as number),
     enabled: podeVerPca(role) && Boolean(uasg && anoPca),
     staleTime: 5 * 60 * 1000
   });
