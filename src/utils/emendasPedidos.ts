@@ -1215,6 +1215,18 @@ export function progressoDoEmpenho(p: PedidoEmenda): ProgressoDoEmpenho {
   };
 }
 
+/**
+ * Item de uma rodada nova com o pedido já empenhado (14/12/2026, pedido 543, ata 00048/2025): a solicitação foi enviada
+ * à CGOFI depois da data do empenho registrado e o item ainda não tem nota. Ele espera a nota da CGOFI; não vai à CCGA
+ * antes disso. Envio no mesmo dia do empenho conta como da rodada empenhada (nota que o sistema ainda não ligou).
+ */
+export function aguardaNotaDaRodada(p: PedidoEmenda, l: LinhaPedido, notas: Map<string, NotaDaLinha>): boolean {
+  if (!jaEmpenhado(p.etapa) || !p.empenhadoEm || l.cancelada) return false;
+  if (notas.get(l.id)?.nota || l.empenhoDocumentoSei || l.ccgaSituacao) return false;
+  const envio = solicitacaoDaLinha(p, l)?.enviosCgofi?.[0]?.data;
+  return Boolean(envio && envio > p.empenhadoEm);
+}
+
 /** Onde cada linha do pedido está, da solicitação de empenho ao contrato. Antes da solicitação, a etapa do pedido. */
 export function situacaoDaLinha(p: PedidoEmenda, l: LinhaPedido, notas: Map<string, NotaDaLinha>): SituacaoDaLinha {
   if (l.cancelada || p.etapa === 'CANCELADO') return { situacao: 'CANCELADO', rotulo: 'Cancelado', detalhe: l.canceladaMotivo ?? p.canceladoMotivo, pendente: false, solicitacao: null };
@@ -1238,6 +1250,10 @@ export function situacaoDaLinha(p: PedidoEmenda, l: LinhaPedido, notas: Map<stri
     return { situacao: 'AUTORIZADO', rotulo: `Autorizado · ${dataBR(solicitacao.assinadaEm)}`, detalhe: 'falta o envio à CGOFI', pendente: true, solicitacao };
   }
   const envio = solicitacao.enviosCgofi?.[0];
+  // Rodada nova enviada à CGOFI depois do empenho registrado: sem nota, o item ainda espera a CGOFI, não a CCGA.
+  if (aguardaNotaDaRodada(p, l, notas)) {
+    return { situacao: 'NA_CGOFI', rotulo: ROTULO_SITUACAO_LINHA.NA_CGOFI.etiqueta, detalhe: `${envio?.data ? `enviada em ${dataBR(envio.data)} · ` : ''}aguarda a nota de empenho`, pendente: false, solicitacao };
+  }
   if (p.etapa === 'CONTRATACAO') {
     if (nota?.contractKey) {
       return { situacao: 'CONTRATADO', rotulo: `Contratado · ${numeroDaChave(nota.contractKey)}`, detalhe: notaLigada, pendente: !temNota, solicitacao };
@@ -1538,7 +1554,17 @@ export function tarefasDoPedido(
     });
   }
 
-  // 4) Depende do sistema ou de outro setor: nota a ligar e contrato na CCGA.
+  // 4) Depende do sistema ou de outro setor: nota da rodada nova, nota a ligar e contrato na CCGA.
+  const naCgofi = jaEmpenhado(p.etapa) ? linhas.filter((l) => aguardaNotaDaRodada(p, l, notas)) : [];
+  if (naCgofi.length) {
+    const atasNaCgofi = [...new Set(naCgofi.flatMap((l) => itensDaLinha(l).map((x) => ataDoItem(x.itemKey).split('-')[0])))];
+    t.push({
+      chave: 'na-cgofi',
+      titulo: `${plural(naCgofi.length, 'item aguarda', 'itens aguardam')} a nota de empenho · ${atasNaCgofi.length === 1 ? `ata ${atasNaCgofi[0]}` : `atas ${atasNaCgofi.join(', ')}`}`,
+      detalhe: `${nomes(naCgofi)}. Enviado à CGOFI depois do empenho registrado; vai à CCGA quando a nota sair. Acrescente o SEI do empenho no histórico.`,
+      tom: 'espera'
+    });
+  }
   const semNota = linhas.filter((l) => ['EMPENHADO', 'NA_CCGA', 'CONTRATADO'].includes(situacoes.get(l.id)!.situacao) && !notas.get(l.id)?.nota);
   if (semNota.length) {
     t.push({

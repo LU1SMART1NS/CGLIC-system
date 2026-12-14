@@ -6,7 +6,7 @@
  */
 import type { EmendaAContratar, EtapaPedido, LinhaPedido, MovimentoDoPedido, NotaDaLinha, PedidoEmenda } from '../services/emendasService';
 import { dataBR } from './emendasKits';
-import { ataDoItem, linhasAtivas, ROTULO_ETAPA } from './emendasPedidos';
+import { aguardaNotaDaRodada, ataDoItem, linhasAtivas, ROTULO_ETAPA } from './emendasPedidos';
 
 /** O banco já tem a situação dos itens na CCGA (migration 248 aplicada). */
 export const temSituacaoNaCcga = (p: PedidoEmenda): boolean => p.linhas.some((l) => l.ccgaSituacao !== undefined);
@@ -38,7 +38,8 @@ export function atasParaEnviar(p: PedidoEmenda, notas: Map<string, NotaDaLinha>)
   if (p.etapa !== 'EMPENHADO' && p.etapa !== 'CONTRATACAO') return [];
   // Sem a migration, o pedido em contratação foi enviado inteiro.
   if (p.etapa === 'CONTRATACAO' && !temSituacaoNaCcga(p)) return [];
-  return porAta(linhasAtivas(p).filter((l) => l.ccgaSituacao !== 'ENVIADA' && !linhaContratada(l, notas)));
+  // Item de rodada nova ainda sem nota espera a CGOFI (pedido 543, 14/12/2026).
+  return porAta(linhasAtivas(p).filter((l) => l.ccgaSituacao !== 'ENVIADA' && !linhaContratada(l, notas) && !aguardaNotaDaRodada(p, l, notas)));
 }
 
 /** Atas com itens na CCGA ou devolvidos, sem contrato: o que a CAEP pode tirar de lá (D6). */
