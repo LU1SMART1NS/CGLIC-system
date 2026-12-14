@@ -87,6 +87,11 @@ export function textoDoMovimento(m: MovimentoDoPedido, quantos: number): { titul
       return { titulo: `Devolvido à CAEP · ${ata} · ${itens}`, detalhe: [m.motivo, m.explicacao].filter(Boolean).join(': ') || null };
     case 'DESFEITO_CCGA':
       return { titulo: `Envio desfeito pela CAEP · ${ata} · ${itens}`, detalhe: m.motivo };
+    case 'EMPENHO_ATA':
+      // Migration 345: o SEI da nota da ata; a explicação traz a nota, "antes da nota lida" e a diferença justificada.
+      return { titulo: `Empenho registrado · ${ata} · SEI ${m.documentoSei ?? '?'}`, detalhe: m.explicacao };
+    case 'DESFEZ_EMPENHO':
+      return { titulo: `Registro do empenho desfeito · ${ata}`, detalhe: m.etapaPara ? `O pedido voltou para "${ROTULO_ETAPA[m.etapaPara]}".` : null };
     case 'RETIFICADOR':
       // Migration 249: o motivo diz o ofício substituído; a explicação, os ajustes nos itens.
       return { titulo: 'Ofício retificador registrado', detalhe: [m.motivo, m.explicacao].filter(Boolean).join(' · ') || null };
