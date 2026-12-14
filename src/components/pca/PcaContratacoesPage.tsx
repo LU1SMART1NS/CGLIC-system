@@ -221,7 +221,7 @@ export const PcaContratacoesPage: React.FC = () => {
                 isError={false}
                 isEmpty={filtradas.length === 0}
                 emptyTitle={t.linhas.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhuma contratação atende à busca.' : 'Nenhuma contratação nesta situação.'}
-                emptyDescription={t.linhas.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Planejamento › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
+                emptyDescription={t.linhas.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
               >
                 <DataTable<ContratacaoNaConsolidacao> testId="pca-contratacoes-tabela" className="data-table-container--flush" data={pageItems}
                   keyExtractor={(l) => l.contratacao.numero} columns={colunas} rowOpen={(l) => () => setAberta(l.contratacao.numero)} />

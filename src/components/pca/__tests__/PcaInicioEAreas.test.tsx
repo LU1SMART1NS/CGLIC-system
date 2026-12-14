@@ -57,7 +57,7 @@ describe('Planejamento › Início', () => {
   });
 });
 
-describe('Planejamento › Áreas', () => {
+describe('Ajustes › Áreas', () => {
   const UNIDADES = [{ id: 'dfnsp', sigla: 'DFNSP', nomeCompleto: 'Diretoria da Força Nacional de Segurança Pública', ativo: true }];
 
   it('gestor de PCA: abre em "Sem unidade", com o seletor e a sugestão pelo nome', () => {

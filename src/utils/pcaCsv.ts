@@ -269,7 +269,7 @@ export function lerCsvPca(texto: string): CargaPca {
   return { anoPca: [...anos.keys()][0], uasg: [...uasgs][0], itens, contratacoes: [...contratacoes.values()], rejeitadas };
 }
 
-/** Contratações em que cada item do DFD entrou: resumo usado pela Consulta DFD. */
+/** Contratações em que cada item do DFD entrou: resumo de em que contratações o DFD entrou. */
 export function contratacoesDoDfd<T extends { numeroContratacao: string | null }>(itens: T[]): string[] {
   return [...new Set(itens.map((i) => i.numeroContratacao).filter((n): n is string => Boolean(n)))].sort(
     (a, b) => Number(a.split('/')[0]) - Number(b.split('/')[0])

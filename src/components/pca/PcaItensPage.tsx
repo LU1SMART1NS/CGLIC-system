@@ -131,7 +131,7 @@ export const PcaItensPage: React.FC = () => {
             isError={false}
             isEmpty={filtrados.length === 0}
             emptyTitle={t.grupos.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhum item atende à busca.' : 'Nenhum item nesta aba.'}
-            emptyDescription={t.grupos.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Planejamento › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
+            emptyDescription={t.grupos.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
           >
             <DataTable<GrupoDeItens> testId="pca-itens-tabela" className="data-table-container--flush" data={pageItems}
               keyExtractor={(g) => g.chave} columns={colunas} rowOpen={(g) => () => setAberto(g.chave)} />

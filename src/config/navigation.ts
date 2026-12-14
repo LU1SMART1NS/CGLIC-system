@@ -25,7 +25,6 @@ import {
   Contact,
   ClipboardCheck,
   CalendarRange,
-  Search,
   Upload,
   CalendarClock,
   Layers
@@ -91,11 +90,12 @@ export interface NavItem {
  * - Emendas: Parlamentares (/emendas/parlamentares) · Emendas (/emendas/emendas) · Pedidos (/emendas/pedidos) · Itens
  *   (/emendas/itens: Por item · Por kit). Cada linha abre a tela 360 (Pedido, Parlamentar, Emenda), como na Carteira.
  * - Planejamento (área 'pca', rotas /pca/*; logo depois do Início): DFDs (/pca/dfds: triagem e devolução; DFD 360) · Contratações (/pca/contratacoes: complexidade, calendário
- *   e por mês) · Itens (/pca/itens: itens agrupados entre as áreas) · Consulta DFD (/pca/consulta: em que contratação entrou cada item do DFD) · Cargas (/pca/cargas: importar o CSV do PGC)
- *   · Áreas (/pca/areas: área do PGC → unidade interna). O Painel do PCA fica no Início (/pca/inicio).
+ *   e por mês) · Itens (/pca/itens: itens agrupados entre as áreas). A busca pelo número do DFD fica em DFDs (a antiga Consulta DFD;
+ *   /pca/consulta leva para lá). Cargas (/pca/cargas) e Áreas (/pca/areas) ficam em Ajustes, no grupo Planejamento. O
+ *   Painel do PCA fica no Início (/pca/inicio).
  * - Financeiro (última área antes de Ajustes): Empenhos (/empenhos) · Pagamentos (/pagamentos; a previsão do mês fica em /pagamentos/previsao)
- * - Ajustes (no pé do menu), em três grupos: Gestão (Modelos de Gestão · Regras de Alertas ·
- *   Feriados · Unidades Internas), Emendas (Beneficiários) e Acesso (Usuários e Servidores · Perfis e Permissões)
+ * - Ajustes (no pé do menu), em grupos: Gestão (Modelos de Gestão · Regras de Alertas ·
+ *   Feriados · Unidades Internas), Emendas (Beneficiários), Planejamento (Cargas · Áreas) e Acesso (Usuários e Servidores · Perfis e Permissões)
  */
 export const navigationConfig: NavItem[] = [
   {
@@ -244,33 +244,6 @@ export const navigationConfig: NavItem[] = [
         route: '/pca/itens',
         status: 'active',
         matchPrefixes: ['/pca/itens'],
-        allowedRoles: ['admin', 'gestor_pca', 'leitor']
-      },
-      {
-        id: 'pca-consulta',
-        label: 'Consulta DFD',
-        icon: Search,
-        route: '/pca/consulta',
-        status: 'active',
-        matchPrefixes: ['/pca/consulta'],
-        allowedRoles: ['admin', 'gestor_pca', 'leitor']
-      },
-      {
-        id: 'pca-cargas',
-        label: 'Cargas',
-        icon: Upload,
-        route: '/pca/cargas',
-        status: 'active',
-        matchPrefixes: ['/pca/cargas'],
-        allowedRoles: ['admin', 'gestor_pca', 'leitor']
-      },
-      {
-        id: 'pca-areas',
-        label: 'Áreas',
-        icon: Building,
-        route: '/pca/areas',
-        status: 'active',
-        matchPrefixes: ['/pca/areas'],
         allowedRoles: ['admin', 'gestor_pca', 'leitor']
       }
     ]
@@ -617,6 +590,28 @@ export const navigationConfig: NavItem[] = [
         group: 'Emendas',
         matchPrefixes: ['/emendas/aspar'],
         allowedRoles: ['admin', 'gestor_emendas']
+      },
+      {
+        // Carga do CSV do PCA exportado do PGC: fonte de dados do Planejamento, fica em Ajustes (14/12/2026).
+        id: 'pca-cargas',
+        label: 'Cargas',
+        icon: Upload,
+        route: '/pca/cargas',
+        status: 'active',
+        group: 'Planejamento',
+        matchPrefixes: ['/pca/cargas'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // De-para da área do PGC para a unidade interna: cadastro do Planejamento, fica em Ajustes (14/12/2026).
+        id: 'pca-areas',
+        label: 'Áreas',
+        icon: Building,
+        route: '/pca/areas',
+        status: 'active',
+        group: 'Planejamento',
+        matchPrefixes: ['/pca/areas'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
       },
       {
         id: 'admin-usuarios',

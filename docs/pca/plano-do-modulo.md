@@ -85,20 +85,20 @@ As áreas requisitantes **não** usam o módulo na primeira versão. Elas contin
 
 ## 6. Telas
 
-Área nova **PCA** no menu, com abas (`src/config/navigation.ts`), e o Painel no Início:
+Área **Planejamento** no menu (id `pca`, rotas `/pca/*`), logo depois do Início, com as abas DFDs · Contratações · Itens; Cargas e Áreas ficam em Ajustes, no grupo Planejamento (decisão de 14/12/2026). O Painel fica no Início:
 
 | Aba | Rota | Para quê | Fase |
 |---|---|---|---|
-| Início › Painel | `/pca/inicio` | No padrão dos outros Inícios (faixa, 4 cartões, pendências): etapa do ciclo e próximo marco (manual, 5.2), idade da última carga, percentual de itens no PDM ou na classe, áreas sem unidade; trilho Só genéricos · Com genéricos · Sem contratação · Todos; a linha abre a Consulta DFD. Substitui a aba "Ciclo" | todas |
-| Consulta DFD | `/pca/consulta` | Escolher a área requisitante, informar número e ano do DFD (a UASG vem por último, 200331 por padrão) e ver, item por item, em que contratação cada um entrou: número, título e situação da contratação; itens ainda sem contratação aparecem como tal. Avisa quando o DFD foi dividido em mais de uma contratação | b, c, d |
+| Início › Painel | `/pca/inicio` | No padrão dos outros Inícios (faixa, 4 cartões, pendências): etapa do ciclo e próximo marco (manual, 5.2), idade da última carga, percentual de itens no PDM ou na classe, áreas sem unidade; trilho Só genéricos · Com genéricos · Sem contratação · Todos; a linha abre o DFD 360. Substitui a aba "Ciclo" | todas |
+| Abrir DFD (em DFDs) | `/pca/dfds` (`/pca/consulta` leva para lá) | Desde 14/12/2026, um campo na tela DFDs: número/ano do DFD, procurado em todos os PCAs carregados, abre o DFD 360, que mostra em que contratação entrou cada item. Antes era a tela Consulta DFD: escolher a área requisitante, informar número e ano do DFD (a UASG vem por último, 200331 por padrão) e ver, item por item, em que contratação cada um entrou: número, título e situação da contratação; itens ainda sem contratação aparecem como tal. Avisa quando o DFD foi dividido em mais de uma contratação | b, c, d |
 | DFDs | `/pca/dfds` | Fila de triagem. Trilho: Devolver · Atenção · Aptos · Todos. Filtros: área, regra, prioridade, valor. Linha abre o DFD 360 | a, b |
 | DFD 360 | `/pca/dfds/:ano/:numero` | Itens com o nível marcado; achados; botão "Gerar despacho" (texto do modelo do manual, para copiar e colar no PGC); "Marcar como devolvido no PGC"; histórico de alterações | a, b |
 | Itens | `/pca/itens` | Itens de todos os DFDs agrupados pelo código, pelo PDM ou pela classe, entre áreas: o mesmo item em mais de uma contratação (sugestão de agregação), ata vigente com o mesmo código (Q8); valor fora da referência (Q10) fica para a entrega 6 | b |
 | Contratações | `/pca/contratacoes` | Contratações do PCA com as prioridades dos DFDs (como vêm do PGC), a complexidade e o prazo de ETP+TR (calendário de contratação) gravados pela gestora com sugestão; trilho A definir · Com aviso · Definidas · Todas · Por mês; quadro do calendário para copiar; conferência do consolidado com o publicado (entrega 4) | b, c, d |
 | Execução | `/pca/execucao` | Andamento de cada contratação; risco de não conclusão; contratações fora do PCA (Q11); "Gerar relatório de riscos" (art. 19) para julho, setembro e novembro | d |
-| Áreas | `/pca/areas` | Entrega 1: de-para da área do PGC para a unidade interna, com sugestão pelo nome. Entrega 6: qualidade por área ao longo dos ciclos (percentual de itens genéricos, devoluções, inclusões fora do prazo) | a, d |
+| Áreas (em Ajustes) | `/pca/areas` | Entrega 1: de-para da área do PGC para a unidade interna, com sugestão pelo nome. Entrega 6: qualidade por área ao longo dos ciclos (percentual de itens genéricos, devoluções, inclusões fora do prazo) | a, d |
 
-**Consulta DFD.** A pessoa busca pela área requisitante e pelo número/ano do DFD. No banco, a chave é UASG + número/ano do DFD, que é como o PGC numera: o número é único na UASG, e a área só confirma. O ano do DFD pode ser diferente do ano do PCA (o DFD 102/2026 está no PCA 2027), então a tela procura em todos os PCAs carregados. A resposta vem do CSV, que traz o número da contratação de cada item. Os dados abertos só trazem o título da contratação; servem de reserva enquanto não houver carga. No PCA 2027, 10 dos 129 DFDs foram divididos em mais de uma contratação.
+**Abrir DFD (antiga Consulta DFD).** A pessoa busca pela área requisitante e pelo número/ano do DFD. No banco, a chave é UASG + número/ano do DFD, que é como o PGC numera: o número é único na UASG, e a área só confirma. O ano do DFD pode ser diferente do ano do PCA (o DFD 102/2026 está no PCA 2027), então a tela procura em todos os PCAs carregados. A resposta vem do CSV, que traz o número da contratação de cada item. Os dados abertos só trazem o título da contratação; servem de reserva enquanto não houver carga. No PCA 2027, 10 dos 129 DFDs foram divididos em mais de uma contratação.
 
 **Despacho.** É montado por função pura (`textoDoDespacho`, em `src/utils`) com os achados abertos do DFD, no texto do modelo do manual (seção 9.2), e é copiado com `copiar()` (`src/utils/copiarQuadro.ts`, o mesmo dos quadros das emendas) para o "Devolver" do PGC. O relatório do art. 19 sai pelo mesmo caminho, com Excel opcional (`excelSimples`). Quando a responsável marca o DFD como devolvido, o módulo espera o reenvio. O reenvio é reconhecido numa carga seguinte, pela mudança dos itens, e os achados resolvidos se fecham sozinhos.
 
@@ -218,3 +218,4 @@ Tomadas em 14/12/2026 (entrega 3):
 8. Complexidade e prazo de ETP+TR gravados pela gestora de PCA, com sugestão do sistema; o PGC continua oficial.
 9. A prioridade da contratação terá método próprio da CGLIC, apresentado depois; até lá só a prioridade dos DFDs.
 10. "Por mês" põe lado a lado o que as áreas pediram e o que o PGC e o calendário preveem.
+11. Menu (14/12/2026): a área se chama **Planejamento** e vem logo depois do Início; abas DFDs · Contratações · Itens. A Consulta DFD virou o "Abrir DFD" dentro de DFDs (o DFD 360 já mostra a contratação de cada item); Cargas e Áreas foram para Ajustes, no grupo Planejamento.

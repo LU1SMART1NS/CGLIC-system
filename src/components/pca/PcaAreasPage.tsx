@@ -20,8 +20,8 @@ type Segmento = 'SEM_UNIDADE' | 'LIGADAS' | 'TODAS';
 const fraco: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)' };
 
 /**
- * Planejamento › Áreas (migration 333): liga cada área requisitante do PGC (o CSV traz o nome por extenso) a uma unidade
- * interna (Ajustes › Unidades Internas). Não cria unidade: só o de-para. Com a ligação, a Consulta DFD e o Início
+ * Ajustes › Áreas (migration 333): liga cada área requisitante do PGC (o CSV traz o nome por extenso) a uma unidade
+ * interna (Ajustes › Unidades Internas). Não cria unidade: só o de-para. Com a ligação, os DFDs e o Início
  * mostram a sigla, e a unidade ligada passa a "em uso" (só desativa). O gestor de PCA e o coordenador ligam; a
  * consulta lê. A sugestão aparece quando o nome bate com uma única unidade ativa.
  */
@@ -118,7 +118,7 @@ export const PcaAreasPage: React.FC = () => {
         onRetry={() => void areasQ.refetch()}
         isEmpty={!areasQ.isLoading && lista.length === 0}
         emptyTitle={areas.length === 0 ? 'Nenhuma área ainda.' : segmento === 'SEM_UNIDADE' ? 'Todas as áreas estão ligadas a uma unidade.' : 'Nenhuma área aqui.'}
-        emptyDescription={areas.length === 0 ? 'As áreas aparecem com a carga do CSV do PCA, em Planejamento › Cargas.' : 'Escolha outra aba para ver as demais.'}
+        emptyDescription={areas.length === 0 ? 'As áreas aparecem com a carga do CSV do PCA, em Ajustes › Cargas.' : 'Escolha outra aba para ver as demais.'}
       >
         <DataTable<AreaDoPca> testId="pca-areas-tabela" className="data-table-container--flush" data={lista}
           keyExtractor={(a) => a.areaPgc} columns={colunas} />

@@ -7,7 +7,7 @@ import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
 import type { ComplexidadePca, ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
 
 /**
- * PCA (migration 333): carga do CSV exportado do PGC e Consulta DFD. O PCA nasce no PGC; aqui só se lê.
+ * PCA (migration 333): carga do CSV exportado do PGC e leitura dos DFDs. O PCA nasce no PGC; aqui só se lê.
  */
 
 function cliente() {
@@ -37,7 +37,7 @@ export interface ItemDoDfd {
   numeroItem: number;
   anoPca: number;
   area: string;
-  /** Unidade interna ligada à área do PGC (Planejamento › Áreas); null enquanto não ligada. */
+  /** Unidade interna ligada à área do PGC (Ajustes › Áreas); null enquanto não ligada. */
   siglaArea: string | null;
   prioridade: string | null;
   dataConclusaoDfd: string | null;

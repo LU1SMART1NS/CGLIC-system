@@ -122,7 +122,7 @@ export function situacaoDoPlanejamento(p: PlanejamentoDaContratacao | null, avis
 /** O que os itens dizem da contratação: DFDs, áreas, valor, prioridades dos DFDs e a data que as áreas pediram. */
 export interface ResumoDosItens {
   dfds: string[];
-  /** Sigla da unidade quando a área está ligada (Planejamento › Áreas); senão, o nome do PGC. */
+  /** Sigla da unidade quando a área está ligada (Ajustes › Áreas); senão, o nome do PGC. */
   areas: string[];
   itens: number;
   genericos: number;

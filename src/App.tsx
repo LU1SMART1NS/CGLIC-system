@@ -54,7 +54,7 @@ const FiscalizacaoProgramasPage = lazyComRecarga(() => import('./components/fisc
 const FiscalizacaoPrograma360Page = lazyComRecarga(() => import('./components/fiscalizacao/FiscalizacaoPrograma360Page').then((m) => ({ default: m.FiscalizacaoPrograma360Page })));
 const AjustesProgramasPage = lazyComRecarga(() => import('./components/fiscalizacao/AjustesProgramasPage').then((m) => ({ default: m.AjustesProgramasPage })));
 const FiscalizacaoDistribuicaoPage = lazyComRecarga(() => import('./components/fiscalizacao/FiscalizacaoDistribuicaoPage').then((m) => ({ default: m.FiscalizacaoDistribuicaoPage })));
-const PcaConsultaDfdPage = lazyComRecarga(() => import('./components/pca/PcaConsultaDfdPage').then((m) => ({ default: m.PcaConsultaDfdPage })));
+const RedirecionarConsultaDfd = lazyComRecarga(() => import('./components/pca/AbrirDfdPca').then((m) => ({ default: m.RedirecionarConsultaDfd })));
 const PcaInicioPage = lazyComRecarga(() => import('./components/pca/PcaInicioPage').then((m) => ({ default: m.PcaInicioPage })));
 const PcaAreasPage = lazyComRecarga(() => import('./components/pca/PcaAreasPage').then((m) => ({ default: m.PcaAreasPage })));
 const PcaCargasPage = lazyComRecarga(() => import('./components/pca/PcaCargasPage').then((m) => ({ default: m.PcaCargasPage })));
@@ -618,7 +618,7 @@ const AppContent: React.FC = () => {
               path="/pca/consulta"
               element={
                 <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
-                  <PcaConsultaDfdPage />
+                  <RedirecionarConsultaDfd />
                 </RequireRole>
               }
             />

@@ -20,6 +20,7 @@ import { ROTULO_REGRA, dataBR, type RegraPca, type SituacaoDfdPca } from '../../
 import { formatCurrency } from '../../utils/format';
 import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 import { InstrumentosDoPca, SituacaoDoDfdBadge } from './pcaTriagemUi';
+import { AbrirDfdPca } from './AbrirDfdPca';
 import { fraco, plural, rotaDoDfd } from './pcaTriagem';
 
 const POR_PAGINA = 25;
@@ -38,7 +39,8 @@ function resumoDosAchados(t: DfdNaTriagem): string {
 /**
  * Planejamento › DFDs (entrega 2, migration 338): fila de triagem dos DFDs do PCA. Trilho Devolver · Devolvidos · Atenção ·
  * Aptos · Todos, pelas regras do detector (src/utils/pcaDetector.ts) e pelas devoluções registradas. A linha abre o
- * DFD 360, onde se aceita achado com motivo, se gera o despacho e se registra a devolução feita no PGC.
+ * DFD 360, onde se aceita achado com motivo, se gera o despacho e se registra a devolução feita no PGC. "Abrir DFD"
+ * procura o DFD pelo número em todos os PCAs carregados (substitui a Consulta DFD, 14/12/2026).
  *
  * Entrega 2b (migration 339): filtro por área requisitante (no endereço, as contagens do trilho acompanham) e a
  * coluna Atas e contratos, com as atas e os contratos vigentes no ano do PCA, de qualquer UASG, e o link de cada um.
@@ -105,8 +107,8 @@ export const PcaDfdsPage: React.FC = () => {
         icon={<ListChecks size={26} color="var(--primary)" aria-hidden="true" />}
         actions={<HeaderRefreshAction onRefresh={t.recarregar} isRefreshing={t.atualizando} lastUpdated={t.atualizadoEm} dataTestId="pca-dfds-atualizar" tooltipTitle="Recarregar a triagem" />}
       />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 220px))', gap: '0.75rem' }}>
-        <AppSelect label="UASG" value={uasg} onChange={(e) => mudar({ uasg: e.target.value, pca: null, area: null })} data-testid="pca-dfds-uasg">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 260px))', gap: '0.75rem', alignItems: 'start' }}>
+        <AppSelect label="UASG" value={uasg} onChange={(e) => mudar({ uasg: e.target.value, pca: null, area: null, dfd: null })} data-testid="pca-dfds-uasg">
           {UASGS_CGLIC.map((u) => <option key={u} value={u}>{u}</option>)}
         </AppSelect>
         {t.anos.length > 1 && (
@@ -118,6 +120,7 @@ export const PcaDfdsPage: React.FC = () => {
           <option value="">Todas as áreas</option>
           {areas.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
         </AppSelect>
+        <AbrirDfdPca key={uasg} uasg={uasg} inicial={params.get('dfd')} />
       </div>
       {t.falhaAtas && (
         <NoticeBar tone="warning" testId="pca-dfds-sem-atas">
@@ -163,7 +166,7 @@ export const PcaDfdsPage: React.FC = () => {
             isError={false}
             isEmpty={filtrados.length === 0}
             emptyTitle={t.triagem.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhum DFD atende à busca.' : area && daArea.length === 0 ? 'Nenhum DFD desta área.' : 'Nenhum DFD nesta situação.'}
-            emptyDescription={t.triagem.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Planejamento › Cargas.' : busca ? 'Ajuste a busca.' : `Os ${plural(daArea.length, 'DFD', 'DFDs')} ${area ? 'da área' : 'do PCA'} estão nas outras abas.`}
+            emptyDescription={t.triagem.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca ? 'Ajuste a busca.' : `Os ${plural(daArea.length, 'DFD', 'DFDs')} ${area ? 'da área' : 'do PCA'} estão nas outras abas.`}
           >
             <DataTable<DfdNaTriagem> testId="pca-dfds-tabela" className="data-table-container--flush" data={pageItems}
               keyExtractor={(d) => d.dfd.numeroDfd} columns={colunas} rowOpen={(d) => () => navigate(rotaDoDfd(uasg, d.dfd.numeroDfd, t.ano))} />

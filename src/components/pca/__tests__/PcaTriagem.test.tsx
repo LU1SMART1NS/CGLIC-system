@@ -10,6 +10,7 @@ import type { AtaDoItemPca } from '../../../utils/pcaDetector';
 vi.mock('../../../hooks/usePcaTriagem', () => ({ usePcaTriagem: vi.fn() }));
 vi.mock('../../../hooks/usePca', () => ({
   podeImportarPca: (r: string) => r === 'admin' || r === 'gestor_pca',
+  usePcaDfdsDaUasg: vi.fn(() => ({ data: [], isLoading: false })),
   useDesfazerDevolucaoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useRegistrarDevolucaoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   usePcaAlteracoesDoDfd: vi.fn(() => ({ data: [], isError: false, refetch: vi.fn() }))
@@ -89,6 +90,7 @@ describe('Planejamento › DFDs (triagem)', () => {
     vi.mocked(usePcaTriagem).mockReturnValue(estado(triagem()) as never);
     const html = render('/pca/dfds');
     expect(html).toContain('Triagem dos DFDs do PCA 2027');
+    expect(html).toContain('data-testid="pca-abrir-dfd"'); // a busca pelo número (antiga Consulta DFD)
     expect(html).toContain('1/2026');
     expect(html).not.toContain('>2/2026<'); // apto: fica na aba Aptos
     expect(html).toMatch(/Devolver[\s\S]*?1[\s\S]*?Devolvidos/);
