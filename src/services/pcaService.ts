@@ -4,6 +4,7 @@ import { lerTodasAsPaginas } from './lerTodasAsPaginas';
 import type { CargaPca, ClassificacaoDoItem, NivelDoItem } from '../utils/pcaCsv';
 import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
 import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
+import type { ComplexidadePca, ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
 
 /**
  * PCA (migration 333): carga do CSV exportado do PGC e Consulta DFD. O PCA nasce no PGC; aqui só se lê.
@@ -473,4 +474,74 @@ export async function registrarDevolucaoPca(input: {
 export async function desfazerDevolucaoPca(id: string): Promise<void> {
   const { error } = await cliente().rpc('desfazer_devolucao_pca', { p_id: id });
   if (error) throw mapPostgresErrorToAppError(error);
+}
+
+// Entrega 3 (migration 340): consolidação.
+
+export function linhaParaContratacao(r: any): ContratacaoDoPca {
+  return {
+    uasg: String(r.uasg),
+    numero: String(r.numero),
+    anoPca: Number(r.ano_pca),
+    titulo: String(r.titulo ?? ''),
+    status: r.status ?? null,
+    situacaoExecucao: r.situacao_execucao ?? null,
+    categoria: r.categoria ?? null,
+    inicio: r.inicio ?? null,
+    conclusao: r.conclusao ?? null,
+    prazoDias: r.prazo_dias === null || r.prazo_dias === undefined ? null : Number(r.prazo_dias)
+  };
+}
+
+export function linhaParaPlanejamento(r: any): PlanejamentoDaContratacao {
+  const c = String(r.complexidade ?? '').toUpperCase();
+  return {
+    uasg: String(r.uasg),
+    numero: String(r.numero),
+    complexidade: c === 'ALTA' || c === 'MEDIA' || c === 'BAIXA' ? (c as ComplexidadePca) : null,
+    prazoEtpTr: r.prazo_etp_tr ?? null,
+    observacao: r.observacao ?? null,
+    definidoPorNome: r.definido_por_nome ?? null,
+    definidoEm: String(r.definido_em ?? '')
+  };
+}
+
+/** Contratações de um PCA (UASG + ano), como vêm do CSV do PGC. */
+export async function listarContratacoesPca(uasg: string, anoPca: number): Promise<ContratacaoDoPca[]> {
+  const { data, error } = await cliente()
+    .from('pca_contratacoes')
+    .select('uasg, numero, ano_pca, titulo, status, situacao_execucao, categoria, inicio, conclusao, prazo_dias')
+    .eq('uasg', uasg)
+    .eq('ano_pca', anoPca)
+    .limit(2000);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaContratacao);
+}
+
+/** Planejamento gravado das contratações da UASG (complexidade, prazo de ETP+TR, observação). */
+export async function listarPlanejamentoPca(uasg: string): Promise<PlanejamentoDaContratacao[]> {
+  const { data, error } = await cliente()
+    .from('pca_contratacao_planejamento')
+    .select('uasg, numero, complexidade, prazo_etp_tr, observacao, definido_por_nome, definido_em')
+    .eq('uasg', uasg)
+    .limit(5000);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaPlanejamento);
+}
+
+export interface PlanejamentoParaGravar {
+  numero: string;
+  complexidade: ComplexidadePca | null;
+  prazoEtpTr: string | null;
+  observacao: string | null;
+}
+
+/** Grava em lote; os três campos vazios apagam o planejamento da contratação. Devolve quantas gravou. */
+export async function gravarPlanejamentoPca(input: { uasg: string; itens: PlanejamentoParaGravar[] }): Promise<number> {
+  const { data, error } = await cliente().rpc('gravar_planejamento_pca', {
+    p_uasg: input.uasg,
+    p_itens: input.itens.map((i) => ({ numero: i.numero, complexidade: i.complexidade, prazo_etp_tr: i.prazoEtpTr, observacao: i.observacao }))
+  });
+  if (error) throw mapPostgresErrorToAppError(error);
+  return Number(data) || 0;
 }

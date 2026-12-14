@@ -19,8 +19,12 @@ import {
   listarDevolucoesPca,
   listarItensDoPca,
   registrarDevolucaoPca,
-  type AlteracaoDoDfd
+  type AlteracaoDoDfd,
+  gravarPlanejamentoPca,
+  listarContratacoesPca,
+  listarPlanejamentoPca
 } from '../services/pcaService';
+import type { ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
 import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
 import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
 
@@ -164,5 +168,35 @@ export function useDesfazerDevolucaoPca() {
   return useMutation({
     mutationFn: desfazerDevolucaoPca,
     onSuccess: () => qc.invalidateQueries({ queryKey: [...PCA_KEY, 'devolucoes'] })
+  });
+}
+
+// Entrega 3 (migration 340): consolidação.
+
+export function usePcaContratacoes(uasg: string, anoPca: number | null) {
+  const { role } = useAuth();
+  return useQuery<ContratacaoDoPca[], Error>({
+    queryKey: [...PCA_KEY, 'contratacoes', uasg, anoPca],
+    queryFn: () => listarContratacoesPca(uasg, anoPca as number),
+    enabled: podeVerPca(role) && Boolean(uasg && anoPca),
+    staleTime: 60 * 1000
+  });
+}
+
+export function usePcaPlanejamento(uasg: string) {
+  const { role } = useAuth();
+  return useQuery<PlanejamentoDaContratacao[], Error>({
+    queryKey: [...PCA_KEY, 'planejamento', uasg],
+    queryFn: () => listarPlanejamentoPca(uasg),
+    enabled: podeVerPca(role) && Boolean(uasg),
+    staleTime: 60 * 1000
+  });
+}
+
+export function useGravarPlanejamentoPca() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: gravarPlanejamentoPca,
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...PCA_KEY, 'planejamento'] })
   });
 }

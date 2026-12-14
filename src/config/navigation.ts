@@ -26,7 +26,9 @@ import {
   ClipboardCheck,
   CalendarRange,
   Search,
-  Upload
+  Upload,
+  CalendarClock,
+  Layers
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppRole } from '../types/rbac';
@@ -88,7 +90,8 @@ export interface NavItem {
  * - Vínculos: Contratos à ata · Empenhos ao contrato (citadas em fatura · sem contrato) · Empenhos aos itens (na ordem do caminho: ata → contrato → empenho → item)
  * - Emendas: Parlamentares (/emendas/parlamentares) · Emendas (/emendas/emendas) · Pedidos (/emendas/pedidos) · Itens
  *   (/emendas/itens: Por item · Por kit). Cada linha abre a tela 360 (Pedido, Parlamentar, Emenda), como na Carteira.
- * - PCA: DFDs (/pca/dfds: triagem e devolução; DFD 360) · Consulta DFD (/pca/consulta: em que contratação entrou cada item do DFD) · Cargas (/pca/cargas: importar o CSV do PGC)
+ * - PCA: DFDs (/pca/dfds: triagem e devolução; DFD 360) · Contratações (/pca/contratacoes: complexidade, calendário
+ *   e por mês) · Itens (/pca/itens: itens agrupados entre as áreas) · Consulta DFD (/pca/consulta: em que contratação entrou cada item do DFD) · Cargas (/pca/cargas: importar o CSV do PGC)
  *   · Áreas (/pca/areas: área do PGC → unidade interna). O Painel do PCA fica no Início (/pca/inicio).
  * - Financeiro (última área antes de Ajustes): Empenhos (/empenhos) · Pagamentos (/pagamentos; a previsão do mês fica em /pagamentos/previsao)
  * - Ajustes (no pé do menu), em três grupos: Gestão (Modelos de Gestão · Regras de Alertas ·
@@ -431,6 +434,26 @@ export const navigationConfig: NavItem[] = [
         route: '/pca/dfds',
         status: 'active',
         matchPrefixes: ['/pca/dfds'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // Entrega 3 (migration 340): consolidação — complexidade, calendário de contratação e por mês.
+        id: 'pca-contratacoes',
+        label: 'Contratações',
+        icon: CalendarClock,
+        route: '/pca/contratacoes',
+        status: 'active',
+        matchPrefixes: ['/pca/contratacoes'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // Entrega 3: itens agrupados entre as áreas (agregação e ata vigente).
+        id: 'pca-itens',
+        label: 'Itens',
+        icon: Layers,
+        route: '/pca/itens',
+        status: 'active',
+        matchPrefixes: ['/pca/itens'],
         allowedRoles: ['admin', 'gestor_pca', 'leitor']
       },
       {
