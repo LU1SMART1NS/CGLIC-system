@@ -1,6 +1,6 @@
 # Contratos.gov.br sem a API pública: plano de substituição pelas consultas públicas
 
-Data: 14/12/2026. Estudo e plano; nada foi alterado no banco nem no código. As medições abaixo foram feitas só lendo as fontes e o banco de produção.
+Data: 14/12/2026. Estudo e plano; nada foi alterado no banco nem no código. As medições abaixo foram feitas só lendo as fontes e o banco de produção (consultas, tempo e volume na seção 4.5).
 
 ## 1. O que aconteceu
 
@@ -59,9 +59,11 @@ Buscando situação por situação e cruzando pelo número interno (que é o mes
 
 | | Faturas |
 |---|---|
-| No banco e na busca pública | 7.376 de 7.437 (99,2%) |
+| No banco e na busca pública (órgão 30911) | 7.376 de 7.437 (99,2%) |
 | Só no banco | 61, todas da UASG 200330 (órgão 30000); aparecem filtrando a unidade 200330 |
 | Só na busca pública | 1.767, faturas antigas (2023–2024) de contratos já encerrados que o sistema não acompanha; 61 delas são mais novas que a última do banco (entradas depois de 09/12) |
+
+Na medição da seção 4.5, buscando também pela unidade 200330, a busca pública cobriu **as 7.437 faturas do banco** (100%) e trouxe 9.209 no total.
 
 A página pública da fatura traz número, emissão, ateste, prazo, valor, juros, multa, glosa, líquido, processo, mês de referência e situação no SIAFI. **Não traz a NP, a data de liquidação nem os empenhos da fatura.**
 
@@ -82,6 +84,44 @@ Não foi testado de ponta a ponta o caminho completo (empenho → pagamentos →
 - 429 contratos vigentes; **55 sem número no PNCP** (13%), com 136 itens: 23 empenhos com força de contrato, 5 cartas-contrato, 27 contratos (5 deles entraram nos últimos 30 dias e podem ainda ganhar o número).
 - Os 55 **já têm os itens gravados** com a descrição completa (lida da API antes de 09/12). Nenhum dos 136 itens tem código CATMAT; esses contratos já não apareciam no PCA.
 - A página pública mostra só o nome curto do material ("ARMA NÃO LETAL"), sem número do item, sem código e sem descrição completa (não há texto escondido).
+
+### 4.5 Medição de consultas, tempo e volume
+
+Medição de 14/12/2026, só leitura, feita fora do servidor do sistema, com 2 consultas simultâneas e pausa entre elas (scripts de medição; nada gravado).
+
+**Páginas dos 427 contratos vigentes** (os que têm o número interno do Contratos.gov.br):
+
+- 427 consultas, 427 respondidas, 0 erros (1 nova tentativa); 5 min 17 s no total.
+- Tempo por página: mediana 1,4 s; 95% abaixo de 1,9 s; maior 3,5 s.
+- Tamanho: mediana 55 KB; maior 1,05 MB (contrato com muitas faturas); 26 MB no total.
+- Todas as páginas tinham as seções Histórico, Empenhos, Faturas, Garantias, Itens, Prepostos, Responsáveis e Arquivos.
+
+Comparação com o banco, contrato a contrato:
+
+| Seção | Iguais | Diferentes | Leitura |
+|---|---|---|---|
+| Itens | 425 | 2 | 1 contrato com mais itens na página, 1 com menos (a conferir) |
+| Histórico | 425 | 2 | a página tem um termo a mais |
+| Responsáveis | 427 | 0 | |
+| Garantias | 427 | 0 | |
+| Faturas | 406 | 21 | página tem mais; o banco não lê esses contratos desde 08/12 |
+| Empenhos (origem fonte) | 373 | 54 | página tem mais; em 29 o banco já tem as notas com outra origem, as demais devem ser notas novas |
+
+A página do contrato também lista as faturas (número, emissão, processo, ateste, valor), **sem a situação e sem a glosa**: a busca de faturas continua necessária.
+
+**Buscas públicas:**
+
+| Busca | Consultas | Tempo | Volume | Resultado |
+|---|---|---|---|---|
+| Faturas por situação, órgão 30911 e unidade 200330 (páginas de 1.000) | 42 | 5 min | 66 MB | sem erros; 9.209 faturas distintas; **todas as 7.437 do banco** |
+| Lista de contratos (páginas de 100) | 10 | 1 min 38 s | 20 MB | 742 de 1.181 lidos; **o servidor derrubou a conexão** na 8ª página da 200331 |
+
+- A busca de contratos traz em cada linha todas as colunas, inclusive histórico, empenhos e faturas em HTML: ~2,9 MB por página de 100. Não serve para ler a lista inteira a cada ciclo.
+- Na busca de faturas, a página de 1.000 linhas de "Siafi Apropriado" levou até 27 s, perto do limite de 30 s por chamada da sincronização: usar páginas de ~300 linhas.
+
+**Ciclo completo medido:** ~480 consultas, ~12 min, ~110 MB. A API antiga fazia, por estimativa a partir do código, ~3.500 consultas por ciclo (4 por contrato para itens, histórico, responsáveis e garantias; 1 por contrato para faturas e 1 para empenhos), com respostas de poucos KB.
+
+Não medido: o Portal da Transparência (a chave fica só no servidor). Pelo teste da seção 4.3, são 2 a 4 consultas por fatura nova.
 
 ## 5. O que mantemos e o que perdemos
 
@@ -123,7 +163,20 @@ Não foi testado de ponta a ponta o caminho completo (empenho → pagamentos →
 
 ### 6.3 Operação e custo
 
-- **Volume:** ~1.200 páginas de contrato por rodada completa, mais as buscas de faturas por situação (a maior, "Siafi Apropriado", tem ~5.900 linhas) e as consultas ao Portal (limite de consultas por minuto da chave). Cabe em rodadas fracionadas no orçamento de tempo da Edge Function, como já é feito hoje.
+- **Volume (medido, seção 4.5):** ritmo proposto, por dia:
+
+  | Rotina | Frequência | Consultas por dia |
+  |---|---|---|
+  | Páginas dos contratos vigentes | 1 vez por dia (como hoje) | ~430 |
+  | Contratos novos (busca filtrada por início de vigência recente ou por número) | a cada 6 h | ~10 |
+  | Faturas em situações que ainda mudam (pendente, aguardando SIAFI, erro, pronto para pagamento, apropriação em andamento) | a cada 6 h | ~30 |
+  | Faturas pagas e apropriadas, completas | 1 vez por dia | ~40 |
+  | Contratos encerrados | a cada 30 dias | ~25 |
+  | Lista completa de contratos (conferência) | 1 vez por semana | ~2 |
+  | **Total** | | **~535** (a API antiga: ~8.000 estimadas) |
+
+  Mais o Portal da Transparência para o pagamento das faturas novas (algumas dezenas por dia, respeitando o limite por minuto da chave). Cabe em rodadas fracionadas no orçamento de tempo da Edge Function, como já é feito hoje.
+- **Peso das respostas:** menos consultas, mas respostas maiores (~120 MB por ciclo contra poucos MB da API). Páginas de busca menores (~300 linhas) para ficar longe do limite de 30 s por chamada.
 - **Ritmo:** concorrência baixa e pausa entre páginas; a identificação do robô (`USER_AGENT_DA_SINCRONIZACAO`) continua.
 - **Fragilidade:** a leitura de HTML quebra se o layout mudar. Testes com páginas reais salvas e alarme na tela quando uma seção esperada não for encontrada.
 - **Continuidade:** o governo pode fechar também a transparência; nesse caso as sincronizações param do mesmo jeito que pararam em 09/12, sem apagar nada (regra 6.1).
@@ -149,7 +202,7 @@ Cada etapa é um PR separado, com testes; nada é aplicado em produção sem aut
 | 7 | Avisos nas telas (dado não informado pela fonte nova; data da última atualização) e alarme de mudança de layout | Revisão das telas |
 | 8 | Quando o token sair: volta à API v1, mantendo as páginas como reserva | Mesmas comparações |
 
-Etapas 1 e 2 são só leitura e podem começar já; elas confirmam ou derrubam as premissas antes de qualquer gravação.
+Etapas 1 e 2 são só leitura e podem começar já; elas confirmam ou derrubam as premissas antes de qualquer gravação. A medição da seção 4.5 já adiantou parte da etapa 1 (páginas dos contratos vigentes e faturas); falta a leitura dos contratos encerrados e a busca filtrada de contratos novos.
 
 ## 8. Decisões da coordenação
 
