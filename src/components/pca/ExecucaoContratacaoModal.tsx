@@ -15,6 +15,7 @@ import { dataBR } from '../../utils/pcaDetector';
 import {
   ROTULO_SITUACAO_EXECUCAO,
   SITUACOES_AJUSTAVEIS,
+  rotuloDaCompra,
   type ContratacaoNaExecucao,
   type SituacaoAjustavel,
   type VinculoDaContratacao
@@ -157,6 +158,22 @@ export const ExecucaoContratacaoModal: React.FC<{
           )}
           {!podeGravar && ajuste && <div style={{ fontSize: '0.85rem' }}><span style={fraco}>Motivo da gestora:</span> {ajuste.motivo}</div>}
         </div>
+
+        {item.compras.length > 0 && (
+          <div style={secao} data-testid="pca-execucao-compras">
+            <b style={{ fontSize: '0.9rem' }}>Compras da UASG ligadas a esta contratação</b>
+            {item.compras.map((k) => (
+              <div key={k.idCompra} style={{ fontSize: '0.85rem' }}>
+                <b>{rotuloDaCompra(k)}</b>
+                <span style={fraco}>
+                  {k.publicadaEm ? ` · publicada em ${dataBR(k.publicadaEm)}` : ''}{k.existeResultado ? ' · com resultado' : ' · sem resultado ainda'}
+                  {k.valorEstimado != null ? ` · ${formatCurrency(k.valorEstimado)}` : ''}
+                </span>
+              </div>
+            ))}
+            <div style={fraco}>Para mudar, use a aba Compras desta tela.</div>
+          </div>
+        )}
 
         <div style={secao} data-testid="pca-execucao-vinculos">
           <b style={{ fontSize: '0.9rem' }}>Ata ou contrato que executou a contratação</b>

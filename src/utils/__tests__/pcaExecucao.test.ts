@@ -6,8 +6,10 @@ import {
   montarExecucao,
   resumirExecucao,
   situacaoCalculada,
+  situacaoDaCompra,
   textoDoRelatorioDeRiscos,
   type AjusteDaExecucao,
+  type CompraDaUasg,
   type VinculoDaContratacao
 } from '../pcaExecucao';
 
@@ -137,5 +139,60 @@ describe('montar a execução', () => {
     expect(t).toContain('Não há contratações em risco de não conclusão no exercício.');
     expect(t).not.toContain('NÃO REALIZADAS');
     expect(t).not.toContain('Fases das contratações');
+  });
+});
+
+describe('compras da UASG (entrega 6b, Q11)', () => {
+  const compra = (id: string, extra: Partial<CompraDaUasg> = {}): CompraDaUasg => ({
+    idCompra: id, uasg: '200331', ano: 2026, numeroCompra: '90012', anoCompra: 2026, modalidade: 'Pregão - Eletrônico', amparoLegal: 'Lei 14.133/2021, Art. 28, I',
+    processo: '08020.000001/2026-01', objeto: 'Canetas', srp: true, valorEstimado: 1000, valorHomologado: null, existeResultado: false,
+    situacao: 'Divulgada no PNCP', publicadaEm: '2026-05-10', excluida: false, ligacao: null, ...extra
+  });
+  const ligada = (numero: string, extra: Partial<CompraDaUasg> = {}) =>
+    compra(`c-${numero}`, { ligacao: { numeroContratacao: numero, foraDoPca: false, justificativa: null, definidoPorNome: 'Gestora', definidoEm: '2026-12-14T12:00:00Z' }, ...extra });
+  const c = (conclusao: string | null, situacaoExecucao: string | null = null) => ({ anoPca: 2026, conclusao, situacaoExecucao });
+
+  it('compra ligada com resultado conclui; só publicada tira do risco da fase interna, mas não da vencida', () => {
+    expect(situacaoCalculada(c('2026-10-31', 'Preparação'), false, '2026-12-14', [ligada('1/2026', { existeResultado: true })]))
+      .toEqual({ situacao: 'CONCLUIDA', motivo: 'Pregão - Eletrônico nº 90012/2026 com resultado no PNCP.' });
+    expect(situacaoCalculada(c('2026-12-31', 'Preparação'), false, '2026-12-14').situacao).toBe('EM_RISCO');
+    const publicada = situacaoCalculada(c('2026-12-31', 'Preparação'), false, '2026-12-14', [ligada('1/2026')]);
+    expect(publicada).toEqual({ situacao: 'EM_DIA', motivo: 'Conclusão prevista para 31/12/2026. Compra publicada: Pregão - Eletrônico nº 90012/2026.' });
+    expect(situacaoCalculada(c('2026-10-31'), false, '2026-12-14', [ligada('1/2026')]).motivo)
+      .toBe('A conclusão prevista em 31/10/2026 já passou e a contratação tem compra publicada (Pregão - Eletrônico nº 90012/2026), ainda sem resultado.');
+  });
+
+  it('montarExecucao usa só a compra ligada e não excluída, e a fase passa a externa', () => {
+    const linhas = consolidar([contr('1/2026', { situacaoExecucao: 'Preparação' }), contr('2/2026'), contr('3/2026')], [item('1/2026'), item('2/2026'), item('3/2026')], [], 65492.11);
+    const compras = [
+      ligada('1/2026', { existeResultado: true }),
+      ligada('2/2026', { excluida: true, existeResultado: true }),
+      compra('solta'),
+      compra('fora', { ligacao: { numeroContratacao: null, foraDoPca: true, justificativa: 'Emergência', definidoPorNome: 'Gestora', definidoEm: '2026-12-14T12:00:00Z' } })
+    ];
+    const exec = montarExecucao(linhas, [], [], [], [], '2026-12-14', compras);
+    const por = (n: string) => exec.find((e) => e.linha.contratacao.numero === n)!;
+    expect(por('1/2026')).toMatchObject({ situacao: 'CONCLUIDA', fase: 'EXTERNA' });
+    expect(por('1/2026').compras.map((k) => k.idCompra)).toEqual(['c-1/2026']);
+    expect(por('2/2026').compras).toEqual([]);
+    expect(situacaoDaCompra(compras[2])).toBe('SEM_LIGACAO');
+    expect(situacaoDaCompra(compras[3])).toBe('FORA_DO_PCA');
+  });
+
+  it('o relatório lista as fora do PCA, com justificativa, e as compras ainda sem ligação', () => {
+    const linhas = consolidar([contr('1/2026')], [item('1/2026')], [], 65492.11);
+    const exec = montarExecucao(linhas, [], [], [], [], '2026-12-14');
+    const compras = [
+      compra('solta', { numeroCompra: '5', modalidade: 'Dispensa', amparoLegal: null }),
+      compra('fora', { numeroCompra: '7', modalidade: 'Inexigibilidade', ligacao: { numeroContratacao: null, foraDoPca: true, justificativa: 'Emergência do art. 75, VIII', definidoPorNome: 'Gestora', definidoEm: '2026-12-14T12:00:00Z' } }),
+      compra('apagada', { excluida: true })
+    ];
+    const t = textoDoRelatorioDeRiscos({ ano: 2026, uasg: '200331', hoje: '2026-12-14', posicaoPgc: null, linhas: exec, pcaSeguinteCarregado: false, compras });
+    expect(t).toContain('CONTRATAÇÕES FORA DO PCA (1)\n\n1. Inexigibilidade nº 7/2026 – Processo 08020.000001/2026-01');
+    expect(t).toContain('   Justificativa: Emergência do art. 75, VIII');
+    expect(t).toContain('COMPRAS PUBLICADAS EM 2026 AINDA NÃO LIGADAS AO PCA (1)\n\n1. Dispensa nº 5/2026');
+    expect(t).not.toContain('apagada');
+    const semSecao = textoDoRelatorioDeRiscos({ ano: 2026, uasg: '200331', hoje: '2026-12-14', posicaoPgc: null, linhas: exec, pcaSeguinteCarregado: false });
+    expect(semSecao).not.toContain('FORA DO PCA');
   });
 });

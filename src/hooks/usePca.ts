@@ -27,6 +27,9 @@ import {
   listarLeiturasDoPublicadoPca,
   listarPublicadoPca,
   pedirLeituraPcaPublicado,
+  listarComprasDaUasg,
+  ligarCompraPca,
+  pedirLeituraPcaCompras,
   ajustarExecucaoPca,
   buscarInstrumentosParaVincular,
   desvincularContratacaoPca,
@@ -35,7 +38,7 @@ import {
   vincularContratacaoPca,
   type InstrumentoParaVincular
 } from '../services/pcaService';
-import type { AjusteDaExecucao, VinculoDaContratacao } from '../utils/pcaExecucao';
+import type { AjusteDaExecucao, CompraDaUasg, VinculoDaContratacao } from '../utils/pcaExecucao';
 import type { ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
 import type { AlteracaoDoPublicado, ItemPublicado, LeituraDoPublicadoPca } from '../utils/pcaPublicado';
 import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
@@ -296,4 +299,27 @@ export function useBuscarInstrumentosParaVincular(termo: string) {
     enabled: podeImportarPca(role) && t.length >= 3,
     staleTime: 60 * 1000
   });
+}
+
+/** Compras da UASG publicadas no ano do PCA, com a ligação da gestora (entrega 6b, migration 346). */
+export function usePcaComprasDaUasg(uasg: string, ano: number | null) {
+  const { role } = useAuth();
+  return useQuery<CompraDaUasg[], Error>({
+    queryKey: [...PCA_KEY, 'compras-da-uasg', uasg, ano],
+    queryFn: () => listarComprasDaUasg(uasg, ano as number),
+    enabled: podeVerPca(role) && Boolean(uasg && ano),
+    staleTime: 60 * 1000
+  });
+}
+
+export function useLigarCompraPca() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ligarCompraPca,
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...PCA_KEY, 'compras-da-uasg'] })
+  });
+}
+
+export function usePedirLeituraPcaCompras() {
+  return useMutation({ mutationFn: pedirLeituraPcaCompras });
 }
