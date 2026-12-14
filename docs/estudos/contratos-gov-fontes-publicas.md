@@ -1,0 +1,159 @@
+# Contratos.gov.br sem a API pública: plano de substituição pelas consultas públicas
+
+Data: 14/12/2026. Estudo e plano; nada foi alterado no banco nem no código. As medições abaixo foram feitas só lendo as fontes e o banco de produção.
+
+## 1. O que aconteceu
+
+Desde 09/12/2026 a API pública do Contratos.gov.br (`https://contratos.comprasnet.gov.br/api/contrato/...`) responde **404** em todas as rotas sem login. A documentação oficial (`/api/docs`) ainda lista essas rotas; as equivalentes em `/api/v1/...` existem, mas exigem token (`401 Authorization Token not found`). Não é falha da nossa rede: o servidor da sincronização recebe o mesmo 404.
+
+Sincronizações paradas desde então (os dados gravados até 09/12 continuam no banco, mas não atualizam):
+
+| Recurso | Último sucesso | Efeito |
+|---|---|---|
+| `contratos` (200330 e 200331) | 09/12 | contratos novos e alterações não entram |
+| `itens_contratos` (200331) | 09/12 | itens, histórico, responsáveis e garantias parados |
+| `faturas` (200330 e 200331) | 09/12 | 0 faturas gravadas, 404 em todos os contratos |
+| `empenhos` (200330 e 200331) | 09/12 | notas por contrato não atualizam |
+| `contratos_participantes` (200331) | 09/12 | contratos de outros órgãos não lidos |
+| `saldos_itens` | 09/12 | quantidades dos itens de contrato não atualizam |
+
+Também parou a coluna de contratos do PCA (entrega 2b, migration 339): ela depende do código CATMAT/CATSER dos itens, que a sincronização de itens só busca depois de ler o contrato no Contratos.gov.br.
+
+Não foram afetados: atas, participação em atas, saldo contábil, notas do SIAFI, ordens bancárias (STA), emendas e PNCP.
+
+## 2. Caminhos considerados
+
+| Caminho | Situação |
+|---|---|
+| **1. Consultas públicas** (transparência do Contratos.gov.br + Compras.gov.br + Portal da Transparência) | Viável sem credencial; testado (seção 4). **Proposto.** |
+| 2. Token da API v1 por pedido formal (usuário institucional, só leitura) | Solução definitiva; depende do governo. **Pedir em paralelo.** |
+| 3. Login de um servidor na API (`/api/v1/auth/login`, CPF e senha) | Tecnicamente possível, descartado: todas as consultas ficariam em nome da pessoa, a rotina dependeria dela e o uso pode contrariar os termos do sistema. |
+
+## 3. Fontes substitutas
+
+| Dado | Fonte antiga (API) | Fonte nova (pública, sem login) | Testado |
+|---|---|---|---|
+| Lista de contratos e número interno do Contratos.gov.br | `/api/contrato/ug/{uasg}` | `POST /transparencia/contratos/search` (tabela da página, filtro `orgao=["30911"]`) | Sim: 1.139 contratos da 200331, mesmo total do banco; o 00305/2026 voltou com o id 1096242 |
+| Histórico, aditivos, empenhos do contrato, garantias, responsáveis, prepostos, itens, arquivos | `/api/contrato/{id}/...` | Página `/transparencia/contratos/{id}` | Sim (contrato 1096242); garantias e responsáveis vazias nesse contrato |
+| Número e código CATMAT/CATSER do item | (a API não dava o código) | Compras.gov.br `modulo-contratos/2.1_consultarContratosItem_Id` | Sim; só contratos com número no PNCP |
+| Lista de contratos (alternativa) | — | Compras.gov.br `modulo-contratos/1_consultarContratos` com `codigoOrgao=30911` (sem o órgão volta 404) | Sim; não traz o id do Contratos.gov.br |
+| Faturas | `/api/contrato/{id}/faturas` | `POST /transparencia/faturas/search`, **uma busca por situação**; página `/transparencia/faturas/{id}` | Sim (seção 4.2) |
+| Ordem bancária da fatura | STA por NP (`/api/ordembancaria/documento/{UG}{gestão}{NP}`) | Portal da Transparência: documentos do empenho e documento da OB (observação cita a fatura) | Parcial (seção 4.3) |
+
+## 4. Medições
+
+### 4.1 Contratos
+
+- Busca pública com `orgao=["30911"]` e `unidade=200331`: 1.139 contratos (o banco tem 1.139 dessa UASG). Cada linha traz o número interno usado nos links.
+- Os contratos da UASG 200330 ficam no órgão **30000** (Ministério da Justiça): a busca precisa filtrar pela unidade, não só pelo órgão 30911.
+- Página de 100 contratos: cerca de 1 s.
+
+### 4.2 Faturas
+
+A busca pública de faturas tem dois defeitos que precisam ser contornados:
+
+1. **Sem filtro de situação, as faturas "Pago" não aparecem.** No contrato 00030/2024, o banco tem 991 faturas; a busca sem filtro trouxe 634 distintas, e a fatura 1082311 só apareceu filtrando "Pago".
+2. **A mesma fatura vem repetida em várias linhas** (até 7 vezes). Contar pelo número interno, sem repetir.
+
+Buscando situação por situação e cruzando pelo número interno (que é o mesmo `id_fatura` do banco):
+
+| | Faturas |
+|---|---|
+| No banco e na busca pública | 7.376 de 7.437 (99,2%) |
+| Só no banco | 61, todas da UASG 200330 (órgão 30000); aparecem filtrando a unidade 200330 |
+| Só na busca pública | 1.767, faturas antigas (2023–2024) de contratos já encerrados que o sistema não acompanha; 61 delas são mais novas que a última do banco (entradas depois de 09/12) |
+
+A página pública da fatura traz número, emissão, ateste, prazo, valor, juros, multa, glosa, líquido, processo, mês de referência e situação no SIAFI. **Não traz a NP, a data de liquidação nem os empenhos da fatura.**
+
+### 4.3 Pagamento das faturas pelo Portal da Transparência
+
+Teste em 14/12/2026 com uma função temporária só de leitura (`teste-portal-np`, publicada, executada e apagada no mesmo dia), usando 5 faturas de novembro/2026 cujo pagamento o banco já conhece pela NP:
+
+- **Documento da OB** (`/despesas/documentos/{UG}{gestão}{OB}`): a observação cita a fatura e o contrato. 2026OB162359: "PGTO DO(S) INSTR.(S) DE COBRANCA(S) NUM.(S): 009270407, CONTRATO Nº: 00090/2024…", R$ 4.941,22, igual ao banco. 2026OB159674: "PAGAMENTO DA FATURA 900/2…", R$ 14.769,70, igual ao banco. Há pelo menos dois modelos de texto.
+- **Documentos ligados à OB** (`/despesas/documentos-relacionados`, fase 3): a 2026OB162359 aponta 2026NE000253 e 2026NE000254, os mesmos empenhos que o banco tem para a fatura. Não informa quanto saiu de cada empenho.
+- **Documentos ligados ao empenho** (fase 1): lista as liquidações (NS, com data) e os pagamentos do empenho.
+- **Pagamentos por favorecido**: achou a 2026OB165068 (R$ 117.373,32, fatura 6773), mas **não acha pagamentos feitos por lista bancária**, em que o favorecido é o banco (caso da Neoenergia).
+- **Pagamentos da UG por dia**: funciona, mas em páginas de 15 e misturado com recolhimentos; caro para uso diário.
+
+Não foi testado de ponta a ponta o caminho completo (empenho → pagamentos → OB → fatura), porque o teste guardou só os 15 primeiros documentos de cada lista.
+
+### 4.4 Itens sem número no PNCP
+
+- 429 contratos vigentes; **55 sem número no PNCP** (13%), com 136 itens: 23 empenhos com força de contrato, 5 cartas-contrato, 27 contratos (5 deles entraram nos últimos 30 dias e podem ainda ganhar o número).
+- Os 55 **já têm os itens gravados** com a descrição completa (lida da API antes de 09/12). Nenhum dos 136 itens tem código CATMAT; esses contratos já não apareciam no PCA.
+- A página pública mostra só o nome curto do material ("ARMA NÃO LETAL"), sem número do item, sem código e sem descrição completa (não há texto escondido).
+
+## 5. O que mantemos e o que perdemos
+
+| Dado | Situação no caminho 1 |
+|---|---|
+| Contratos novos e alterados, número interno, links | **Mantemos** |
+| Histórico e aditivos, valores e vigências | **Mantemos** |
+| Empenhos de cada contrato (número, PI, natureza, empenhado, liquidado, pago, RP) | **Mantemos** |
+| Garantias, responsáveis, prepostos | **Mantemos** (a confirmar num contrato que tenha esses dados) |
+| Faturas (todas, com valores, glosa e situação no SIAFI) | **Mantemos**, buscando por situação |
+| Código CATMAT/CATSER e número dos itens | **Mantemos** nos contratos com número no PNCP (~87%) |
+| Coluna de contratos no PCA | **Volta a funcionar** |
+| Pagamento (OB) das faturas novas | **Mantemos pelo Portal**, a confirmar de ponta a ponta |
+| Empenhos de cada fatura | **Em parte:** sabemos quais empenhos a OB pagou; o valor por empenho só quando há um empenho |
+| Data de liquidação da fatura | **Provável** (NS do empenho), não confirmada |
+| NP da fatura | **Perdemos** como dado; a ponte para a OB passa a ser o Portal |
+| Descrição completa e número oficial do item em contrato novo sem número no PNCP | **Perdemos** (poucos por mês; para empenhos com força de contrato, a descrição pode vir do SIAFI, tabela `empenho_itens_siafi`) |
+
+## 6. Implicações no sistema
+
+### 6.1 Proteções que já existem e passam a ser críticas
+
+- **Sincronização apaga o que a fonte deixa de listar** (migration 113): nota sem trabalho da equipe sai do contrato; fatura fora de ciclo de pagamento é apagada; as que têm trabalho humano viram "ausente da fonte" e esperam o coordenador. Com uma fonte que lê páginas, **uma leitura incompleta apagaria dados**. Regra do plano: só se compara e apaga a partir de uma leitura **completa e conferida** (total da busca = linhas lidas sem repetição, todas as situações consultadas, página do contrato com todas as seções). Leitura parcial grava o que leu e **não apaga nada**.
+- **"Erro da fonte se corrige na fonte"** continua valendo: a página pública mostra o que está no Contratos.gov.br.
+- **"Nada inventado"**: a NP e o valor por empenho da fatura ficam vazios quando a fonte nova não informa; a tela diz que não informa.
+
+### 6.2 Por tela e função
+
+| Onde | Implicação |
+|---|---|
+| Contratos (lista, Contrato 360, itens) | Volta a atualizar. Contrato novo sem número no PNCP mostra itens com nome curto e um aviso. |
+| Empenhos do contrato (`contrato_empenhos`, conferência de notas) | Volta a atualizar pela página do contrato; vínculo pelo número da nota. |
+| Financeiro, faturas e ciclos de pagamento (`contrato_faturas`, `fatura_empenhos`, `fatura_pagamento`) | Faturas voltam. Pagamento por OB passa a vir do Portal. `fatura_empenhos` só completo quando a fatura tem um empenho. Campo `np` fica vazio nas faturas novas; telas e conferências que usam a NP (`pagamentoDaFaturaService`, sincronização de ordens bancárias pelo STA) precisam de outro caminho para essas faturas. |
+| Ordens bancárias (`ordens_bancarias`, STA) | Continua para as faturas antigas (com NP). Para as novas, a OB vem do Portal; gravar na mesma tabela exige mapear os campos (banco, agência, conta e favorecido final podem não vir iguais). |
+| Saldos dos itens de contrato e quantitativos (`saldos_itens`, `participantes_contratos_itens`) | Quantidade e valor dos itens voltam pela página; nos contratos sem número no PNCP o casamento pelo número do item fica menos seguro. |
+| PCA (entrega 2b) | Volta a mostrar contratos com o mesmo item; nada muda para os 55 sem código. |
+| Avisos "ausente da fonte" | Risco de falso aviso na troca de fonte; mitigado pela regra de leitura completa e por uma comparação sem gravar antes de ligar. |
+| Status das sincronizações | Novas mensagens e um alarme quando a página mudar de formato. |
+
+### 6.3 Operação e custo
+
+- **Volume:** ~1.200 páginas de contrato por rodada completa, mais as buscas de faturas por situação (a maior, "Siafi Apropriado", tem ~5.900 linhas) e as consultas ao Portal (limite de consultas por minuto da chave). Cabe em rodadas fracionadas no orçamento de tempo da Edge Function, como já é feito hoje.
+- **Ritmo:** concorrência baixa e pausa entre páginas; a identificação do robô (`USER_AGENT_DA_SINCRONIZACAO`) continua.
+- **Fragilidade:** a leitura de HTML quebra se o layout mudar. Testes com páginas reais salvas e alarme na tela quando uma seção esperada não for encontrada.
+- **Continuidade:** o governo pode fechar também a transparência; nesse caso as sincronizações param do mesmo jeito que pararam em 09/12, sem apagar nada (regra 6.1).
+
+### 6.4 Segurança e dados pessoais
+
+- Nenhuma credencial nova: as páginas são públicas; o Portal usa a chave que já existe no servidor (`PORTAL_TRANSPARENCIA_CHAVE`).
+- Responsáveis e prepostos trazem nome e CPF (como já trazia a API). Manter o mesmo tratamento de hoje; não ampliar o que é gravado.
+
+## 7. Plano de execução
+
+Cada etapa é um PR separado, com testes; nada é aplicado em produção sem autorização da coordenação.
+
+| Etapa | O que faz | Como se confere |
+|---|---|---|
+| 0 | Pedido formal do token da API v1 (chamado no Contratos.gov.br), em paralelo | Resposta do governo |
+| 1 | Leitores das páginas públicas (contratos, página do contrato, faturas por situação), sem gravar | Comparação com o banco: contratos, faturas, notas e itens que coincidem, faltam e sobram |
+| 2 | Teste de ponta a ponta do pagamento pelo Portal (empenho → pagamentos → OB → fatura), sem gravar | % das faturas pagas de out–nov/2026 cuja OB o Portal acha igual à do STA |
+| 3 | Sincronização de **contratos e itens** pela nova fonte (com código do Compras.gov.br) | Contratos novos desde 09/12 entram; PCA volta a mostrar contratos |
+| 4 | **Empenhos do contrato, histórico, garantias e responsáveis** | Comparação com o que foi gravado até 09/12 |
+| 5 | **Faturas**, com a regra de leitura completa antes de apagar | Nenhum aviso falso de "ausente da fonte" na primeira rodada |
+| 6 | **Pagamento das faturas novas pelo Portal** (se a etapa 2 confirmar) | OBs das faturas novas aparecem; conferência com o STA quando houver NP |
+| 7 | Avisos nas telas (dado não informado pela fonte nova; data da última atualização) e alarme de mudança de layout | Revisão das telas |
+| 8 | Quando o token sair: volta à API v1, mantendo as páginas como reserva | Mesmas comparações |
+
+Etapas 1 e 2 são só leitura e podem começar já; elas confirmam ou derrubam as premissas antes de qualquer gravação.
+
+## 8. Decisões da coordenação
+
+1. Aprovar o caminho 1 como solução provisória.
+2. Abrir o pedido formal do token da API v1 (usuário institucional, só leitura, órgão 30911, UASGs 200330 e 200331).
+3. Aceitar as perdas da seção 5: NP das faturas novas, valor por empenho em faturas com mais de um empenho, descrição completa de itens novos sem número no PNCP.
+4. Ordem das etapas (sugerida: 1 e 2, depois 3, que destrava o PCA).
