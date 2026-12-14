@@ -9,7 +9,8 @@ vi.mock('../../../hooks/usePca', () => ({
   podeImportarPca: (r: string) => r === 'admin' || r === 'gestor_pca',
   useGravarPlanejamentoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   usePcaPublicado: vi.fn(() => publicadoVazio()),
-  usePedirLeituraPcaPublicado: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false }))
+  usePedirLeituraPcaPublicado: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  usePcaPrecosDeReferencia: vi.fn(() => ({ data: [], isLoading: false, isError: false }))
 }));
 const consulta = <T,>(data: T) => ({ data, isLoading: false, isError: false, refetch: vi.fn() });
 function publicadoVazio() {

@@ -25,7 +25,7 @@ import { fraco, plural, rotaDoDfd } from './pcaTriagem';
 
 const POR_PAGINA = 25;
 type Segmento = SituacaoDfdPca | 'TODOS';
-const ORDEM_REGRAS: RegraPca[] = ['Q3', 'Q1', 'Q2', 'Q8', 'Q9'];
+const ORDEM_REGRAS: RegraPca[] = ['Q3', 'Q1', 'Q2', 'Q8', 'Q10', 'Q9'];
 
 /** Resumo dos achados abertos: "Q1 ×3 · Q8" vira rótulos curtos, os de devolução primeiro. */
 function resumoDosAchados(t: DfdNaTriagem): string {
@@ -130,6 +130,11 @@ export const PcaDfdsPage: React.FC = () => {
       {t.falhaContratos && (
         <NoticeBar tone="warning" testId="pca-dfds-sem-contratos">
           A leitura dos contratos vigentes não carregou: Atas e contratos mostra só as atas desta vez. Recarregue a triagem.
+        </NoticeBar>
+      )}
+      {t.falhaPrecos && (
+        <NoticeBar tone="warning" testId="pca-dfds-sem-precos">
+          A leitura dos preços de referência não carregou: a regra "valor fora da referência" ficou de fora desta vez. Recarregue a triagem.
         </NoticeBar>
       )}
       {t.carregando ? (

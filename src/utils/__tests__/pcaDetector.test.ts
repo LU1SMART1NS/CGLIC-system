@@ -118,3 +118,35 @@ describe('texto do despacho', () => {
     expect(textoDoDespacho({ numeroDfd: '5/2026', achados: [], prazoReenvio: null })).toBe('DFD 5/2026 devolvido para ajuste.\n\nReenvie após os ajustes.');
   });
 });
+
+describe('Q10: valor fora da referência (entrega 6c)', () => {
+  const preco = (codigoItem: string, mediana: number, orgaos: number) => ({ anoPca: 2027, classificacao: 'MATERIAL' as const, codigoItem, mediana, minimo: mediana / 2, maximo: mediana * 2, orgaos });
+
+  it('só nos extremos (mais de 5 vezes acima ou abaixo) e só com 3 órgãos ou mais; a chave leva o valor do item', () => {
+    const itens = [
+      it_({ numeroItem: 1, codigoItem: 'A', valorUnitario: 600 }), // 6× a mediana de 100
+      it_({ numeroItem: 2, codigoItem: 'B', valorUnitario: 15 }), // 1/6,7 da mediana de 100
+      it_({ numeroItem: 3, codigoItem: 'C', valorUnitario: 400 }), // 4×: dentro
+      it_({ numeroItem: 4, codigoItem: 'D', valorUnitario: 1000 }), // só 2 órgãos
+      it_({ numeroItem: 5, codigoItem: 'E', valorUnitario: null }),
+      it_({ numeroItem: 6, codigoItem: 'A', classificacao: 'SERVICO', valorUnitario: 600 }) // outra classificação
+    ];
+    const precos = [preco('A', 100, 5), preco('B', 100, 3), preco('C', 100, 9), preco('D', 100, 2), preco('E', 100, 9)];
+    const q10 = detectarAchadosPca(itens, [], precos).filter((a) => a.regra === 'Q10').map((a) => ({ ...a, detalhe: a.detalhe.replace(/\u00a0/g, ' ') }));
+    expect(q10.map((a) => a.item?.numeroItem)).toEqual([1, 2]);
+    expect(q10[0]).toMatchObject({
+      gravidade: 'ALERTA',
+      chave: 'PCA::200331::1/2026::Q10::MATERIAL-1::60000',
+      detalhe: 'valor unitário de R$ 600,00 é 6 vezes a mediana de R$ 100,00 no PCA de 5 outros órgãos'
+    });
+    expect(q10[1].detalhe).toBe('valor unitário de R$ 15,00 é 6,7 vezes menor que a mediana de R$ 100,00 no PCA de 3 outros órgãos');
+    expect(detectarAchadosPca(itens).some((a) => a.regra === 'Q10')).toBe(false);
+  });
+
+  it('a Q10 põe o DFD em Atenção, e o aceito com motivo tira', () => {
+    const itens = [it_({ numeroItem: 1, codigoItem: 'A', valorUnitario: 600 })];
+    const achados = detectarAchadosPca(itens, [], [preco('A', 100, 5)]);
+    expect(situacaoDoDfd(achados, [], new Set(), '2026-12-14').situacao).toBe('ATENCAO');
+    expect(situacaoDoDfd(achados, [], new Set(achados.map((a) => a.chave)), '2026-12-14').situacao).toBe('APTO');
+  });
+});

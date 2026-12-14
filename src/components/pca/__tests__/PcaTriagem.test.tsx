@@ -172,3 +172,18 @@ describe('Planejamento › DFD 360', () => {
     expect(html).toContain('DFD 77/2026 não encontrado');
   });
 });
+
+describe('Referência de preço (entrega 6c)', () => {
+  it('mostra a mediana e os órgãos; em vermelho só no extremo da Q10', async () => {
+    const { ReferenciaDePreco } = await import('../pcaTriagemUi');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const html = (el: React.ReactElement) => renderToStaticMarkup(el).replace(/\u00a0/g, ' ');
+    const ref = { anoPca: 2027, classificacao: 'MATERIAL' as const, codigoItem: '1', mediana: 100, minimo: 50, maximo: 300, orgaos: 4 };
+    const normal = html(<ReferenciaDePreco valorUnitario={150} referencia={ref} />);
+    expect(normal).toContain('ref. R$ 100,00 em 4 órgãos (1,5×)');
+    expect(normal).not.toContain('color-danger');
+    expect(html(<ReferenciaDePreco valorUnitario={600} referencia={ref} />)).toContain('color-danger');
+    expect(html(<ReferenciaDePreco valorUnitario={10} referencia={ref} />)).toContain('(1/10)');
+    expect(html(<ReferenciaDePreco valorUnitario={10} referencia={null} />)).toBe('');
+  });
+});

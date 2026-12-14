@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useAvisosResolvidos } from './useAvisosResolvidos';
-import { usePcaAtasDosItens, usePcaContratosDosItens, usePcaDevolucoes, usePcaDfdsDaUasg, usePcaItensDoPca } from './usePca';
+import { usePcaAtasDosItens, usePcaContratosDosItens, usePcaDevolucoes, usePcaDfdsDaUasg, usePcaItensDoPca, usePcaPrecosDeReferencia } from './usePca';
 import type { DfdDoPca, ItemDoDfd } from '../services/pcaService';
-import { detectarAchadosPca, situacaoDoDfd, type AchadoPca, type DevolucaoPca, type SituacaoDoDfd } from '../utils/pcaDetector';
+import { chavePrecoDoItem, detectarAchadosPca, situacaoDoDfd, type AchadoPca, type DevolucaoPca, type PrecoDeReferencia, type SituacaoDoDfd } from '../utils/pcaDetector';
 import { hojeEmBrasilia } from '../utils/fiscalizacao';
 import { instrumentosPorDfd, instrumentosPorItem, type InstrumentoPca } from '../utils/pcaInstrumentos';
 
@@ -30,6 +30,7 @@ export function usePcaTriagem(uasg: string, anoPedido: number | null) {
   const itensQ = usePcaItensDoPca(uasg, ano);
   const atasQ = usePcaAtasDosItens(uasg, ano);
   const contratosQ = usePcaContratosDosItens(uasg, ano);
+  const precosQ = usePcaPrecosDeReferencia(ano);
   const devQ = usePcaDevolucoes(uasg);
   const avisos = useAvisosResolvidos();
   const hoje = hojeEmBrasilia();
@@ -42,7 +43,7 @@ export function usePcaTriagem(uasg: string, anoPedido: number | null) {
   const triagem = useMemo<DfdNaTriagem[]>(() => {
     if (!ano) return [];
     const itens = itensQ.data ?? [];
-    const achados = detectarAchadosPca(itens, atasQ.data ?? []);
+    const achados = detectarAchadosPca(itens, atasQ.data ?? [], precosQ.data ?? []);
     const achadosPorDfd = new Map<string, AchadoPca[]>();
     for (const a of achados) achadosPorDfd.set(a.numeroDfd, [...(achadosPorDfd.get(a.numeroDfd) ?? []), a]);
     const itensPorDfd = new Map<string, ItemDoDfd[]>();
@@ -65,9 +66,13 @@ export function usePcaTriagem(uasg: string, anoPedido: number | null) {
           ...situacaoDoDfd(doDfd, devolucoes, aceitos, hoje)
         };
       });
-  }, [ano, itensQ.data, atasQ.data, contratosQ.data, devQ.data, dfdsQ.data, aceitos, hoje]);
+  }, [ano, itensQ.data, atasQ.data, contratosQ.data, precosQ.data, devQ.data, dfdsQ.data, aceitos, hoje]);
 
   const porItem = useMemo(() => instrumentosPorItem(atasQ.data ?? [], contratosQ.data ?? []), [atasQ.data, contratosQ.data]);
+  const precos = useMemo(
+    () => new Map<string, PrecoDeReferencia>((precosQ.data ?? []).map((p) => [chavePrecoDoItem(p.classificacao, p.codigoItem), p])),
+    [precosQ.data]
+  );
 
   const carregando = dfdsQ.isLoading || itensQ.isLoading || devQ.isLoading || avisos.consulta.isLoading;
   const erro = dfdsQ.error ?? itensQ.error ?? devQ.error ?? avisos.consulta.error ?? null;
@@ -78,6 +83,10 @@ export function usePcaTriagem(uasg: string, anoPedido: number | null) {
     triagem,
     /** Atas e contratos por item (chaveDoItemPca). */
     instrumentosPorItem: porItem,
+    /** Preço do mesmo item no PCA de outros órgãos (chavePrecoDoItem; entrega 6c). */
+    precos,
+    /** A leitura dos preços falhou: sem Q10 e sem referência. */
+    falhaPrecos: precosQ.isError,
     aceitos,
     porChave: avisos.porChave,
     carregando,

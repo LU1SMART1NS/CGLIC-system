@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { COR_DA_SITUACAO, StatusBadge } from '../../design-system';
-import { ROTULO_GRAVIDADE, ROTULO_SITUACAO, dataBR, type GravidadePca, type SituacaoDfdPca } from '../../utils/pcaDetector';
+import { Q10_FATOR, ROTULO_GRAVIDADE, ROTULO_SITUACAO, dataBR, razaoDaReferencia, type GravidadePca, type PrecoDeReferencia, type SituacaoDfdPca } from '../../utils/pcaDetector';
 import type { InstrumentoPca } from '../../utils/pcaInstrumentos';
 import { COR_GRAVIDADE, COR_SITUACAO_DFD, fraco } from './pcaTriagem';
 
@@ -40,6 +40,25 @@ export const InstrumentosDoPca: React.FC<{ instrumentos: InstrumentoPca[]; max?:
         </div>
       ))}
       {resto > 0 && <span style={fraco}>e mais {resto}</span>}
+    </div>
+  );
+};
+
+const reaisRef = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/**
+ * Referência de preço do item (entrega 6c, Q10): a mediana do mesmo item no PCA de outros órgãos e quantos órgãos.
+ * Em vermelho quando o valor unitário passa de 5 vezes acima ou abaixo (o mesmo corte da Q10).
+ */
+export const ReferenciaDePreco: React.FC<{ valorUnitario: number | null; referencia: PrecoDeReferencia | null; testId?: string }> = ({ valorUnitario, referencia, testId }) => {
+  if (!referencia) return null;
+  const razao = razaoDaReferencia(valorUnitario, referencia);
+  const extremo = razao !== null && (razao > Q10_FATOR || razao < 1 / Q10_FATOR);
+  const vezes = razao === null ? '' : razao >= 1 ? ` (${razao.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}×)` : ` (1/${(1 / razao).toLocaleString('pt-BR', { maximumFractionDigits: 1 })})`;
+  return (
+    <div style={{ ...fraco, ...(extremo ? { color: 'var(--color-danger)', fontWeight: 600 } : {}) }} data-testid={testId}
+      title={`Mediana do valor unitário no PCA de ${referencia.orgaos} outros órgãos; de ${reaisRef(referencia.minimo)} a ${reaisRef(referencia.maximo)}.`}>
+      ref. {reaisRef(referencia.mediana)} em {referencia.orgaos} órgãos{vezes}
     </div>
   );
 };
