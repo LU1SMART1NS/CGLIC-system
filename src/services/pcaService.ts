@@ -6,6 +6,7 @@ import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
 import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
 import type { ComplexidadePca, ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
 import type { AlteracaoDoPublicado, ItemPublicado, LeituraDoPublicadoPca } from '../utils/pcaPublicado';
+import type { AjusteDaExecucao, SituacaoAjustavel, VinculoDaContratacao } from '../utils/pcaExecucao';
 
 /**
  * PCA (migration 333): carga do CSV exportado do PGC e leitura dos DFDs. O PCA nasce no PGC; aqui só se lê.
@@ -634,4 +635,126 @@ export async function pedirLeituraPcaPublicado(): Promise<boolean> {
   const { data, error } = await cliente().rpc('pedir_leitura_pca_publicado');
   if (error) throw mapPostgresErrorToAppError(error);
   return data === true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Entrega 5 (migration 343): execução — situação ajustada pela gestora e vínculo com a ata ou o contrato.
+
+export function linhaParaAjusteDaExecucao(r: any): AjusteDaExecucao {
+  return {
+    uasg: String(r.uasg),
+    numero: String(r.numero),
+    situacao: String(r.situacao).toUpperCase() as SituacaoAjustavel,
+    motivo: String(r.motivo ?? ''),
+    definidoPorNome: r.definido_por_nome ?? null,
+    definidoEm: String(r.definido_em ?? '')
+  };
+}
+
+export function linhaParaVinculoDaContratacao(r: any): VinculoDaContratacao {
+  return {
+    id: Number(r.id),
+    uasg: String(r.uasg),
+    numero: String(r.numero),
+    tipo: r.tipo === 'ATA' ? 'ATA' : 'CONTRATO',
+    referencia: String(r.referencia),
+    numeroInstrumento: r.numero_instrumento ?? null,
+    uasgInstrumento: r.uasg_instrumento ?? null,
+    objeto: r.objeto ?? null,
+    fornecedor: r.fornecedor ?? null,
+    vigenciaFim: r.vigencia_fim ? String(r.vigencia_fim).slice(0, 10) : null,
+    valor: num(r.valor),
+    faturado: num(r.faturado),
+    encontrado: r.encontrado === true,
+    vinculadoPorNome: r.vinculado_por_nome ?? null,
+    vinculadoEm: String(r.vinculado_em ?? '')
+  };
+}
+
+export async function listarAjustesDaExecucaoPca(uasg: string): Promise<AjusteDaExecucao[]> {
+  const { data, error } = await cliente()
+    .from('pca_contratacao_execucao')
+    .select('uasg, numero, situacao, motivo, definido_por_nome, definido_em')
+    .eq('uasg', uasg)
+    .limit(5000);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaAjusteDaExecucao);
+}
+
+export async function listarVinculosDaExecucaoPca(uasg: string): Promise<VinculoDaContratacao[]> {
+  const { data, error } = await cliente()
+    .from('v_pca_contratacao_vinculos')
+    .select('id, uasg, numero, tipo, referencia, numero_instrumento, uasg_instrumento, objeto, fornecedor, vigencia_fim, valor, faturado, encontrado, vinculado_por_nome, vinculado_em')
+    .eq('uasg', uasg)
+    .order('vinculado_em', { ascending: true })
+    .limit(5000);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaVinculoDaContratacao);
+}
+
+/** Situação nula volta ao calculado. */
+export async function ajustarExecucaoPca(input: { uasg: string; numero: string; situacao: SituacaoAjustavel | null; motivo: string | null }): Promise<void> {
+  const { error } = await cliente().rpc('ajustar_execucao_pca', {
+    p_uasg: input.uasg, p_numero: input.numero, p_situacao: input.situacao, p_motivo: input.motivo
+  });
+  if (error) throw mapPostgresErrorToAppError(error);
+}
+
+export async function vincularContratacaoPca(input: { uasg: string; numero: string; tipo: 'ATA' | 'CONTRATO'; referencia: string }): Promise<number> {
+  const { data, error } = await cliente().rpc('vincular_contratacao_pca', {
+    p_uasg: input.uasg, p_numero: input.numero, p_tipo: input.tipo, p_referencia: input.referencia
+  });
+  if (error) throw mapPostgresErrorToAppError(error);
+  return Number(data) || 0;
+}
+
+export async function desvincularContratacaoPca(id: number): Promise<void> {
+  const { error } = await cliente().rpc('desvincular_contratacao_pca', { p_id: id });
+  if (error) throw mapPostgresErrorToAppError(error);
+}
+
+/** Ata ou contrato achado pela busca da janela "Ligar". */
+export interface InstrumentoParaVincular {
+  tipo: 'ATA' | 'CONTRATO';
+  referencia: string;
+  numero: string;
+  uasg: string;
+  objeto: string | null;
+  fornecedor: string | null;
+  vigenciaFim: string | null;
+}
+
+/** O termo vai num filtro "or" do PostgREST: sem vírgula, parênteses, aspas, asterisco ou %. */
+export const termoDaBusca = (termo: string) => termo.replace(/[,()"'*%\\]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Atas e contratos pelo número ou por parte do objeto (até 15 de cada). Termo com menos de 3 letras não busca. */
+export async function buscarInstrumentosParaVincular(termo: string): Promise<InstrumentoParaVincular[]> {
+  const t = termoDaBusca(termo);
+  if (t.length < 3) return [];
+  const [atas, contratos] = await Promise.all([
+    cliente()
+      .from('atas_registro_preco')
+      .select('id, numero_ata, codigo_uasg, objeto, data_vigencia_final')
+      .or(`numero_ata.ilike.*${t}*,objeto.ilike.*${t}*`)
+      .order('data_vigencia_final', { ascending: false, nullsFirst: false })
+      .limit(15),
+    cliente()
+      .from('contratos_oficiais')
+      .select('contract_key, uasg, numero, data_vigencia_fim, registro->>objeto, registro->>fornecedorNome')
+      .or(`numero.ilike.*${t}*,registro->>objeto.ilike.*${t}*`)
+      .order('data_vigencia_fim', { ascending: false, nullsFirst: false })
+      .limit(15)
+  ]);
+  if (atas.error) throw mapPostgresErrorToAppError(atas.error);
+  if (contratos.error) throw mapPostgresErrorToAppError(contratos.error);
+  return [
+    ...(atas.data ?? []).map((a: any): InstrumentoParaVincular => ({
+      tipo: 'ATA', referencia: String(a.id), numero: a.numero_ata, uasg: a.codigo_uasg, objeto: a.objeto ?? null, fornecedor: null,
+      vigenciaFim: a.data_vigencia_final ? String(a.data_vigencia_final).slice(0, 10) : null
+    })),
+    ...(contratos.data ?? []).map((c: any): InstrumentoParaVincular => ({
+      tipo: 'CONTRATO', referencia: c.contract_key, numero: c.numero ?? c.contract_key, uasg: c.uasg, objeto: c.objeto ?? null,
+      fornecedor: c.fornecedorNome ?? null, vigenciaFim: c.data_vigencia_fim ? String(c.data_vigencia_fim).slice(0, 10) : null
+    }))
+  ];
 }

@@ -359,11 +359,11 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
       expect(findAreaForTabs(visible, '/emendas/beneficiarios')?.id).toBe('configuracoes');
     });
 
-    it('Gestor de PCA vê o Painel dele no Início e a área Planejamento (DFDs · Contratações · Itens) e, em Ajustes, Cargas e Áreas; a consulta também vê o PCA', () => {
+    it('Gestor de PCA vê o Painel dele no Início e a área Planejamento (DFDs · Contratações · Itens · Execução) e, em Ajustes, Cargas e Áreas; a consulta também vê o PCA', () => {
       const menu = filterNavigationByRole(navigationConfig, 'gestor_pca');
       expect(menu.map((i) => i.id)).toEqual(['visao-geral', 'pca', 'configuracoes']);
       expect(menu[0].children?.map((c) => [c.label, c.route, c.group])).toEqual([['Painel', '/pca/inicio', undefined]]);
-      expect(menu[1].children?.map((c) => [c.label, c.route])).toEqual([['DFDs', '/pca/dfds'], ['Contratações', '/pca/contratacoes'], ['Itens', '/pca/itens']]);
+      expect(menu[1].children?.map((c) => [c.label, c.route])).toEqual([['DFDs', '/pca/dfds'], ['Contratações', '/pca/contratacoes'], ['Itens', '/pca/itens'], ['Execução', '/pca/execucao']]);
       expect(menu[2].children?.map((c) => [c.label, c.route, c.group])).toEqual([['Cargas', '/pca/cargas', 'Planejamento'], ['Áreas', '/pca/areas', 'Planejamento']]);
       expect(rotaInicialDoPerfil('gestor_pca')).toBe('/pca/inicio');
       for (const role of ['admin', 'leitor'] as const) {

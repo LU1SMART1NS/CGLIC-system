@@ -27,7 +27,8 @@ import {
   CalendarRange,
   Upload,
   CalendarClock,
-  Layers
+  Layers,
+  Activity
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppRole } from '../types/rbac';
@@ -90,7 +91,7 @@ export interface NavItem {
  * - Emendas: Parlamentares (/emendas/parlamentares) · Emendas (/emendas/emendas) · Pedidos (/emendas/pedidos) · Itens
  *   (/emendas/itens: Por item · Por kit). Cada linha abre a tela 360 (Pedido, Parlamentar, Emenda), como na Carteira.
  * - Planejamento (área 'pca', rotas /pca/*; logo depois do Início): DFDs (/pca/dfds: triagem e devolução; DFD 360) · Contratações (/pca/contratacoes: complexidade, calendário
- *   e por mês) · Itens (/pca/itens: itens agrupados entre as áreas). A busca pelo número do DFD fica em DFDs (a antiga Consulta DFD;
+ *   e por mês) · Itens (/pca/itens: itens agrupados entre as áreas) · Execução (/pca/execucao: situação, risco e relatório do art. 19). A busca pelo número do DFD fica em DFDs (a antiga Consulta DFD;
  *   /pca/consulta leva para lá). Cargas (/pca/cargas) e Áreas (/pca/areas) ficam em Ajustes, no grupo Planejamento. O
  *   Painel do PCA fica no Início (/pca/inicio).
  * - Financeiro (última área antes de Ajustes): Empenhos (/empenhos) · Pagamentos (/pagamentos; a previsão do mês fica em /pagamentos/previsao)
@@ -244,6 +245,16 @@ export const navigationConfig: NavItem[] = [
         route: '/pca/itens',
         status: 'active',
         matchPrefixes: ['/pca/itens'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // Entrega 5 (migration 343): execução — situação de cada contratação, risco (art. 19) e relatório.
+        id: 'pca-execucao',
+        label: 'Execução',
+        icon: Activity,
+        route: '/pca/execucao',
+        status: 'active',
+        matchPrefixes: ['/pca/execucao'],
         allowedRoles: ['admin', 'gestor_pca', 'leitor']
       }
     ]

@@ -26,8 +26,16 @@ import {
   listarAlteracoesDoPublicadoPca,
   listarLeiturasDoPublicadoPca,
   listarPublicadoPca,
-  pedirLeituraPcaPublicado
+  pedirLeituraPcaPublicado,
+  ajustarExecucaoPca,
+  buscarInstrumentosParaVincular,
+  desvincularContratacaoPca,
+  listarAjustesDaExecucaoPca,
+  listarVinculosDaExecucaoPca,
+  vincularContratacaoPca,
+  type InstrumentoParaVincular
 } from '../services/pcaService';
+import type { AjusteDaExecucao, VinculoDaContratacao } from '../utils/pcaExecucao';
 import type { ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
 import type { AlteracaoDoPublicado, ItemPublicado, LeituraDoPublicadoPca } from '../utils/pcaPublicado';
 import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
@@ -233,4 +241,59 @@ export function usePcaPublicado(uasg: string, anoPca: number | null) {
 
 export function usePedirLeituraPcaPublicado() {
   return useMutation({ mutationFn: pedirLeituraPcaPublicado });
+}
+
+/** Execução (migration 343): situação ajustada pela gestora e vínculos com a ata ou o contrato, da UASG. */
+export function usePcaExecucaoGravada(uasg: string) {
+  const { role } = useAuth();
+  const ativo = podeVerPca(role) && Boolean(uasg);
+  const ajustes = useQuery<AjusteDaExecucao[], Error>({
+    queryKey: [...PCA_KEY, 'execucao-ajustes', uasg],
+    queryFn: () => listarAjustesDaExecucaoPca(uasg),
+    enabled: ativo,
+    staleTime: 60 * 1000
+  });
+  const vinculos = useQuery<VinculoDaContratacao[], Error>({
+    queryKey: [...PCA_KEY, 'execucao-vinculos', uasg],
+    queryFn: () => listarVinculosDaExecucaoPca(uasg),
+    enabled: ativo,
+    staleTime: 60 * 1000
+  });
+  return { ajustes, vinculos };
+}
+
+export function useAjustarExecucaoPca() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ajustarExecucaoPca,
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...PCA_KEY, 'execucao-ajustes'] })
+  });
+}
+
+export function useVincularContratacaoPca() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: vincularContratacaoPca,
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...PCA_KEY, 'execucao-vinculos'] })
+  });
+}
+
+export function useDesvincularContratacaoPca() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: desvincularContratacaoPca,
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...PCA_KEY, 'execucao-vinculos'] })
+  });
+}
+
+/** Busca da janela "Ligar ata ou contrato" (3 letras ou mais). */
+export function useBuscarInstrumentosParaVincular(termo: string) {
+  const { role } = useAuth();
+  const t = termo.trim();
+  return useQuery<InstrumentoParaVincular[], Error>({
+    queryKey: [...PCA_KEY, 'instrumentos-busca', t],
+    queryFn: () => buscarInstrumentosParaVincular(t),
+    enabled: podeImportarPca(role) && t.length >= 3,
+    staleTime: 60 * 1000
+  });
 }
