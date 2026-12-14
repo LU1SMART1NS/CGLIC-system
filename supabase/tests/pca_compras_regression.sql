@@ -1,5 +1,5 @@
 -- ==============================================================================
--- REGRESSÃO — 20261214000346_pca_compras_da_uasg.sql
+-- REGRESSÃO — 20261214000347_pca_compras_da_uasg.sql
 -- Garante que:
 --   1) só o servidor (service_role) grava as compras; ninguém grava direto nas tabelas; a consulta lê e não liga;
 --   2) gravar_pca_compras valida o payload, conta as novas, atualiza sem duplicar e guarda a marca de excluída;

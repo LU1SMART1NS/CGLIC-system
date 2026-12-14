@@ -1,4 +1,4 @@
--- 346 — PCA, entrega 6b: compras da UASG e contratação fora do PCA (Q11; docs/pca/plano-do-modulo.md, seção 8).
+-- 347 — PCA, entrega 6b: compras da UASG e contratação fora do PCA (Q11; docs/pca/plano-do-modulo.md, seção 8).
 --
 -- A fonte de compras da Lei 14.133 (/modulo-contratacoes/1_consultarContratacoes_PNCP_14133) não traz campo que ligue a
 -- compra à contratação do PCA (lacuna 7). Decisão de 14/12/2026: o servidor lê todo dia as compras publicadas pelas
@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS public.pca_compras (
 CREATE INDEX IF NOT EXISTS ix_pca_compras_uasg_ano ON public.pca_compras (uasg, ano);
 COMMENT ON TABLE public.pca_compras IS
   'Compras (Lei 14.133) publicadas pelas UASGs da CGLIC, lidas todo dia pelo servidor nos dados abertos do '
-  'Compras.gov.br (recurso pca_compras). ano = ano da publicação no PNCP. Migration 346.';
+  'Compras.gov.br (recurso pca_compras). ano = ano da publicação no PNCP. migration 347.';
 
 CREATE TABLE IF NOT EXISTS public.pca_compra_vinculos (
   id_compra             VARCHAR(30)    PRIMARY KEY,
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS public.pca_compra_vinculos (
 CREATE INDEX IF NOT EXISTS ix_pca_compra_vinculos_contratacao ON public.pca_compra_vinculos (uasg_pca, numero_contratacao);
 COMMENT ON TABLE public.pca_compra_vinculos IS
   'Compra da UASG ligada pela gestora de PCA a uma contratação do PCA, ou marcada como fora do PCA com justificativa '
-  '(Q11). Sem chave estrangeira, como na 340 e na 343: a contratação volta com a carga do CSV. Migration 346.';
+  '(Q11). Sem chave estrangeira, como na 340 e na 343: a contratação volta com a carga do CSV. migration 347.';
 
 DO $$
 DECLARE v_tabela TEXT;
@@ -150,7 +150,7 @@ $$;
 REVOKE ALL ON FUNCTION public.gravar_pca_compras(JSONB) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.gravar_pca_compras(JSONB) TO service_role;
 COMMENT ON FUNCTION public.gravar_pca_compras(JSONB) IS
-  'Grava as compras de uma UASG e ano lidas pelo servidor (recurso pca_compras, migration 346). Só service_role.';
+  'Grava as compras de uma UASG e ano lidas pelo servidor (recurso pca_compras, migration 347). Só service_role.';
 
 -- Liga a compra a uma contratação do PCA (p_numero), ou a marca como fora do PCA (p_fora + justificativa). Sem número e
 -- sem "fora", apaga a ligação.
@@ -210,7 +210,7 @@ $$;
 REVOKE ALL ON FUNCTION public.ligar_compra_pca(TEXT, TEXT, TEXT, BOOLEAN, TEXT) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.ligar_compra_pca(TEXT, TEXT, TEXT, BOOLEAN, TEXT) TO authenticated;
 COMMENT ON FUNCTION public.ligar_compra_pca(TEXT, TEXT, TEXT, BOOLEAN, TEXT) IS
-  'Liga a compra da UASG a uma contratação do PCA ou a marca como fora do PCA, com justificativa (Q11, migration 346). pca.manage.';
+  'Liga a compra da UASG a uma contratação do PCA ou a marca como fora do PCA, com justificativa (Q11, migration 347). pca.manage.';
 
 -- Botão "Ler as compras agora" (pca.manage). Devolve false quando o agendamento ainda não está ativo no banco.
 CREATE OR REPLACE FUNCTION public.pedir_leitura_pca_compras()

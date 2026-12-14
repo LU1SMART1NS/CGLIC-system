@@ -394,7 +394,7 @@ describe('medição das emendas do Portal', () => {
     expect(d.testarPrazoTr).toHaveBeenCalledTimes(1);
   });
 
-  it('pca_compras vale para todas as carteiras e lê as compras da UASG (migration 346)', async () => {
+  it('pca_compras vale para todas as carteiras e lê as compras da UASG (migration 347)', async () => {
     const d = deps();
     expect(validarPedido({ recurso: 'pca_compras' })).toMatchObject({ ok: true, pedido: { recurso: 'pca_compras' } });
     await executarPedido({ recurso: 'pca_compras', forcar: true, dry: false }, d);

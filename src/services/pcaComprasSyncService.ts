@@ -1,5 +1,5 @@
 /**
- * Compras da UASG para a Q11 (recurso 'pca_compras', UASG 000000, migration 346; plano do módulo, entrega 6b).
+ * Compras da UASG para a Q11 (recurso 'pca_compras', UASG 000000, migration 347; plano do módulo, entrega 6b).
  *
  * Uma vez por dia (e pelo botão da gestora de PCA), o servidor lê nos dados abertos do Compras.gov.br
  * (/modulo-contratacoes/1_consultarContratacoes_PNCP_14133) as compras publicadas no PNCP pelas UASGs da CGLIC no ano
@@ -21,7 +21,7 @@ export const RECURSO_PCA_COMPRAS = 'pca_compras' as const;
 export const FONTE_PCA_COMPRAS = 'Compras.gov.br (compras da Lei 14.133)';
 /** Tempo máximo lendo a fonte numa execução (a Edge Function tem 150 s). */
 export const ORCAMENTO_PCA_COMPRAS_MS = 90_000;
-/** Agendamento diário (migration 346); a trava do banco aceita no mínimo 1 hora. */
+/** Agendamento diário (migration 347); a trava do banco aceita no mínimo 1 hora. */
 const VALIDADE_PCA_COMPRAS = '1 hour';
 const URL_COMPRAS = '/api-arp/modulo-contratacoes/1_consultarContratacoes_PNCP_14133';
 const TAMANHO_PAGINA = 500;

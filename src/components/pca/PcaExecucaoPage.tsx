@@ -58,7 +58,7 @@ const ROTULO_DO_SEGMENTO: Record<SituacaoNaExecucao, string> = {
  * Planejamento › Execução (entrega 5, migration 343; Decreto 10.947/2022, art. 19). Cada contratação do PCA com a fase
  * que o CSV do PGC traz, a situação calculada pela data e pela fase (ajustável pela gestora, com motivo) e a ata ou o
  * contrato que a executou. "Relatório de riscos" sai em texto para o SEI e em Excel.
- * Aba Compras (entrega 6b, migration 346): as compras publicadas pela UASG no ano do PCA, lidas todo dia pelo servidor;
+ * Aba Compras (entrega 6b, migration 347): as compras publicadas pela UASG no ano do PCA, lidas todo dia pelo servidor;
  * a gestora liga cada uma a uma contratação ou a marca como fora do PCA (Q11).
  */
 export const PcaExecucaoPage: React.FC = () => {
