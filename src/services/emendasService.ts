@@ -508,6 +508,13 @@ export interface LinhaPedido {
   canceladaMotivo: string | null;
   /** Documento SEI do empenho; a nota é achada pelo sistema (emenda_linha_notas: pelo SEI, pelo contrato ou pelo plano interno). */
   empenhoDocumentoSei: string | null;
+  /** Empenho da ata registrado pela CAEP (migration 345): o dia; nulo = ata ainda não registrada por ata. */
+  empenhoEm?: string | null;
+  /** Por que a nota difere do pedido, informado no registro (migration 345). */
+  empenhoJustificativa?: string | null;
+  /** Registrado antes de o Portal trazer a nota (migration 345). */
+  empenhoSemNotaLida?: boolean;
+  empenhoPorNome?: string | null;
   /** Contrato citado na planilha, como 00138/2026. */
   contratoNumero: string | null;
   /** Documento SEI do despacho para contratação da nota desta linha (planilha de execução). */
@@ -579,6 +586,8 @@ export interface DocumentoSeiDoPedido {
   enviosCgofi?: Array<{ numero: string; data: string | null }>;
   /** Só no envio à CGOFI: as solicitações (ids dos documentos) que ele leva (migration 193). */
   solicitacoes?: string[];
+  /** Só no empenho: a nota de empenho do documento, lida no SEI ou registrada com a ata (migrations 177 e 345). */
+  nota?: string | null;
 }
 
 /** Tentativa devolvida: a minuta e o ofício com divergência (migration 174). */
@@ -749,7 +758,7 @@ export async function fetchPedidosEmendas(): Promise<PedidoEmenda[]> {
     lerTodasAsPaginas<Record<string, any>>((de, ate) => db().from('emenda_pedido_devolucoes').select('*').order('id').range(de, ate)),
     // Só o que o gestor informa: a hora e quem assinou, lidos no SEI uma vez, não aparecem nas telas.
     lerTodasAsPaginas<Record<string, any>>((de, ate) =>
-      db().from('emenda_pedido_documentos_sei').select('id, pedido_id, etapa, documento_sei, data_documento, ata_key, assinado_em').order('id').range(de, ate)
+      db().from('emenda_pedido_documentos_sei').select('id, pedido_id, etapa, documento_sei, data_documento, ata_key, assinado_em, nota_empenho').order('id').range(de, ate)
     ),
     // Linhas que cada solicitação cobre (migration 180). Antes da migration a tabela não existe: segue sem ela.
     lerTodasAsPaginas<Record<string, any>>((de, ate) => db().from('emenda_solicitacao_linhas').select('documento_id, linha_id, quantidade').order('linha_id').range(de, ate)).catch(() => []),
@@ -904,7 +913,8 @@ export async function fetchPedidosEmendas(): Promise<PedidoEmenda[]> {
         .filter((e): e is Record<string, any> => Boolean(e))
         .map((e) => ({ numero: e.documento_sei as string, data: (e.data_documento as string | null) ?? null }))
         .sort((a, b) => (a.data ?? '9999').localeCompare(b.data ?? '9999')),
-      solicitacoes: solicitacoesPorEnvio.get(d.id) ?? []
+      solicitacoes: solicitacoesPorEnvio.get(d.id) ?? [],
+      nota: d.nota_empenho ?? null
     });
     documentosPorPedido.set(d.pedido_id, lista);
   }
@@ -941,6 +951,10 @@ export async function fetchPedidosEmendas(): Promise<PedidoEmenda[]> {
       cancelada: Boolean(l.cancelada),
       canceladaMotivo: semNumeroInterno(l.cancelada_motivo ?? null),
       empenhoDocumentoSei: l.empenho_documento_sei ?? null,
+      empenhoEm: l.empenho_em ?? null,
+      empenhoJustificativa: l.empenho_justificativa ?? null,
+      empenhoSemNotaLida: l.empenho_sem_nota_lida === true,
+      empenhoPorNome: l.empenho_por_nome ?? null,
       contratoNumero: l.contrato_numero ?? null,
       despachoDocumentoSei: l.despacho_documento_sei ?? null,
       // Sem a coluna (antes da migration 248), fica indefinido: as telas seguem a etapa do pedido, como antes.
@@ -1942,6 +1956,55 @@ export async function salvarAsparEmenda(a: { uf: string; orgao: OrgaoAspar; nome
     p: { uf: a.uf, orgao: a.orgao, nome: a.nome, cargo: a.cargo, telefone: a.telefone, whatsapp: a.whatsapp, email: a.email }
   });
   if (error) throw new Error(mensagemDoBanco(error));
+}
+
+/**
+ * Quantidade do item na nota ligada a cada linha de pedido (migration 345), para conferir o empenho com o pedido.
+ * Antes da migration a view não existe: volta vazio e a conferência mostra a nota como ainda não lida.
+ */
+export async function fetchQuantidadesDaNota(pedidoId: string): Promise<Map<string, { nota: string | null; quantidade: number }>> {
+  const { data, error } = await db().from('v_emenda_linha_quantidade_nota').select('linha_id, nota, quantidade').eq('pedido_id', pedidoId);
+  if (error) {
+    if (/v_emenda_linha_quantidade_nota/.test(error.message ?? '')) return new Map();
+    throw new Error(mensagemDoBanco(error));
+  }
+  return new Map(((data ?? []) as Record<string, any>[]).map((r) => [r.linha_id as string, { nota: r.nota ?? null, quantidade: Number(r.quantidade) }]));
+}
+
+/** O empenho de uma ata do pedido (migration 345): o SEI da nota (uma nota, um documento), o dia e a conferência. */
+export interface EmpenhoDaAtaParaRegistrar {
+  ataKey: string;
+  documentoSei: string;
+  data: string;
+  nota: string | null;
+  justificativa: string | null;
+  semNotaLida: boolean;
+}
+
+/** Registra o empenho de uma ou mais atas; a primeira leva o pedido de "Enviado à CGOFI" a "Empenhado" (migration 345). */
+export async function registrarEmpenhoDasAtas(v: { pedidoId: string; versao: number; atas: EmpenhoDaAtaParaRegistrar[] }): Promise<{ id: string; versao: number }> {
+  const { data, error } = await db().rpc('registrar_empenho_das_atas', {
+    p_id: v.pedidoId,
+    p_versao: v.versao,
+    p_atas: v.atas.map((a) => ({
+      ata_key: a.ataKey,
+      documento_sei: a.documentoSei,
+      data: a.data,
+      nota_empenho: a.nota,
+      justificativa: a.justificativa,
+      sem_nota_lida: a.semNotaLida
+    }))
+  });
+  if (error) throw new Error(mensagemDoBanco(error));
+  return data as { id: string; versao: number };
+}
+
+/** Desfaz o registro do empenho de uma ata (migration 345); sem nenhuma ata e sem nota, o pedido volta à CGOFI. */
+export async function desfazerEmpenhoDaAta(v: { pedidoId: string; versao: number; ataKey: string }): Promise<{ id: string; versao: number; voltouParaCgofi: boolean }> {
+  const { data, error } = await db().rpc('desfazer_empenho_da_ata', { p_id: v.pedidoId, p_versao: v.versao, p_ata: v.ataKey });
+  if (error) throw new Error(mensagemDoBanco(error));
+  const r = data as { id: string; versao: number; voltou_para_cgofi?: boolean };
+  return { id: r.id, versao: r.versao, voltouParaCgofi: r.voltou_para_cgofi === true };
 }
 
 /**

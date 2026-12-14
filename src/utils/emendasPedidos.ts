@@ -304,7 +304,8 @@ export type TipoAviso =
   | 'reajusteProximo'
   | 'entregaAtrasada'
   | 'noExercito'
-  | 'empenharDeNovo';
+  | 'empenharDeNovo'
+  | 'empenhoDaAta';
 
 export interface AvisoPedido {
   tipo: TipoAviso;
@@ -336,6 +337,7 @@ export const GRAVIDADE_DO_AVISO: Record<TipoAviso, number> = {
   semEnvioCgofi: 12,
   credorDiferente: 13,
   notaEmitida: 14,
+  empenhoDaAta: 14.5,
   empenhoAMenos: 15,
   semAutorizacao: 16,
   semNota: 17,
@@ -370,7 +372,8 @@ export const ROTULO_AVISO: Record<TipoAviso, string> = {
   pedidoParado: 'Parado além do prazo da etapa',
   entregaAtrasada: 'Entrega atrasada',
   noExercito: 'Aguardando o Exército',
-  empenharDeNovo: 'Empenhar de novo'
+  empenharDeNovo: 'Empenhar de novo',
+  empenhoDaAta: 'Registrar empenho da ata'
 };
 
 /** Avisos que pedem ação já (vermelho); os demais são de atenção (amarelo). */
@@ -506,6 +509,19 @@ export function avisosDoPedido(
       texto: `O ofício retificador passou ${aReempenhar.length === 1 ? '1 item empenhado' : `${aReempenhar.length} itens empenhados`} ao preço de hoje${ns.length ? ` (${listaEmTexto(ns)})` : ''}: peça a anulação e registre-a com "Anular e empenhar de novo"`,
       linhaId: aReempenhar[0].id
     });
+  }
+  // D4 (14/12/2026): o pedido já registra o empenho por ata e há ata autorizada ainda sem registro (migration 345).
+  if (jaEmpenhado(p.etapa)) {
+    const e = progressoDoEmpenho(p);
+    if (e.porAta && e.autorizadasSemRegistro.length) {
+      const atas = e.autorizadasSemRegistro.map((a) => a.split('-')[0]);
+      avisos.push({
+        tipo: 'empenhoDaAta',
+        curto: atas.length === 1 ? 'Registrar empenho da ata' : `Empenho de ${atas.length} atas`,
+        texto: `Empenho parcial (${e.registradas} de ${e.total} atas): ${atas.length === 1 ? 'a ata' : 'as atas'} ${listaEmTexto(atas)} ${atas.length === 1 ? 'está autorizada' : 'estão autorizadas'} e ainda sem o SEI da nota`,
+        linhaId: itensDoEmpenho(p).find((l) => ataDoItem(l.itemKey as string) === e.autorizadasSemRegistro[0])?.id
+      });
+    }
   }
   if (p.etapa === 'RESERVADO' || p.etapa === 'MINUTA') {
     // Depois de uma devolução, conta da devolução: contar da reserva faria o pedido devolvido já nascer atrasado.
@@ -848,7 +864,14 @@ export function prazoDaEtapa(p: PedidoEmenda, notas: Map<string, NotaDaLinha> | 
 
 /** Etapa do pedido como a tela mostra: na contratação, o passo pelos contratos e pela execução das notas. */
 export function rotuloDaEtapaDoPedido(p: PedidoEmenda, notas: Map<string, NotaDaLinha>): string {
-  return passoNaContratacao(p, notas)?.rotulo ?? ROTULO_ETAPA[p.etapa];
+  const passo = passoNaContratacao(p, notas)?.rotulo;
+  if (passo) return passo;
+  // D4 (14/12/2026): empenhado na primeira ata registrada, parcial até a última.
+  if (p.etapa === 'EMPENHADO') {
+    const e = progressoDoEmpenho(p);
+    if (e.porAta && e.registradas < e.total) return `Empenho parcial · ${e.registradas} de ${e.total} atas`;
+  }
+  return ROTULO_ETAPA[p.etapa];
 }
 
 export interface ExecucaoDoPedido {
@@ -1147,6 +1170,49 @@ export function solicitacaoDaLinha(p: PedidoEmenda, l: LinhaPedido): DocumentoSe
     if (daAta.length === 1) return daAta[0];
   }
   return null;
+}
+
+/** Itens do pedido que entram no empenho por ata (migration 345): os itens avulsos ativos (kit não tem ata única). */
+export const itensDoEmpenho = (p: PedidoEmenda): LinhaPedido[] => linhasAtivas(p).filter((l) => l.tipo === 'ITEM' && Boolean(l.itemKey));
+
+/** A solicitação de autorização de empenho da ata: a mais recente que cobre os seus itens ainda sem registro. */
+export function autorizacaoDaAta(p: PedidoEmenda, ata: string): DocumentoSeiDoPedido | null {
+  const ls = itensDoEmpenho(p).filter((l) => ataDoItem(l.itemKey as string) === ata);
+  const pendentes = ls.filter((l) => !l.empenhoDocumentoSei);
+  const sols = (pendentes.length ? pendentes : ls).map((l) => solicitacaoDaLinha(p, l)).filter((d): d is DocumentoSeiDoPedido => Boolean(d));
+  if (!sols.length) return null;
+  // Faltando a assinatura de alguma, a ata ainda não está autorizada: mostra a que falta.
+  return sols.find((d) => !d.assinadaEm) ?? [...sols].sort((a, b) => (a.assinadaEm ?? '').localeCompare(b.assinadaEm ?? ''))[sols.length - 1];
+}
+
+export interface ProgressoDoEmpenho {
+  /** Atas dos itens do pedido. */
+  total: number;
+  /** Atas com todos os itens com o SEI do empenho. */
+  registradas: number;
+  /** Atas sem registro com a autorização já assinada: a tarefa "Registrar empenho da ata" do Início. */
+  autorizadasSemRegistro: string[];
+  /** O pedido já registra o empenho por ata (algum item registrado na janela por ata). */
+  porAta: boolean;
+}
+
+/** Empenho por ata do pedido (migration 345): quantas atas já têm o empenho registrado. */
+export function progressoDoEmpenho(p: PedidoEmenda): ProgressoDoEmpenho {
+  const porAta = new Map<string, LinhaPedido[]>();
+  for (const l of itensDoEmpenho(p)) {
+    const ata = ataDoItem(l.itemKey as string);
+    porAta.set(ata, [...(porAta.get(ata) ?? []), l]);
+  }
+  const registrada = (ls: LinhaPedido[]) => ls.every((l) => l.empenhoDocumentoSei);
+  return {
+    total: porAta.size,
+    registradas: [...porAta.values()].filter(registrada).length,
+    autorizadasSemRegistro: [...porAta.entries()]
+      .filter(([ata, ls]) => !registrada(ls) && Boolean(autorizacaoDaAta(p, ata)?.assinadaEm))
+      .map(([ata]) => ata)
+      .sort(),
+    porAta: itensDoEmpenho(p).some((l) => l.empenhoEm)
+  };
 }
 
 /** Onde cada linha do pedido está, da solicitação de empenho ao contrato. Antes da solicitação, a etapa do pedido. */
