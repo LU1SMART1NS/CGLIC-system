@@ -7,11 +7,20 @@ import { agruparItens, consolidar, porMes, type ContratacaoDoPca } from '../../.
 vi.mock('../../../hooks/usePcaConsolidacao', () => ({ usePcaConsolidacao: vi.fn() }));
 vi.mock('../../../hooks/usePca', () => ({
   podeImportarPca: (r: string) => r === 'admin' || r === 'gestor_pca',
-  useGravarPlanejamentoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false }))
+  useGravarPlanejamentoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  usePcaPublicado: vi.fn(() => publicadoVazio()),
+  usePedirLeituraPcaPublicado: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false }))
 }));
+const consulta = <T,>(data: T) => ({ data, isLoading: false, isError: false, refetch: vi.fn() });
+function publicadoVazio() {
+  return { itens: consulta([]), alteracoes: consulta([]), leituras: consulta([]) };
+}
 vi.mock('../../../hooks/useDetailOrigin', () => ({ useNavigateWithOrigin: () => vi.fn() }));
 vi.mock('../../../context/AuthContext', () => ({ useAuth: vi.fn(() => ({ role: 'gestor_pca' })) }));
 import { usePcaConsolidacao } from '../../../hooks/usePcaConsolidacao';
+import { usePcaPublicado } from '../../../hooks/usePca';
+import { PublicadoDaContratacao } from '../PublicadoDaContratacao';
+import { conferirComPublicado, type ItemPublicado } from '../../../utils/pcaPublicado';
 import { useAuth } from '../../../context/AuthContext';
 import { PcaContratacoesPage } from '../PcaContratacoesPage';
 import { PcaItensPage } from '../PcaItensPage';
@@ -58,6 +67,57 @@ describe('Planejamento › Contratações', () => {
     const e = estado();
     expect(e.linhas[1].situacao).toBe('COM_AVISO');
     expect(e.linhas[1].avisos).toContain('ALTA_NO_2_SEMESTRE');
+  });
+});
+
+describe('Planejamento › Contratações: PCA publicado (entrega 4)', () => {
+  const pub = (n: number, contratacao: string, valorTotal: number, extra: Partial<ItemPublicado> = {}): ItemPublicado => ({
+    orgao: '00394494000560', uasg: '200331', anoPca: 2027, numeroItemPncp: n, numeroContratacao: contratacao, tituloContratacao: null,
+    ordemDfd: 3, objetoDfd: 'Aquisição de canetas para a Diretoria de Ensino', prioridadeDfd: 2, tipoItem: 'M', codigoItem: '25631',
+    descricaoItem: 'Caneta azul', quantidade: 10, valorTotal, publicadoEm: '2026-10-07T11:42:02-03:00',
+    atualizadoItemEm: '2026-10-01T10:00:00-03:00', ausenteDesde: null, ...extra
+  });
+  const comPublicado = () => ({
+    itens: consulta([pub(1, '1/2027', 100000), pub(2, '2/2027', 90000)]),
+    alteracoes: consulta([{ id: 9, orgao: '00394494000560', numeroItemPncp: 2, numeroContratacao: '2/2027', tipo: 'ALTERADO', campos: { valor_total: [100000, 90000] }, atualizadoNaFonteEm: null, registradoEm: '2026-12-13T09:17:00Z' }]),
+    leituras: consulta([{ orgao: '00394494000560', uasg: '200331', anoPca: 2027, lidoEm: '2026-12-14T09:17:00Z', itens: 2 }])
+  });
+
+  it('sem leitura do servidor: avisa e não mostra o filtro', () => {
+    vi.mocked(usePcaConsolidacao).mockReturnValue(estado() as never);
+    vi.mocked(usePcaPublicado).mockReturnValue(publicadoVazio() as never);
+    const html = render(<PcaContratacoesPage />);
+    expect(html).toContain('O servidor ainda não leu o PCA publicado');
+    expect(html).not.toContain('pca-contratacoes-filtro-publicado');
+    expect(html).toContain('Ler o publicado agora');
+  });
+
+  it('com leitura: coluna Publicado, resumo e filtro com as contagens', () => {
+    vi.mocked(usePcaConsolidacao).mockReturnValue(estado() as never);
+    vi.mocked(usePcaPublicado).mockReturnValue(comPublicado() as never);
+    const html = render(<PcaContratacoesPage />);
+    expect(html).toContain('PCA publicado lido pelo servidor em 14/12/2026 às 06:17: 1 igual, 1 diferente e 0 não publicadas');
+    expect(html).toContain('Diferente (1)');
+    expect(html).toContain('title="Igual"');
+    vi.mocked(useAuth).mockReturnValue({ role: 'leitor' } as never);
+    expect(render(<PcaContratacoesPage />)).not.toContain('Ler o publicado agora');
+    vi.mocked(useAuth).mockReturnValue({ role: 'gestor_pca' } as never);
+    vi.mocked(usePcaPublicado).mockReturnValue(publicadoVazio() as never);
+  });
+
+  it('a seção da janela mostra a conferência, o objeto do DFD e o histórico', () => {
+    const e = estado();
+    const p = comPublicado();
+    const conferencia = conferirComPublicado(e.linhas, p.itens.data, p.leituras.data, Date.parse('2026-12-14T12:00:00Z'));
+    const itens = new Map(p.itens.data.map((i) => [`${i.orgao}:${i.numeroItemPncp}`, i]));
+    const html = render(
+      <PublicadoDaContratacao conferencia={conferencia.porContratacao.get('2/2027') ?? null} historico={p.alteracoes.data as never} itens={itens} lidoEm={conferencia.lidoEm} />
+    );
+    expect(html).toContain('Diferente');
+    expect(html).toContain('Publicado: 1 item, R$');
+    expect(html).toContain('Aquisição de canetas para a Diretoria de Ensino');
+    expect(html).toContain('Item 2 (Caneta azul)');
+    expect(html).toContain('Valor total R$');
   });
 });
 

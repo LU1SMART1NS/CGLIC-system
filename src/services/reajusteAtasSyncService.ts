@@ -114,7 +114,7 @@ interface OpcoesDoPedido {
   tempoMs?: number;
 }
 
-async function pedirJson<T>(url: string, fetcher: typeof fetch, esperar: (ms: number) => Promise<void>, opts: OpcoesDoPedido = {}): Promise<T> {
+export async function pedirJson<T>(url: string, fetcher: typeof fetch, esperar: (ms: number) => Promise<void>, opts: OpcoesDoPedido = {}): Promise<T> {
   const tentativas = opts.tentativas ?? TENTATIVAS;
   for (let tentativa = 1; tentativa <= tentativas; tentativa++) {
     const controle = opts.tempoMs ? new AbortController() : null;

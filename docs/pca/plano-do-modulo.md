@@ -31,8 +31,8 @@ No PCA 2027 da UASG 200331, 22% dos itens (168 de 758) estavam só na classe ou 
 | Fonte | Como entra | Fase | Situação |
 |---|---|---|---|
 | CSV "exportar PCA" do PGC (25 colunas, Latin-1, `;`) | a responsável envia o arquivo pela tela; leitura no navegador, gravação por RPC | a, b | testado com o PCA 2027 aprovado |
-| Dados abertos, `1_consultarPgcDetalhe` (CNPJ `00394494000136`, ano, UASG) | servidor, de hora em hora | c, d | testado; só o PCA publicado |
-| Dados abertos, `3_consultarPgcAgregacao` | servidor; só a data de atualização, como gatilho | c, d | testado |
+| Dados abertos, `1_consultarPgcDetalhe` (CNPJ, ano, UASG) | servidor, uma vez por dia e pelo botão da gestora (entrega 4) | c, d | em uso; só o PCA publicado. Dois CNPJs: o do Ministério (`00394494000136`) e o da SENASP (`00394494000560`) |
+| Dados abertos, `3_consultarPgcAgregacao` | não usado | – | a data dele não acompanha as mudanças dos itens (medição de 14/12/2026) |
 | Dados abertos, `2_consultarPgcDetalheCatalogo` | servidor, sob demanda, por classe | b (Q10) | testado |
 | Atas da SENASP já no sistema | banco | b (Q8) | código do item em `itens_ata.codigo_item` + `tipo_item` (entrega 1b, migration 334): o Compras.gov.br traz o código em todos os itens (medição de 10/12/2026: 69 de 69, CATSER nos serviços); o PNCP não traz (`catalogoCodigoItem` vazio), então ata só lida pelo PNCP fica sem código até o Compras.gov.br publicar. A Q8 compara o par tipo + código (CATMAT e CATSER repetem números) |
 | Contratações no PNCP e dados abertos de compras | servidor | d (Q11, execução) | **a investigar** (base, lacuna 7) |
@@ -113,7 +113,7 @@ Situação do DFD na triagem (aba DFDs): **Devolvido** (há devolução sem reen
 | Regra | Primeira versão | Observação |
 |---|---|---|
 | Q1, Q2, Q3 (itens genéricos) | sim (entrega 2) | o núcleo do problema; são os motivos de devolução |
-| Q4 (lista no objeto) | entrega 4 | o CSV não traz o objeto do DFD; espera os dados abertos (decisão de 10/12/2026) |
+| Q4 (lista no objeto) | não | fora do plano (decisão de 14/12/2026): o objeto só sai no publicado, que não traz o número do DFD, e nenhum dos 89 objetos do PCA 2027 tem lista. O objeto aparece na janela da contratação, como informação |
 | Q7 (datas concentradas) | entrega 3 | saiu da triagem na entrega 2b: no PCA 2027, 93 dos 129 DFDs disparavam, e 73 querem a contratação concluída na última quinzena de dezembro. É carga de trabalho da CGLIC, não defeito do DFD: vira a visão de contratações a concluir por mês na consolidação |
 | Q9 (repetido entre áreas) | sim (entrega 2) | mesmo código (item) ou mesmo PDM (material sem código) em outra área; a classe não conta. Sugestão, não entra no despacho |
 | Q8 (ata vigente) | sim (entrega 2; 2b) | `v_pca_itens_com_ata`: pelo código CATMAT/CATSER (migration 334) com o tipo certo, ou pelo PDM no item de material; ata vigente em algum dia do ano do PCA (migration 339; antes, vigente hoje), de qualquer UASG, não cancelada, com saldo (`v_arp_item_saldo_detalhado`). Só a do mesmo código vira achado e entra no despacho; a do mesmo PDM é item parecido |
@@ -151,7 +151,7 @@ Cada entrega é uma PR para a `main`, com migration, RPC, telas e testes. As dat
 | 2 | Triagem e devolução | detector Q1–Q3, Q8 e Q9 (Q4 foi para a entrega 4; Q7 para a 3, na 2b); abas DFDs e DFD 360; despacho; controle de devolvidos e reenviados; aceito com motivo em `avisos_resolvidos` (migration 338) | antes de 1/3/2027 (início da análise) |
 | 2b | Ajustes da triagem | Q7 fora da triagem; Q8 só pelo código e vigente no ano do PCA; contratos ao lado das atas, com link; filtro por área (migration 339) | antes da entrega 3 |
 | 3 | Consolidação | aba Itens; aba Contratações com complexidade e calendário de contratação (prazo de ETP+TR), gravados com sugestão; contratações a concluir por mês (a antiga Q7), lado a lado com o pedido das áreas (migration 340). A prioridade da contratação terá método próprio, em outra entrega | antes de 2/4/2027 (início da consolidação) |
-| 4 | Publicado e alterações | recurso `pca_publicado` na `sincronizar-fontes` (endpoints 1 e 3); conferência consolidado × publicado; histórico de alterações do PCA em execução | antes de 15/5/2027 (aprovação) |
+| 4 | Publicado e alterações | recurso `pca_publicado` na `sincronizar-fontes` (endpoint 1, dois CNPJs); conferência consolidado × publicado na aba Contratações; histórico de alterações do PCA em execução (migration 341). A Q4 saiu do plano | antes de 15/5/2027 (aprovação) |
 | 5 | Execução e relatório de riscos | aba Execução; situação de cada contratação do PCA 2027; relatório do art. 19; não realizadas para o PCA seguinte | antes de julho/2027 (primeiro relatório) |
 | 6 | Fora do PCA e áreas | Q10, Q11 (se a lacuna 7 for resolvida); aba Áreas | segundo semestre/2027 |
 
@@ -168,6 +168,20 @@ Decidido em 10/12/2026: a consolidação (entrega 3) vem antes do PCA publicado 
 - **Por mês:** lado a lado, os DFDs pela data de conclusão pedida pelas áreas, as contratações pela conclusão no PGC (com o valor) e os prazos de ETP+TR gravados. Datas fora do ano do PCA vão para "Antes do ano" e "Depois do ano".
 - O planejamento fica em tabela própria, sem chave estrangeira para `pca_contratacoes`: a carga do CSV não o apaga. A tela só mostra o das contratações presentes no PCA.
 
+**Andamento da entrega 4 (14/12/2026):** migration 341 (`pca_publicado`, `pca_publicado_alteracoes`, `pca_publicado_leituras`; `gravar_pca_publicado` só pelo servidor; `pedir_leitura_pca_publicado` por `pca.manage`; agendamento diário às 03:17), recurso `pca_publicado` (`src/services/pcaPublicadoSyncService.ts`) e conferência em `src/utils/pcaPublicado.ts`. Medição de 14/12/2026:
+- O PCA 2027 da UASG 200331 só sai pelo CNPJ da SENASP (`00394494000560`): 1.363 linhas, 681 itens, 80 das 112 contratações do CSV, publicado em 07/10/2026. Pelo CNPJ do Ministério, o PCA 2027 da SENASP vem vazio. O PCA 2026 saiu pelos dois: 11 contratações em 27/01/2026 (Ministério) e 10 em 15/09/2026 (SENASP), 8 em comum. A UASG 200330 não tem PCA publicado.
+- A fonte repete cada item (às vezes com datas de atualização diferentes); fica a versão mais recente de cada `numeroItemPncp`.
+- O publicado não traz o número do DFD (só a ordem do DFD) nem o nome da área (só o código). Prioridade: 0 Baixo, 1 Médio, 2 Alto (conferido contra o CSV).
+- Das 80 contratações publicadas do PCA 2027, 79 batem com o CSV em itens e valor; a 81/2027 tem 3 itens no PGC e 2 publicados.
+- O endpoint 3 dizia atualização em 08/10/2026 para itens atualizados em 09/11/2026: não serve de gatilho. A leitura inteira (2 CNPJs × 2 anos × 2 UASGs) leva cerca de 5 s.
+
+Decisões de 14/12/2026:
+- **Conferência dentro de Contratações**, sem aba nova: coluna e filtro "Publicado" (Igual, Diferente, Não publicada), resumo da última leitura, aviso das contratações que estão só no publicado. A comparação é pela quantidade de itens e pelo valor; contratação publicada pelos dois CNPJs vale pela publicação mais recente.
+- **Histórico na janela da contratação:** itens incluídos e alterados (antes → depois) entre as leituras do sistema; itens que saíram do publicado; quantos itens o PGC atualizou depois da publicação (a fonte não diz o que mudou antes da primeira leitura). Item que some volta sem registro se reaparecer igual; só conta como saído depois de 7 dias.
+- **Q4 fora do plano**; o objeto do DFD aparece na janela.
+- **Leitura uma vez por dia**, e o botão "Ler o publicado agora" da gestora (a leitura feita há menos de 1 hora não se repete).
+- Depois de aplicar a migration, publicar de novo a Edge Function `sincronizar-fontes`.
+
 **Correções da auditoria de 10/12/2026** (antes de aplicar a migration):
 - número da migration: 331 → 333 (a main já tinha 331 e 332);
 - chave do item com o ano do PCA: a carga do PCA 2026 como histórico não toma mais os itens do 2027;
@@ -180,7 +194,7 @@ Decidido em 10/12/2026: a consolidação (entrega 3) vem antes do PCA publicado 
 
 - **Funções puras:** leitura do CSV, nível do item, cada regra do detector, diferença entre cargas, texto do despacho. Usam o CSV real do PCA 2027 com os dados pessoais trocados.
 - **SQL:** RLS e RBAC das tabelas novas em `supabase/tests/` (o gestor de PCA grava, a consulta só lê, os demais não veem).
-- **Servidor:** recurso `pca_publicado` em modo `dry`.
+- **Servidor:** recurso `pca_publicado` em modo `dry` (feito: `src/services/__tests__/pcaPublicadoSyncService.test.ts`).
 - **Tela:** layout no celular pelo `npm run e2e`.
 
 ## 10. Fora da primeira versão
@@ -219,3 +233,9 @@ Tomadas em 14/12/2026 (entrega 3):
 9. A prioridade da contratação terá método próprio da CGLIC, apresentado depois; até lá só a prioridade dos DFDs.
 10. "Por mês" põe lado a lado o que as áreas pediram e o que o PGC e o calendário preveem.
 11. Menu (14/12/2026): a área se chama **Planejamento** e vem logo depois do Início; abas DFDs · Contratações · Itens. A Consulta DFD virou o "Abrir DFD" dentro de DFDs (o DFD 360 já mostra a contratação de cada item); Cargas e Áreas foram para Ajustes, no grupo Planejamento.
+
+Tomadas em 14/12/2026 (entrega 4):
+
+12. A conferência com o PCA publicado fica na aba Contratações (coluna e filtro), e o histórico de alterações na janela da contratação.
+13. A Q4 sai do plano: o objeto do DFD só aparece no publicado, depois da aprovação, e sem o número do DFD.
+14. O servidor lê o publicado uma vez por dia; a gestora de PCA pode pedir a leitura na hora.

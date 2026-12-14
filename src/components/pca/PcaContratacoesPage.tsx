@@ -16,10 +16,10 @@ import { CarteiraFilterBar, carteiraCounter } from '../carteira/CarteiraFilterBa
 import { CarteiraPagination } from '../carteira/CarteiraPagination';
 import { useCarteiraPagination } from '../carteira/useCarteiraPagination';
 import { useAuth } from '../../context/AuthContext';
-import { podeImportarPca, useGravarPlanejamentoPca } from '../../hooks/usePca';
+import { podeImportarPca, useGravarPlanejamentoPca, usePcaPublicado, usePedirLeituraPcaPublicado } from '../../hooks/usePca';
 import { usePcaConsolidacao } from '../../hooks/usePcaConsolidacao';
 import { UASGS_CGLIC, UASG_DO_PCA } from '../../config/unidadesGestoras';
-import { formatCurrency } from '../../utils/format';
+import { formatCurrency, formatDataHoraBR } from '../../utils/format';
 import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 import { copiar } from '../../utils/copiarQuadro';
 import { dataBR } from '../../utils/pcaDetector';
@@ -35,7 +35,15 @@ import {
   type SituacaoDoPlanejamento
 } from '../../utils/pcaConsolidacao';
 import { PlanejamentoContratacaoModal } from './PlanejamentoContratacaoModal';
-import { fraco, plural } from './pcaTriagem';
+import { COR_NO_PUBLICADO, fraco, plural } from './pcaTriagem';
+import {
+  ROTULO_NO_PUBLICADO,
+  chaveDoItemPublicado,
+  conferirComPublicado,
+  historicoDaContratacao,
+  type ItemPublicado,
+  type SituacaoNoPublicado
+} from '../../utils/pcaPublicado';
 
 const POR_PAGINA = 25;
 type Segmento = SituacaoDoPlanejamento | 'TODAS' | 'POR_MES';
@@ -52,6 +60,7 @@ const rotuloDoMes = (m: string) => (m === 'ANTES' ? 'Antes do ano' : m === 'DEPO
  * Planejamento › Contratações (entrega 3, migration 340): consolidação. Por contratação do PGC, a gestora de PCA define a
  * complexidade e o prazo para a área mandar o ETP e o TR (calendário de contratação), com sugestões e avisos. "Por mês"
  * põe lado a lado o que as áreas pediram (data do DFD), a conclusão no PGC e os prazos de ETP+TR (a antiga Q7).
+ * A coluna "Publicado" confere cada contratação com o PCA publicado que o servidor lê todo dia (entrega 4, migration 341).
  */
 export const PcaContratacoesPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
@@ -65,14 +74,31 @@ export const PcaContratacoesPage: React.FC = () => {
   const [segmentoEscolhido, setSegmento] = useState<Segmento | null>(null);
   const [busca, setBusca] = useState('');
   const [aberta, setAberta] = useState<string | null>(null);
+  const [filtroPublicado, setFiltroPublicado] = useState<SituacaoNoPublicado | ''>('');
+  const pub = usePcaPublicado(uasg, t.ano);
+  const pedirLeitura = usePedirLeituraPcaPublicado();
+  // Momento da abertura da tela: decide se o item sumido da fonte já saiu do publicado (7 dias).
+  const [agora] = useState(() => Date.now());
+  const conferencia = useMemo(
+    () => conferirComPublicado(t.linhas, pub.itens.data ?? [], pub.leituras.data ?? [], agora),
+    [t.linhas, pub.itens.data, pub.leituras.data, agora]
+  );
+  const itensPublicados = useMemo(
+    () => new Map<string, ItemPublicado>((pub.itens.data ?? []).map((i) => [chaveDoItemPublicado(i.orgao, i.numeroItemPncp), i])),
+    [pub.itens.data]
+  );
+  const falhaPublicado = pub.itens.isError || pub.leituras.isError || pub.alteracoes.isError;
+  const situacaoPublicada = (l: ContratacaoNaConsolidacao) => conferencia.porContratacao.get(l.contratacao.numero)?.situacao ?? 'SEM_LEITURA';
 
   const conta = (s: Segmento) => (s === 'TODAS' ? t.linhas.length : t.linhas.filter((l) => l.situacao === s).length);
   const segmento: Segmento = segmentoEscolhido ?? (conta('A_DEFINIR') ? 'A_DEFINIR' : 'TODAS');
   const daAba = useMemo(() => t.linhas.filter((l) => segmento === 'TODAS' || l.situacao === segmento), [t.linhas, segmento]);
   const filtradas = useMemo(() => {
     const q = busca.trim().toLowerCase();
-    return daAba.filter((l) => !q || `${l.contratacao.numero} ${l.contratacao.titulo} ${l.resumo.areas.join(' ')} ${l.resumo.dfds.join(' ')}`.toLowerCase().includes(q));
-  }, [daAba, busca]);
+    return daAba.filter((l) =>
+      (!filtroPublicado || situacaoPublicada(l) === filtroPublicado) &&
+      (!q || `${l.contratacao.numero} ${l.contratacao.titulo} ${l.resumo.areas.join(' ')} ${l.resumo.dfds.join(' ')}`.toLowerCase().includes(q)));
+  }, [daAba, busca, filtroPublicado, conferencia]); // eslint-disable-line react-hooks/exhaustive-deps
   const { currentPage, setPage, pageItems } = useCarteiraPagination(filtradas, (l: ContratacaoNaConsolidacao) => l.contratacao.numero, POR_PAGINA);
   const linhaAberta = aberta ? t.linhas.find((l) => l.contratacao.numero === aberta) ?? null : null;
 
@@ -97,6 +123,21 @@ export const PcaContratacoesPage: React.FC = () => {
       toast.success(`Calendário copiado: ${plural(q.quantidade, 'contratação', 'contratações')}.`);
     } catch {
       toast.error('Não foi possível copiar.');
+    }
+  };
+
+  const lerPublicado = async () => {
+    try {
+      const pediu = await pedirLeitura.mutateAsync();
+      if (!pediu) {
+        toast.show('O agendamento do servidor ainda não está ativo: a leitura não foi pedida.', 'warning');
+        return;
+      }
+      toast.success('Leitura pedida ao servidor. O resultado aparece em até 2 minutos.');
+      // Leitura feita há menos de 1 hora não se repete; a tela recarrega sozinha depois.
+      window.setTimeout(() => void Promise.all([pub.itens.refetch(), pub.leituras.refetch(), pub.alteracoes.refetch()]), 90_000);
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : 'Não foi possível pedir a leitura.');
     }
   };
 
@@ -133,6 +174,16 @@ export const PcaContratacoesPage: React.FC = () => {
       ? <b>{dataBR(l.planejamento.prazoEtpTr)}</b>
       : <span style={fraco}>{l.prazoSugerido ? `sugestão: ${dataBR(l.prazoSugerido.valor)}` : '—'}</span>) },
     { key: 'pgc', header: 'No PGC', hideBelow: 'md', sortValue: (l) => l.contratacao.conclusao ?? '', render: (l) => <><span style={fraco}>início</span> {dataBR(l.contratacao.inicio)}<div><span style={fraco}>conclusão</span> {dataBR(l.contratacao.conclusao)}</div></> },
+    { key: 'publicado', header: 'Publicado', sortValue: (l) => situacaoPublicada(l), render: (l) => {
+      const c = conferencia.porContratacao.get(l.contratacao.numero);
+      if (!c || c.situacao === 'SEM_LEITURA') return <span style={fraco}>—</span>;
+      return (
+        <>
+          <StatusBadge label={ROTULO_NO_PUBLICADO[c.situacao]} variant={COR_NO_PUBLICADO[c.situacao]} size="sm" />
+          {c.situacao === 'DIFERENTE' && <div style={fraco}>publicado: {plural(c.itensPublicados, 'item', 'itens')}, {formatCurrency(c.valorPublicado)}</div>}
+        </>
+      );
+    } },
     { key: 'situacao', header: 'Situação', sortValue: (l) => l.situacao, render: (l) => (
       <>
         <StatusBadge label={ROTULO_SITUACAO_PLANEJAMENTO[l.situacao]} variant={COR_PLANEJAMENTO[l.situacao]} size="sm" />
@@ -158,6 +209,9 @@ export const PcaContratacoesPage: React.FC = () => {
         actions={
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <ActionButton action="copiar" size="sm" label="Copiar calendário" onClick={() => void copiarCalendario()} data-testid="pca-contratacoes-copiar" />
+            {podeGravar && (
+              <ActionButton action="sincronizar" size="sm" label="Ler o publicado agora" onClick={() => void lerPublicado()} disabled={pedirLeitura.isPending} data-testid="pca-contratacoes-ler-publicado" />
+            )}
             {podeGravar && aDefinir.length > 0 && (
               <ActionButton action="aplicarSugestao" size="sm" label={`Aplicar sugestões (${aDefinir.length})`} onClick={() => void aplicarSugestoes()} disabled={gravar.isPending} data-testid="pca-contratacoes-aplicar" />
             )}
@@ -174,7 +228,32 @@ export const PcaContratacoesPage: React.FC = () => {
             {t.anos.map((a) => <option key={a} value={a}>PCA {a}</option>)}
           </AppSelect>
         )}
+        {conferencia.lidoEm && (
+          <AppSelect label="No PCA publicado" value={filtroPublicado} onChange={(e) => setFiltroPublicado(e.target.value as SituacaoNoPublicado | '')} data-testid="pca-contratacoes-filtro-publicado">
+            <option value="">Todas</option>
+            {(['DIFERENTE', 'NAO_PUBLICADA', 'IGUAL'] as SituacaoNoPublicado[]).map((k) => (
+              <option key={k} value={k}>{ROTULO_NO_PUBLICADO[k]} ({conferencia.contagem[k]})</option>
+            ))}
+          </AppSelect>
+        )}
       </div>
+      {!t.carregando && !t.erro && t.linhas.length > 0 && (
+        falhaPublicado ? (
+          <NoticeBar tone="warning" testId="pca-contratacoes-publicado-falha">Não foi possível ler o PCA publicado: a coluna "Publicado" ficou vazia.</NoticeBar>
+        ) : !pub.leituras.isLoading && (
+          <div style={{ ...fraco, fontSize: '0.85rem' }} data-testid="pca-contratacoes-publicado-resumo">
+            {conferencia.lidoEm
+              ? <>PCA publicado lido pelo servidor em {formatDataHoraBR(conferencia.lidoEm)}: {plural(conferencia.contagem.IGUAL, 'igual', 'iguais')}, {plural(conferencia.contagem.DIFERENTE, 'diferente', 'diferentes')} e {conferencia.contagem.NAO_PUBLICADA} não publicada{conferencia.contagem.NAO_PUBLICADA === 1 ? '' : 's'}. A comparação é pela quantidade de itens e pelo valor.</>
+              : 'O servidor ainda não leu o PCA publicado desta UASG e ano: a leitura é diária.'}
+          </div>
+        )
+      )}
+      {conferencia.soNoPublicado.length > 0 && (
+        <NoticeBar tone="warning" testId="pca-contratacoes-so-publicado">
+          {plural(conferencia.soNoPublicado.length, 'contratação está', 'contratações estão')} no PCA publicado e não na última carga do CSV:{' '}
+          {conferencia.soNoPublicado.map((c) => `${c.numero}${c.titulo ? ` (${c.titulo})` : ''}`).join('; ')}. Importe um CSV novo do PGC em Ajustes › Cargas.
+        </NoticeBar>
+      )}
       {t.limite?.desatualizado && (
         <NoticeBar tone="warning">O limite da dispensa de pequeno valor de {t.ano} não está cadastrado: a sugestão usa o de {t.limite.ano}. O coordenador cadastra o novo em Regras de Alertas.</NoticeBar>
       )}
@@ -210,9 +289,9 @@ export const PcaContratacoesPage: React.FC = () => {
                 busca={busca}
                 searchPlaceholder="Buscar por contratação, título, área ou DFD..."
                 onChangeBusca={setBusca}
-                hasActiveFilters={Boolean(busca)}
-                onResetFilters={() => setBusca('')}
-                counter={carteiraCounter(filtradas.length, daAba.length, Boolean(busca), 'contratação', 'contratações')}
+                hasActiveFilters={Boolean(busca || filtroPublicado)}
+                onResetFilters={() => { setBusca(''); setFiltroPublicado(''); }}
+                counter={carteiraCounter(filtradas.length, daAba.length, Boolean(busca || filtroPublicado), 'contratação', 'contratações')}
                 testIdPrefix="pca-contratacoes"
               />
               <AdminListShell
@@ -220,8 +299,8 @@ export const PcaContratacoesPage: React.FC = () => {
                 isLoading={false}
                 isError={false}
                 isEmpty={filtradas.length === 0}
-                emptyTitle={t.linhas.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhuma contratação atende à busca.' : 'Nenhuma contratação nesta situação.'}
-                emptyDescription={t.linhas.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
+                emptyTitle={t.linhas.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca || filtroPublicado ? 'Nenhuma contratação atende à busca e ao filtro.' : 'Nenhuma contratação nesta situação.'}
+                emptyDescription={t.linhas.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca || filtroPublicado ? 'Ajuste a busca ou o filtro.' : 'Escolha outra aba.'}
               >
                 <DataTable<ContratacaoNaConsolidacao> testId="pca-contratacoes-tabela" className="data-table-container--flush" data={pageItems}
                   keyExtractor={(l) => l.contratacao.numero} columns={colunas} rowOpen={(l) => () => setAberta(l.contratacao.numero)} />
@@ -231,7 +310,19 @@ export const PcaContratacoesPage: React.FC = () => {
           )}
         </>
       )}
-      {linhaAberta && <PlanejamentoContratacaoModal linha={linhaAberta} podeGravar={podeGravar} onClose={() => setAberta(null)} />}
+      {linhaAberta && (
+        <PlanejamentoContratacaoModal
+          linha={linhaAberta}
+          podeGravar={podeGravar}
+          onClose={() => setAberta(null)}
+          publicado={falhaPublicado ? undefined : {
+            conferencia: conferencia.porContratacao.get(linhaAberta.contratacao.numero) ?? null,
+            historico: historicoDaContratacao(linhaAberta.contratacao.numero, pub.alteracoes.data ?? []),
+            itens: itensPublicados,
+            lidoEm: conferencia.lidoEm
+          }}
+        />
+      )}
     </PageContainer>
   );
 };
