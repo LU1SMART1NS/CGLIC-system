@@ -17,6 +17,9 @@ import { CarteiraPagination } from '../carteira/CarteiraPagination';
 import { useCarteiraPagination } from '../carteira/useCarteiraPagination';
 import { useNavigateWithOrigin } from '../../hooks/useDetailOrigin';
 import { usePcaConsolidacao } from '../../hooks/usePcaConsolidacao';
+import { usePcaPrecosDeReferencia } from '../../hooks/usePca';
+import { chavePrecoDoItem, referenciaDoItem } from '../../utils/pcaDetector';
+import { ReferenciaDePreco } from './pcaTriagemUi';
 import { UASGS_CGLIC, UASG_DO_PCA } from '../../config/unidadesGestoras';
 import { formatCurrency } from '../../utils/format';
 import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
@@ -38,6 +41,14 @@ export const PcaItensPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const uasg = UASGS_CGLIC.includes(params.get('uasg') ?? '') ? (params.get('uasg') as string) : UASG_DO_PCA;
   const t = usePcaConsolidacao(uasg, Number(params.get('pca')) || null, { comItens: true });
+  const precosQ = usePcaPrecosDeReferencia(t.ano);
+  const precos = useMemo(
+    () => new Map((precosQ.data ?? []).map((p) => [chavePrecoDoItem(p.classificacao, p.codigoItem), p])),
+    [precosQ.data]
+  );
+  /** Valor unitário do grupo: o total dividido pela quantidade (média ponderada dos DFDs). */
+  const unitarioDoGrupo = (g: GrupoDeItens) => (g.quantidade > 0 ? g.valorTotal / g.quantidade : null);
+  const referenciaDoGrupo = (g: GrupoDeItens) => (g.nivel === 'ITEM' && g.codigo ? referenciaDoItem({ classificacao: g.classificacao, codigoItem: g.codigo }, precos) : null);
   const navigate = useNavigateWithOrigin();
   const [segmentoEscolhido, setSegmento] = useState<Segmento | null>(null);
   const [busca, setBusca] = useState('');
@@ -75,7 +86,16 @@ export const PcaItensPage: React.FC = () => {
     ) },
     { key: 'areas', header: 'Áreas', minWidth: '140px', hideBelow: 'md', sortValue: (g) => g.areas.length, render: (g) => <>{g.areas.join(', ')}<div style={fraco}>{plural(g.dfds.length, 'DFD', 'DFDs')}</div></> },
     { key: 'quantidade', header: 'Quantidade', align: 'right', hideBelow: 'md', sortValue: (g) => g.quantidade, render: (g) => <>{quantidadeBR(g.quantidade)}<div style={fraco}>{g.unidades.join(', ')}</div></> },
-    { key: 'valor', header: 'Valor', align: 'right', sortValue: (g) => g.valorTotal, sortFirstDir: 'desc', render: (g) => formatCurrency(g.valorTotal) },
+    { key: 'valor', header: 'Valor', align: 'right', sortValue: (g) => g.valorTotal, sortFirstDir: 'desc', render: (g) => {
+      const unit = unitarioDoGrupo(g);
+      return (
+        <>
+          {formatCurrency(g.valorTotal)}
+          {unit !== null && g.nivel === 'ITEM' && g.unidades.length <= 1 && <div style={fraco}>{formatCurrency(unit)} por unidade</div>}
+          <ReferenciaDePreco valorUnitario={g.unidades.length <= 1 ? unit : null} referencia={referenciaDoGrupo(g)} testId={`pca-itens-referencia-${g.chave}`} />
+        </>
+      );
+    } },
     { key: 'atas', header: 'Ata vigente', hideBelow: 'md', sortValue: (g) => g.atas.length, render: (g) => (g.atas.length ? <>{g.atas.slice(0, 2).join(', ')}{g.atas.length > 2 && <div style={fraco}>e mais {g.atas.length - 2}</div>}</> : <span style={fraco}>—</span>) }
   ];
 

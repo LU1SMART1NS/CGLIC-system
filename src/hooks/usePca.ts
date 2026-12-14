@@ -28,6 +28,7 @@ import {
   listarPublicadoPca,
   pedirLeituraPcaPublicado,
   listarComprasDaUasg,
+  listarPrecosDeReferencia,
   ligarCompraPca,
   pedirLeituraPcaCompras,
   ajustarExecucaoPca,
@@ -41,7 +42,7 @@ import {
 import type { AjusteDaExecucao, CompraDaUasg, VinculoDaContratacao } from '../utils/pcaExecucao';
 import type { ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
 import type { AlteracaoDoPublicado, ItemPublicado, LeituraDoPublicadoPca } from '../utils/pcaPublicado';
-import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
+import type { AtaDoItemPca, DevolucaoPca, PrecoDeReferencia } from '../utils/pcaDetector';
 import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
 
 /** PCA (migration 333): o gestor de PCA e o coordenador importam; a consulta lê. */
@@ -322,4 +323,15 @@ export function useLigarCompraPca() {
 
 export function usePedirLeituraPcaCompras() {
   return useMutation({ mutationFn: pedirLeituraPcaCompras });
+}
+
+/** Preço do mesmo item no PCA de outros órgãos (entrega 6c, migration 348): Q10 e a coluna Referência. */
+export function usePcaPrecosDeReferencia(anoPca: number | null) {
+  const { role } = useAuth();
+  return useQuery<PrecoDeReferencia[], Error>({
+    queryKey: [...PCA_KEY, 'precos-de-referencia', anoPca],
+    queryFn: () => listarPrecosDeReferencia(anoPca as number),
+    enabled: podeVerPca(role) && Boolean(anoPca),
+    staleTime: 10 * 60 * 1000
+  });
 }

@@ -2,7 +2,7 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { mapPostgresErrorToAppError } from '../adapters/rpcErrorAdapter';
 import { lerTodasAsPaginas } from './lerTodasAsPaginas';
 import type { CargaPca, ClassificacaoDoItem, NivelDoItem } from '../utils/pcaCsv';
-import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
+import type { AtaDoItemPca, DevolucaoPca, PrecoDeReferencia } from '../utils/pcaDetector';
 import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
 import type { ComplexidadePca, ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
 import type { AlteracaoDoPublicado, ItemPublicado, LeituraDoPublicadoPca } from '../utils/pcaPublicado';
@@ -825,4 +825,35 @@ export async function pedirLeituraPcaCompras(): Promise<boolean> {
   const { data, error } = await cliente().rpc('pedir_leitura_pca_compras');
   if (error) throw mapPostgresErrorToAppError(error);
   return data === true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Entrega 6c (migration 348): preço do mesmo item no PCA de outros órgãos (Q10).
+
+export function linhaParaPrecoDeReferencia(r: any): PrecoDeReferencia {
+  return {
+    anoPca: Number(r.ano_pca),
+    classificacao: r.classificacao,
+    codigoItem: String(r.codigo_item),
+    mediana: Number(r.mediana),
+    minimo: Number(r.minimo),
+    maximo: Number(r.maximo),
+    orgaos: Number(r.orgaos)
+  };
+}
+
+/** Preços de referência de um PCA (só os códigos dos itens da CGLIC: centenas de linhas). */
+export async function listarPrecosDeReferencia(anoPca: number): Promise<PrecoDeReferencia[]> {
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('pca_precos_referencia')
+      .select('ano_pca, classificacao, codigo_item, mediana, minimo, maximo, orgaos')
+      .eq('ano_pca', anoPca)
+      .order('classificacao', { ascending: true })
+      .order('codigo_item', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaPrecoDeReferencia);
 }

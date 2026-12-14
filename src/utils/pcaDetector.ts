@@ -15,7 +15,7 @@ import type { ClassificacaoDoItem } from './pcaCsv';
  * (src/utils/pcaInstrumentos.ts), como os contratos. A sugestão da Q9 não muda a situação do DFD.
  */
 
-export type RegraPca = 'Q1' | 'Q2' | 'Q3' | 'Q8' | 'Q9';
+export type RegraPca = 'Q1' | 'Q2' | 'Q3' | 'Q8' | 'Q9' | 'Q10';
 /**
  * DEVOLVER: motivo de devolução (manual, 9.2). ALERTA: conferir (põe o DFD em Atenção). SUGESTAO: agregação, para a
  * consolidação (não muda a situação do DFD nem entra no despacho).
@@ -27,7 +27,8 @@ export const ROTULO_REGRA: Record<RegraPca, string> = {
   Q2: 'Item só no PDM',
   Q3: 'DFD só com itens genéricos',
   Q8: 'Ata vigente com saldo',
-  Q9: 'Mesma demanda em outra área'
+  Q9: 'Mesma demanda em outra área',
+  Q10: 'Valor fora da referência'
 };
 
 export const ROTULO_GRAVIDADE: Record<GravidadePca, string> = {
@@ -68,6 +69,36 @@ export interface AtaDoItemPca {
   /** Fim da vigência da ata (aaaa-mm-dd). */
   vigenciaFim?: string | null;
 }
+
+/** Preço do mesmo item no PCA de outros órgãos (pca_precos_referencia, migration 348). */
+export interface PrecoDeReferencia {
+  anoPca: number;
+  classificacao: ClassificacaoDoItem;
+  codigoItem: string;
+  mediana: number;
+  minimo: number;
+  maximo: number;
+  orgaos: number;
+}
+
+/** Q10 (decisão de 14/12/2026): só com 3 órgãos ou mais e só nos extremos (5 vezes acima ou abaixo da mediana). */
+export const Q10_MIN_ORGAOS = 3;
+export const Q10_FATOR = 5;
+export const chavePrecoDoItem = (classificacao: ClassificacaoDoItem, codigoItem: string) => `${classificacao}:${codigoItem}`;
+
+/** A referência que vale para o item (com código e 3 órgãos ou mais), ou nula. */
+export function referenciaDoItem(i: Pick<ItemDoDfd, 'classificacao' | 'codigoItem'>, precos: Map<string, PrecoDeReferencia>): PrecoDeReferencia | null {
+  const p = i.codigoItem ? precos.get(chavePrecoDoItem(i.classificacao, i.codigoItem)) : undefined;
+  return p && p.orgaos >= Q10_MIN_ORGAOS ? p : null;
+}
+
+/** Quantas vezes o valor unitário do item está da mediana (acima: > 1; abaixo: < 1); nulo sem valor ou referência. */
+export function razaoDaReferencia(valorUnitario: number | null, ref: PrecoDeReferencia | null): number | null {
+  return ref && valorUnitario && valorUnitario > 0 && ref.mediana > 0 ? valorUnitario / ref.mediana : null;
+}
+
+const reaisQ10 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const vezes = (r: number) => r.toLocaleString('pt-BR', { maximumFractionDigits: r >= 10 ? 0 : 1 });
 
 const ROTULO_CLASSIFICACAO: Record<ClassificacaoDoItem, string> = { MATERIAL: 'material', SERVICO: 'serviço' };
 
@@ -124,8 +155,9 @@ function grupoQ9(i: ItemDoDfd): string | null {
  * qualquer UASG, migration 339); só as do mesmo código contam. Ordem: por DFD, os do DFD inteiro primeiro, depois os
  * dos itens.
  */
-export function detectarAchadosPca(itens: ItemDoDfd[], atas: AtaDoItemPca[] = []): AchadoPca[] {
+export function detectarAchadosPca(itens: ItemDoDfd[], atas: AtaDoItemPca[] = [], precos: PrecoDeReferencia[] = []): AchadoPca[] {
   const porDfd = itensPorDfd(itens);
+  const precoPor = new Map(precos.map((p) => [chavePrecoDoItem(p.classificacao, p.codigoItem), p]));
 
   // Q8: atas por item, só as do mesmo código (a do mesmo PDM é item parecido, não alerta).
   const atasPorItem = new Map<string, AtaDoItemPca[]>();
@@ -174,6 +206,18 @@ export function detectarAchadosPca(itens: ItemDoDfd[], atas: AtaDoItemPca[] = []
           chave: chave(uasg, numeroDfd, 'Q8', item, `${primeira.numeroAta}-${primeira.uasgAta}-${primeira.numeroItemAta}`),
           regra: 'Q8', gravidade: 'ALERTA', uasg, numeroDfd, item,
           detalhe: `tem item ${Number(primeira.numeroItemAta) || primeira.numeroItemAta} da ata ${primeira.numeroAta}, vigente no ano do PCA e com saldo${outras > 0 ? ` (e mais ${outras} ${outras === 1 ? 'ata' : 'atas'})` : ''}`
+        });
+      }
+
+      // Q10: valor unitário 5 vezes acima ou abaixo da mediana de 3 órgãos ou mais. A chave leva o valor do item: a
+      // mediana muda toda semana, e o aceito só volta se o valor do item mudar.
+      const ref = referenciaDoItem(i, precoPor);
+      const razao = razaoDaReferencia(i.valorUnitario, ref);
+      if (ref && razao && (razao > Q10_FATOR || razao < 1 / Q10_FATOR)) {
+        achados.push({
+          chave: chave(uasg, numeroDfd, 'Q10', item, `${Math.round((i.valorUnitario as number) * 100)}`),
+          regra: 'Q10', gravidade: 'ALERTA', uasg, numeroDfd, item,
+          detalhe: `valor unitário de ${reaisQ10(i.valorUnitario as number)} é ${razao > 1 ? `${vezes(razao)} vezes a` : `${vezes(1 / razao)} vezes menor que a`} mediana de ${reaisQ10(ref.mediana)} no PCA de ${ref.orgaos} outros órgãos`
         });
       }
 

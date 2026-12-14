@@ -38,6 +38,8 @@ function deps(extra: Partial<DependenciasDeExecucao> = {}): DependenciasDeExecuc
     testarPcaPublicado: vi.fn(async () => ({ leituras: [], pendentes: 0, falhas: [] })),
     sincronizarPcaCompras: vi.fn(async () => sucesso(43)),
     testarPcaCompras: vi.fn(async () => ({ leituras: [], pendentes: 0, falhas: [] })),
+    sincronizarPcaPrecos: vi.fn(async () => sucesso(200)),
+    testarPcaPrecos: vi.fn(async () => ({ lidas: 0, itens: 0, pendentes: 0, incompletas: 0, falhas: [] })),
     sincronizarNotasDasEmendasDoTesouro: vi.fn(async () => sucesso(181)),
     contarNotasEmendasTesouroPendentes: vi.fn(async () => ({ pendentes: 198, amostra: '2026NE000043', amostraUgs: [] })),
     medirEmendasDoPortal: vi.fn(async () => ({ ano2026: { emendas: 12 } })),
@@ -392,6 +394,16 @@ describe('medição das emendas do Portal', () => {
     expect(d.sincronizarPrazoTr).toHaveBeenCalledTimes(1);
     await executarPedido({ recurso: 'prazo_tr', forcar: false, dry: true }, d);
     expect(d.testarPrazoTr).toHaveBeenCalledTimes(1);
+  });
+
+  it('pca_precos vale para todas as carteiras e lê os preços de referência (migration 348)', async () => {
+    const d = deps();
+    expect(validarPedido({ recurso: 'pca_precos' })).toMatchObject({ ok: true, pedido: { recurso: 'pca_precos' } });
+    await executarPedido({ recurso: 'pca_precos', forcar: true, dry: false }, d);
+    expect(d.sincronizarPcaPrecos).toHaveBeenCalledWith(expect.objectContaining({ forcar: true }));
+    await executarPedido({ recurso: 'pca_precos', forcar: false, dry: true }, d);
+    expect(d.testarPcaPrecos).toHaveBeenCalledTimes(1);
+    expect(d.sincronizarPcaPrecos).toHaveBeenCalledTimes(1);
   });
 
   it('pca_compras vale para todas as carteiras e lê as compras da UASG (migration 347)', async () => {

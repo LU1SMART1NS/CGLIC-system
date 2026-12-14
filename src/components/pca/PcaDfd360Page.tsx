@@ -18,12 +18,12 @@ import { useResolverAviso } from '../avisos/ResolverAviso';
 import { UASGS_CGLIC, UASG_DO_PCA } from '../../config/unidadesGestoras';
 import type { ItemDoDfd, AlteracaoDoDfd } from '../../services/pcaService';
 import type { NivelDoItem } from '../../utils/pcaCsv';
-import { ROTULO_REGRA, ROTULO_SITUACAO, dataBR, type AchadoPca, type DevolucaoPca } from '../../utils/pcaDetector';
+import { ROTULO_REGRA, ROTULO_SITUACAO, dataBR, referenciaDoItem, type AchadoPca, type DevolucaoPca } from '../../utils/pcaDetector';
 import { formatCurrency, formatDataHoraBR as dataHoraBR, formatNumber } from '../../utils/format';
 import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 import { chaveDoItemPca } from '../../utils/pcaInstrumentos';
 import { DespachoPcaModal } from './DespachoPcaModal';
-import { GravidadeBadge, InstrumentosDoPca } from './pcaTriagemUi';
+import { GravidadeBadge, InstrumentosDoPca, ReferenciaDePreco } from './pcaTriagemUi';
 import { fraco, plural } from './pcaTriagem';
 
 type Aba = 'ACHADOS' | 'ITENS' | 'DEVOLUCOES' | 'HISTORICO';
@@ -141,7 +141,13 @@ export const PcaDfd360Page: React.FC = () => {
     { key: 'nivel', header: 'Nível', sortValue: (i) => i.nivel, render: (i) => <StatusBadge label={NIVEL[i.nivel].label} variant={NIVEL[i.nivel].variant} size="sm" dot={false} /> },
     { key: 'descricao', header: 'Item', minWidth: '260px', render: (i) => { const x = descricaoDoItem(i); return <>{x.texto ?? '—'}{x.codigo && <div style={fraco}>{i.nivel === 'ITEM' ? (i.classificacao === 'MATERIAL' ? 'CATMAT' : 'CATSER') : i.nivel === 'PDM' ? 'PDM' : 'Classe'} {x.codigo}</div>}</>; } },
     { key: 'qtd', header: 'Quantidade', align: 'right', hideBelow: 'md', sortValue: (i) => i.quantidade ?? 0, render: (i) => (i.quantidade !== null ? `${formatNumber(i.quantidade)}${i.unidade ? ` ${i.unidade}` : ''}` : '—') },
-    { key: 'valor', header: 'Valor', align: 'right', sortValue: (i) => i.valorTotal ?? 0, render: (i) => formatCurrency(i.valorTotal) },
+    { key: 'valor', header: 'Valor', align: 'right', sortValue: (i) => i.valorTotal ?? 0, render: (i) => (
+      <>
+        {formatCurrency(i.valorTotal)}
+        {i.valorUnitario !== null && <div style={fraco}>{formatCurrency(i.valorUnitario)} por unidade</div>}
+        <ReferenciaDePreco valorUnitario={i.valorUnitario} referencia={referenciaDoItem(i, t.precos)} testId={`pca-dfd-referencia-${i.classificacao}-${i.numeroItem}`} />
+      </>
+    ) },
     { key: 'instrumentos', header: 'Atas e contratos', minWidth: '220px', render: (i) => (
       <InstrumentosDoPca instrumentos={t.instrumentosPorItem.get(chaveDoItemPca(i.numeroDfd, i.classificacao, i.numeroItem)) ?? []} testId={`pca-dfd-instrumentos-${i.classificacao}-${i.numeroItem}`} />
     ) },
