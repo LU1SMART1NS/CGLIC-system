@@ -2,9 +2,14 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { mapPostgresErrorToAppError } from '../adapters/rpcErrorAdapter';
 import { lerTodasAsPaginas } from './lerTodasAsPaginas';
 import type { CargaPca, ClassificacaoDoItem, NivelDoItem } from '../utils/pcaCsv';
+import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
+import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
+import type { ComplexidadePca, ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
+import type { AlteracaoDoPublicado, ItemPublicado, LeituraDoPublicadoPca } from '../utils/pcaPublicado';
+import type { AjusteDaExecucao, SituacaoAjustavel, VinculoDaContratacao } from '../utils/pcaExecucao';
 
 /**
- * PCA (migration 333): carga do CSV exportado do PGC e Consulta DFD. O PCA nasce no PGC; aqui só se lê.
+ * PCA (migration 333): carga do CSV exportado do PGC e leitura dos DFDs. O PCA nasce no PGC; aqui só se lê.
  */
 
 function cliente() {
@@ -34,7 +39,7 @@ export interface ItemDoDfd {
   numeroItem: number;
   anoPca: number;
   area: string;
-  /** Unidade interna ligada à área do PGC (PCA › Áreas); null enquanto não ligada. */
+  /** Unidade interna ligada à área do PGC (Ajustes › Áreas); null enquanto não ligada. */
   siglaArea: string | null;
   prioridade: string | null;
   dataConclusaoDfd: string | null;
@@ -295,4 +300,461 @@ export async function listarAreasPca(): Promise<AreaDoPca[]> {
 export async function definirAreaPca(input: { areaPgc: string; sigla: string | null }): Promise<void> {
   const { error } = await cliente().rpc('definir_area_pca', { p_area_pgc: input.areaPgc, p_sigla: input.sigla });
   if (error) throw mapPostgresErrorToAppError(error);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Entrega 2 (migration 338): triagem e devolução.
+
+/** Todos os itens de um PCA (UASG + ano), para o detector. */
+export async function listarItensDoPca(uasg: string, anoPca: number): Promise<ItemDoDfd[]> {
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('v_pca_itens')
+      .select('*')
+      .eq('uasg', uasg)
+      .eq('ano_pca', anoPca)
+      .order('numero_dfd', { ascending: true })
+      .order('classificacao', { ascending: true })
+      .order('numero_item', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaItemDoDfd);
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function linhaParaAtaDoItem(r: any): AtaDoItemPca {
+  return {
+    uasg: String(r.uasg),
+    numeroDfd: String(r.numero_dfd),
+    classificacao: r.classificacao,
+    numeroItem: Number(r.numero_item),
+    comparadoPor: r.comparado_por === 'PDM' ? 'PDM' : 'CODIGO',
+    numeroAta: String(r.numero_ata),
+    uasgAta: String(r.uasg_ata),
+    numeroItemAta: String(r.numero_item_ata),
+    saldoDisponivel: Number(r.saldo_disponivel) || 0,
+    vigenciaFim: r.data_vigencia_final ?? null
+  };
+}
+
+export function linhaParaContratoDoItem(r: any): ContratoDoItemPca {
+  return {
+    uasg: String(r.uasg),
+    numeroDfd: String(r.numero_dfd),
+    classificacao: r.classificacao,
+    numeroItem: Number(r.numero_item),
+    contractKey: String(r.contract_key),
+    uasgContrato: String(r.uasg_contrato ?? ''),
+    numeroContrato: String(r.numero_contrato ?? r.contract_key),
+    fornecedor: r.fornecedor ?? null,
+    numeroItemContrato: r.numero_item_contrato === null || r.numero_item_contrato === undefined ? null : Number(r.numero_item_contrato),
+    vigenciaFim: r.data_vigencia_fim ?? null
+  };
+}
+
+export function linhaParaDevolucao(r: any): DevolucaoPca {
+  return {
+    id: String(r.id),
+    uasg: String(r.uasg),
+    numeroDfd: String(r.numero_dfd),
+    devolvidoEm: String(r.devolvido_em),
+    prazoReenvio: r.prazo_reenvio ?? null,
+    despacho: String(r.despacho ?? ''),
+    achados: Array.isArray(r.achados) ? r.achados.map(String) : [],
+    registradoPorNome: r.registrado_por_nome ?? null,
+    registradoEm: String(r.registrado_em),
+    reenviadoEm: r.reenviado_em ?? null
+  };
+}
+
+export interface AlteracaoDoDfd {
+  id: number;
+  tipo: 'INCLUIDO' | 'ALTERADO' | 'EXCLUIDO';
+  classificacao: ClassificacaoDoItem;
+  numeroItem: number;
+  /** ALTERADO: { campo: { antes, depois } }; INCLUIDO e EXCLUIDO: a linha inteira. */
+  campos: Record<string, unknown> | null;
+  cargaEm: string;
+  anoPca: number;
+}
+
+function linhaParaAlteracao(r: any): AlteracaoDoDfd {
+  return {
+    id: Number(r.id),
+    tipo: r.tipo,
+    classificacao: r.classificacao,
+    numeroItem: Number(r.numero_item),
+    campos: r.campos ?? null,
+    cargaEm: String(r.pca_cargas?.importado_em ?? ''),
+    anoPca: Number(r.pca_cargas?.ano_pca) || 0
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Itens do PCA com ata da SENASP vigente no ano do PCA e com saldo, de qualquer UASG (Q8 e Atas e contratos). */
+export async function listarAtasDosItensPca(uasg: string, anoPca: number): Promise<AtaDoItemPca[]> {
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('v_pca_itens_com_ata')
+      .select('*')
+      .eq('uasg', uasg)
+      .eq('ano_pca', anoPca)
+      .order('numero_dfd', { ascending: true })
+      .order('numero_ata', { ascending: true })
+      .order('numero_item_ata', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaAtaDoItem);
+}
+
+/** Itens do PCA com contrato vigente no ano do PCA, de qualquer UASG (migration 339; só informa). */
+export async function listarContratosDosItensPca(uasg: string, anoPca: number): Promise<ContratoDoItemPca[]> {
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('v_pca_itens_com_contrato')
+      .select('*')
+      .eq('uasg', uasg)
+      .eq('ano_pca', anoPca)
+      .order('numero_dfd', { ascending: true })
+      .order('contract_key', { ascending: true })
+      .order('numero_item_contrato', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaContratoDoItem);
+}
+
+/** Devoluções registradas da UASG, com o reenvio reconhecido pelas cargas. */
+export async function listarDevolucoesPca(uasg: string): Promise<DevolucaoPca[]> {
+  const { data, error } = await cliente()
+    .from('v_pca_devolucoes')
+    .select('*')
+    .eq('uasg', uasg)
+    .order('registrado_em', { ascending: false });
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaDevolucao);
+}
+
+/** O que as cargas mudaram nos itens do DFD (todas as cargas), da mais nova para a mais antiga. */
+export async function listarAlteracoesDoDfd(uasg: string, numeroDfd: string): Promise<AlteracaoDoDfd[]> {
+  const { data, error } = await cliente()
+    .from('pca_alteracoes')
+    .select('id, tipo, classificacao, numero_item, campos, pca_cargas(importado_em, ano_pca)')
+    .eq('uasg', uasg)
+    .eq('numero_dfd', numeroDfd)
+    .order('id', { ascending: false })
+    .limit(500);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaAlteracao);
+}
+
+export async function registrarDevolucaoPca(input: {
+  uasg: string;
+  numeroDfd: string;
+  devolvidoEm: string;
+  prazoReenvio: string | null;
+  despacho: string;
+  achados: string[];
+}): Promise<string> {
+  const { data, error } = await cliente().rpc('registrar_devolucao_pca', {
+    p_uasg: input.uasg,
+    p_numero_dfd: input.numeroDfd,
+    p_devolvido_em: input.devolvidoEm,
+    p_prazo_reenvio: input.prazoReenvio,
+    p_despacho: input.despacho,
+    p_achados: input.achados
+  });
+  if (error) throw mapPostgresErrorToAppError(error);
+  return String(data);
+}
+
+export async function desfazerDevolucaoPca(id: string): Promise<void> {
+  const { error } = await cliente().rpc('desfazer_devolucao_pca', { p_id: id });
+  if (error) throw mapPostgresErrorToAppError(error);
+}
+
+// Entrega 3 (migration 340): consolidação.
+
+export function linhaParaContratacao(r: any): ContratacaoDoPca {
+  return {
+    uasg: String(r.uasg),
+    numero: String(r.numero),
+    anoPca: Number(r.ano_pca),
+    titulo: String(r.titulo ?? ''),
+    status: r.status ?? null,
+    situacaoExecucao: r.situacao_execucao ?? null,
+    categoria: r.categoria ?? null,
+    inicio: r.inicio ?? null,
+    conclusao: r.conclusao ?? null,
+    prazoDias: r.prazo_dias === null || r.prazo_dias === undefined ? null : Number(r.prazo_dias)
+  };
+}
+
+export function linhaParaPlanejamento(r: any): PlanejamentoDaContratacao {
+  const c = String(r.complexidade ?? '').toUpperCase();
+  return {
+    uasg: String(r.uasg),
+    numero: String(r.numero),
+    complexidade: c === 'ALTA' || c === 'MEDIA' || c === 'BAIXA' ? (c as ComplexidadePca) : null,
+    prazoEtpTr: r.prazo_etp_tr ?? null,
+    observacao: r.observacao ?? null,
+    definidoPorNome: r.definido_por_nome ?? null,
+    definidoEm: String(r.definido_em ?? '')
+  };
+}
+
+/** Contratações de um PCA (UASG + ano), como vêm do CSV do PGC. */
+export async function listarContratacoesPca(uasg: string, anoPca: number): Promise<ContratacaoDoPca[]> {
+  const { data, error } = await cliente()
+    .from('pca_contratacoes')
+    .select('uasg, numero, ano_pca, titulo, status, situacao_execucao, categoria, inicio, conclusao, prazo_dias')
+    .eq('uasg', uasg)
+    .eq('ano_pca', anoPca)
+    .limit(2000);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaContratacao);
+}
+
+/** Planejamento gravado das contratações da UASG (complexidade, prazo de ETP+TR, observação). */
+export async function listarPlanejamentoPca(uasg: string): Promise<PlanejamentoDaContratacao[]> {
+  const { data, error } = await cliente()
+    .from('pca_contratacao_planejamento')
+    .select('uasg, numero, complexidade, prazo_etp_tr, observacao, definido_por_nome, definido_em')
+    .eq('uasg', uasg)
+    .limit(5000);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaPlanejamento);
+}
+
+export interface PlanejamentoParaGravar {
+  numero: string;
+  complexidade: ComplexidadePca | null;
+  prazoEtpTr: string | null;
+  observacao: string | null;
+}
+
+/** Grava em lote; os três campos vazios apagam o planejamento da contratação. Devolve quantas gravou. */
+export async function gravarPlanejamentoPca(input: { uasg: string; itens: PlanejamentoParaGravar[] }): Promise<number> {
+  const { data, error } = await cliente().rpc('gravar_planejamento_pca', {
+    p_uasg: input.uasg,
+    p_itens: input.itens.map((i) => ({ numero: i.numero, complexidade: i.complexidade, prazo_etp_tr: i.prazoEtpTr, observacao: i.observacao }))
+  });
+  if (error) throw mapPostgresErrorToAppError(error);
+  return Number(data) || 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Entrega 4 (migration 341): PCA publicado, lido pelo servidor nos dados abertos.
+
+const num = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function linhaParaItemPublicado(r: any): ItemPublicado {
+  return {
+    orgao: r.orgao,
+    uasg: r.uasg,
+    anoPca: Number(r.ano_pca),
+    numeroItemPncp: Number(r.numero_item_pncp),
+    numeroContratacao: r.numero_contratacao,
+    tituloContratacao: r.titulo_contratacao ?? null,
+    ordemDfd: num(r.ordem_dfd),
+    objetoDfd: r.objeto_dfd ?? null,
+    prioridadeDfd: num(r.prioridade_dfd),
+    tipoItem: r.tipo_item ?? null,
+    codigoItem: r.codigo_item ?? null,
+    descricaoItem: r.descricao_item ?? null,
+    quantidade: num(r.quantidade),
+    valorTotal: num(r.valor_total),
+    publicadoEm: r.publicado_em ?? null,
+    atualizadoItemEm: r.atualizado_item_em ?? null,
+    ausenteDesde: r.ausente_desde ?? null
+  };
+}
+
+export function linhaParaAlteracaoDoPublicado(r: any): AlteracaoDoPublicado {
+  return {
+    id: Number(r.id),
+    orgao: r.orgao,
+    numeroItemPncp: Number(r.numero_item_pncp),
+    numeroContratacao: r.numero_contratacao,
+    tipo: r.tipo,
+    campos: r.campos ?? null,
+    atualizadoNaFonteEm: r.atualizado_na_fonte_em ?? null,
+    registradoEm: r.registrado_em
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Itens do PCA publicado de uma UASG e ano, de todos os CNPJs. */
+export async function listarPublicadoPca(uasg: string, anoPca: number): Promise<ItemPublicado[]> {
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('pca_publicado')
+      .select('orgao, uasg, ano_pca, numero_item_pncp, numero_contratacao, titulo_contratacao, ordem_dfd, objeto_dfd, prioridade_dfd, tipo_item, codigo_item, descricao_item, quantidade, valor_total, publicado_em, atualizado_item_em, ausente_desde')
+      .eq('uasg', uasg)
+      .eq('ano_pca', anoPca)
+      .order('orgao', { ascending: true })
+      .order('numero_item_pncp', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaItemPublicado);
+}
+
+/** Alterações do publicado registradas pelo servidor (as 2.000 mais recentes). */
+export async function listarAlteracoesDoPublicadoPca(uasg: string, anoPca: number): Promise<AlteracaoDoPublicado[]> {
+  const { data, error } = await cliente()
+    .from('pca_publicado_alteracoes')
+    .select('id, orgao, numero_item_pncp, numero_contratacao, tipo, campos, atualizado_na_fonte_em, registrado_em')
+    .eq('uasg', uasg)
+    .eq('ano_pca', anoPca)
+    .order('id', { ascending: false })
+    .limit(2000);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaAlteracaoDoPublicado);
+}
+
+export async function listarLeiturasDoPublicadoPca(uasg: string, anoPca: number): Promise<LeituraDoPublicadoPca[]> {
+  const { data, error } = await cliente()
+    .from('pca_publicado_leituras')
+    .select('orgao, uasg, ano_pca, lido_em, itens')
+    .eq('uasg', uasg)
+    .eq('ano_pca', anoPca);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map((r) => ({ orgao: r.orgao, uasg: r.uasg, anoPca: Number(r.ano_pca), lidoEm: r.lido_em, itens: Number(r.itens) || 0 }));
+}
+
+/** Botão "Ler o publicado agora" (pca.manage). Devolve false quando o agendamento ainda não está ativo no banco. */
+export async function pedirLeituraPcaPublicado(): Promise<boolean> {
+  const { data, error } = await cliente().rpc('pedir_leitura_pca_publicado');
+  if (error) throw mapPostgresErrorToAppError(error);
+  return data === true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Entrega 5 (migration 343): execução — situação ajustada pela gestora e vínculo com a ata ou o contrato.
+
+export function linhaParaAjusteDaExecucao(r: any): AjusteDaExecucao {
+  return {
+    uasg: String(r.uasg),
+    numero: String(r.numero),
+    situacao: String(r.situacao).toUpperCase() as SituacaoAjustavel,
+    motivo: String(r.motivo ?? ''),
+    definidoPorNome: r.definido_por_nome ?? null,
+    definidoEm: String(r.definido_em ?? '')
+  };
+}
+
+export function linhaParaVinculoDaContratacao(r: any): VinculoDaContratacao {
+  return {
+    id: Number(r.id),
+    uasg: String(r.uasg),
+    numero: String(r.numero),
+    tipo: r.tipo === 'ATA' ? 'ATA' : 'CONTRATO',
+    referencia: String(r.referencia),
+    numeroInstrumento: r.numero_instrumento ?? null,
+    uasgInstrumento: r.uasg_instrumento ?? null,
+    objeto: r.objeto ?? null,
+    fornecedor: r.fornecedor ?? null,
+    vigenciaFim: r.vigencia_fim ? String(r.vigencia_fim).slice(0, 10) : null,
+    valor: num(r.valor),
+    faturado: num(r.faturado),
+    encontrado: r.encontrado === true,
+    vinculadoPorNome: r.vinculado_por_nome ?? null,
+    vinculadoEm: String(r.vinculado_em ?? '')
+  };
+}
+
+export async function listarAjustesDaExecucaoPca(uasg: string): Promise<AjusteDaExecucao[]> {
+  const { data, error } = await cliente()
+    .from('pca_contratacao_execucao')
+    .select('uasg, numero, situacao, motivo, definido_por_nome, definido_em')
+    .eq('uasg', uasg)
+    .limit(5000);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaAjusteDaExecucao);
+}
+
+export async function listarVinculosDaExecucaoPca(uasg: string): Promise<VinculoDaContratacao[]> {
+  const { data, error } = await cliente()
+    .from('v_pca_contratacao_vinculos')
+    .select('id, uasg, numero, tipo, referencia, numero_instrumento, uasg_instrumento, objeto, fornecedor, vigencia_fim, valor, faturado, encontrado, vinculado_por_nome, vinculado_em')
+    .eq('uasg', uasg)
+    .order('vinculado_em', { ascending: true })
+    .limit(5000);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaVinculoDaContratacao);
+}
+
+/** Situação nula volta ao calculado. */
+export async function ajustarExecucaoPca(input: { uasg: string; numero: string; situacao: SituacaoAjustavel | null; motivo: string | null }): Promise<void> {
+  const { error } = await cliente().rpc('ajustar_execucao_pca', {
+    p_uasg: input.uasg, p_numero: input.numero, p_situacao: input.situacao, p_motivo: input.motivo
+  });
+  if (error) throw mapPostgresErrorToAppError(error);
+}
+
+export async function vincularContratacaoPca(input: { uasg: string; numero: string; tipo: 'ATA' | 'CONTRATO'; referencia: string }): Promise<number> {
+  const { data, error } = await cliente().rpc('vincular_contratacao_pca', {
+    p_uasg: input.uasg, p_numero: input.numero, p_tipo: input.tipo, p_referencia: input.referencia
+  });
+  if (error) throw mapPostgresErrorToAppError(error);
+  return Number(data) || 0;
+}
+
+export async function desvincularContratacaoPca(id: number): Promise<void> {
+  const { error } = await cliente().rpc('desvincular_contratacao_pca', { p_id: id });
+  if (error) throw mapPostgresErrorToAppError(error);
+}
+
+/** Ata ou contrato achado pela busca da janela "Ligar". */
+export interface InstrumentoParaVincular {
+  tipo: 'ATA' | 'CONTRATO';
+  referencia: string;
+  numero: string;
+  uasg: string;
+  objeto: string | null;
+  fornecedor: string | null;
+  vigenciaFim: string | null;
+}
+
+/** O termo vai num filtro "or" do PostgREST: sem vírgula, parênteses, aspas, asterisco ou %. */
+export const termoDaBusca = (termo: string) => termo.replace(/[,()"'*%\\]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Atas e contratos pelo número ou por parte do objeto (até 15 de cada). Termo com menos de 3 letras não busca. */
+export async function buscarInstrumentosParaVincular(termo: string): Promise<InstrumentoParaVincular[]> {
+  const t = termoDaBusca(termo);
+  if (t.length < 3) return [];
+  const [atas, contratos] = await Promise.all([
+    cliente()
+      .from('atas_registro_preco')
+      .select('id, numero_ata, codigo_uasg, objeto, data_vigencia_final')
+      .or(`numero_ata.ilike.*${t}*,objeto.ilike.*${t}*`)
+      .order('data_vigencia_final', { ascending: false, nullsFirst: false })
+      .limit(15),
+    cliente()
+      .from('contratos_oficiais')
+      .select('contract_key, uasg, numero, data_vigencia_fim, registro->>objeto, registro->>fornecedorNome')
+      .or(`numero.ilike.*${t}*,registro->>objeto.ilike.*${t}*`)
+      .order('data_vigencia_fim', { ascending: false, nullsFirst: false })
+      .limit(15)
+  ]);
+  if (atas.error) throw mapPostgresErrorToAppError(atas.error);
+  if (contratos.error) throw mapPostgresErrorToAppError(contratos.error);
+  return [
+    ...(atas.data ?? []).map((a: any): InstrumentoParaVincular => ({
+      tipo: 'ATA', referencia: String(a.id), numero: a.numero_ata, uasg: a.codigo_uasg, objeto: a.objeto ?? null, fornecedor: null,
+      vigenciaFim: a.data_vigencia_final ? String(a.data_vigencia_final).slice(0, 10) : null
+    })),
+    ...(contratos.data ?? []).map((c: any): InstrumentoParaVincular => ({
+      tipo: 'CONTRATO', referencia: c.contract_key, numero: c.numero ?? c.contract_key, uasg: c.uasg, objeto: c.objeto ?? null,
+      fornecedor: c.fornecedorNome ?? null, vigenciaFim: c.data_vigencia_fim ? String(c.data_vigencia_fim).slice(0, 10) : null
+    }))
+  ];
 }

@@ -16,7 +16,7 @@ import { ImportarCsvPcaModal } from './ImportarCsvPcaModal';
 const fraco: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)' };
 
 /**
- * PCA › Cargas (migration 333): as cargas do CSV do PCA exportado do PGC, da mais nova para a mais antiga. Cada carga
+ * Ajustes › Cargas (migration 333): as cargas do CSV do PCA exportado do PGC, da mais nova para a mais antiga. Cada carga
  * substitui o PCA da UASG naquele ano e registra o que entrou, mudou e saiu.
  */
 export const PcaCargasPage: React.FC = () => {
@@ -36,7 +36,7 @@ export const PcaCargasPage: React.FC = () => {
     <PageContainer style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <PageHeader
         title="Cargas do PCA"
-        subtitle="O CSV do PCA exportado do PGC alimenta a Consulta DFD."
+        subtitle="O CSV do PCA exportado do PGC alimenta as telas do Planejamento."
         hint="No PGC, abra o PCA da UASG e use Exportar PCA (CSV). Cada carga substitui o PCA daquela UASG e ano: o que saiu do arquivo sai daqui também. O sistema nunca grava no PGC."
         icon={<Upload size={26} color="var(--primary)" aria-hidden="true" />}
         actions={<>

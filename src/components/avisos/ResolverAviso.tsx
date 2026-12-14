@@ -30,7 +30,8 @@ const REGRA: Record<AvisoResolvivelTipo, string> = {
   REAJUSTE: 'O aviso não aparece mais neste ciclo de reajuste.',
   LEMBRETE: 'O lembrete não aparece mais nesta vigência.',
   FONTE: 'Só esconde o aviso: a nota ou a fatura continua no contrato até o coordenador decidir.',
-  EMPENHO: 'O aviso volta se a quantidade do pedido ou das notas mudar.'
+  EMPENHO: 'O aviso volta se a quantidade do pedido ou das notas mudar.',
+  PCA: 'O achado não aparece mais neste DFD. Volta se o item mudar (outro nível, outra ata, outra data).'
 };
 /** Aviso de vínculo a conferir (migration 112): resolver só esconde, não decide o vínculo. */
 const REGRA_VINCULO = 'Só esconde o aviso: o vínculo continua como está até o coordenador decidir. O aviso volta se o motivo mudar.';
@@ -115,7 +116,7 @@ export function useResolverAviso() {
         for (const chave of [alvo.chave, ...(alvo.outrasChaves ?? [])]) {
           await resolver.mutateAsync({ chave, tipo: tipoDaChave(chave), justificativa });
         }
-        toast.success(alvo.outrasChaves?.length ? `${alvo.outrasChaves.length + 1} avisos marcados como resolvidos.` : 'Aviso marcado como resolvido.');
+        toast.success(alvo.outrasChaves?.length ? `${alvo.outrasChaves.length + 1} avisos marcados como resolvidos.` : alvo.chave.startsWith('PCA::') ? 'Achado aceito com motivo.' : 'Aviso marcado como resolvido.');
       } else {
         const tabela = alvo.tipo === 'TAREFA_ATA' ? 'ata_tasks' : 'contract_tasks';
         const observacao = await observacaoComJustificativa(tabela, alvo.taskId, justificativa);
@@ -147,13 +148,13 @@ export function useResolverAviso() {
       onClose={fechar}
       dismissible={!gravando}
       size="sm"
-      title={alvo?.tipo === 'AVISO' ? 'Marcar aviso como resolvido' : ehResposta(alvo) ? 'Resposta recebida' : 'Concluir tarefa'}
+      title={alvo?.tipo === 'AVISO' ? (alvo.chave.startsWith('PCA::') ? 'Aceitar achado com motivo' : 'Marcar aviso como resolvido') : ehResposta(alvo) ? 'Resposta recebida' : 'Concluir tarefa'}
       testId="resolver-aviso-dialog"
       footer={
         <>
           <ActionButton action="cancelar" size="sm" onClick={fechar} disabled={gravando} />
           <ActionButton action="confirmar" size="sm" onClick={() => void confirmar()} disabled={gravando} data-testid="resolver-aviso-confirmar">
-            {gravando ? 'Gravando...' : alvo?.tipo === 'AVISO' ? 'Marcar como resolvido' : ehResposta(alvo) ? 'Registrar resposta' : 'Concluir tarefa'}
+            {gravando ? 'Gravando...' : alvo?.tipo === 'AVISO' ? (alvo.chave.startsWith('PCA::') ? 'Aceitar' : 'Marcar como resolvido') : ehResposta(alvo) ? 'Registrar resposta' : 'Concluir tarefa'}
           </ActionButton>
         </>
       }
@@ -184,7 +185,7 @@ export function useResolverAviso() {
             onChange={(e) => setTexto(e.target.value)}
             maxLength={JUSTIFICATIVA_MAX}
             rows={4}
-            placeholder="Ex.: remanejamento pedido à UASG gerenciadora (SEI 08020.000123/2026-11)"
+            placeholder={alvo.tipo === 'AVISO' && alvo.chave.startsWith('PCA::') ? 'Ex.: a área explicou no acompanhamento do DFD por que o item fica no PDM' : 'Ex.: remanejamento pedido à UASG gerenciadora (SEI 08020.000123/2026-11)'}
             error={erro ?? undefined}
             autoFocus
             data-testid="resolver-aviso-justificativa"

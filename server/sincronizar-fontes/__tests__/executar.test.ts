@@ -34,6 +34,8 @@ function deps(extra: Partial<DependenciasDeExecucao> = {}): DependenciasDeExecuc
     testarPrazoTr: vi.fn(async () => ({ naFila: 3, lidas: 3, pendentes: 0, falhas: [], leituras: [] })),
     sincronizarNomeItemAta: vi.fn(async () => sucesso(7)),
     testarNomeItemAta: vi.fn(async () => ({ naFila: 2, lidas: 2, nomes: 7, semNome: 1, pendentes: 0, falhas: [], leituras: [] })),
+    sincronizarPcaPublicado: vi.fn(async () => sucesso(680)),
+    testarPcaPublicado: vi.fn(async () => ({ leituras: [], pendentes: 0, falhas: [] })),
     sincronizarNotasDasEmendasDoTesouro: vi.fn(async () => sucesso(181)),
     contarNotasEmendasTesouroPendentes: vi.fn(async () => ({ pendentes: 198, amostra: '2026NE000043', amostraUgs: [] })),
     medirEmendasDoPortal: vi.fn(async () => ({ ano2026: { emendas: 12 } })),
@@ -388,6 +390,16 @@ describe('medição das emendas do Portal', () => {
     expect(d.sincronizarPrazoTr).toHaveBeenCalledTimes(1);
     await executarPedido({ recurso: 'prazo_tr', forcar: false, dry: true }, d);
     expect(d.testarPrazoTr).toHaveBeenCalledTimes(1);
+  });
+
+  it('pca_publicado vale para todas as carteiras e lê o PCA publicado (migration 341)', async () => {
+    const d = deps();
+    expect(validarPedido({ recurso: 'pca_publicado' })).toMatchObject({ ok: true, pedido: { recurso: 'pca_publicado' } });
+    await executarPedido({ recurso: 'pca_publicado', forcar: true, dry: false }, d);
+    expect(d.sincronizarPcaPublicado).toHaveBeenCalledWith(expect.objectContaining({ forcar: true }));
+    await executarPedido({ recurso: 'pca_publicado', forcar: false, dry: true }, d);
+    expect(d.testarPcaPublicado).toHaveBeenCalledTimes(1);
+    expect(d.sincronizarPcaPublicado).toHaveBeenCalledTimes(1);
   });
 
   it('nome_item_ata vale para todas as carteiras e lê o nome do item nas atas novas (migration 313)', async () => {

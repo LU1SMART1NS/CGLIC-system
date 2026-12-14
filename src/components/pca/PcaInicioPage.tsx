@@ -24,6 +24,7 @@ import { UASGS_CGLIC, UASG_DO_PCA } from '../../config/unidadesGestoras';
 import { etapaDoCiclo } from '../../utils/pcaCiclo';
 import { hojeEmBrasilia } from '../../utils/fiscalizacao';
 import { formatCurrency } from '../../utils/format';
+import { rotaDoDfd } from './pcaTriagem';
 
 const POR_PAGINA = 25;
 /** Carga mais velha que isto pede nova exportação do PGC (o PGC muda sem avisar). */
@@ -42,10 +43,10 @@ const doSegmento = (d: DfdDoPca, s: Segmento) =>
         : true;
 
 /**
- * PCA › Início (migration 333): o Painel do gestor de PCA, no padrão dos outros Inícios (faixa, cartões, pendências).
+ * Planejamento › Início (migration 333): o Painel do gestor de PCA, no padrão dos outros Inícios (faixa, cartões, pendências).
  * Mostra a etapa do ciclo (manual, seção 5), a idade da última carga do CSV, a qualidade dos DFDs do PCA mais recente
  * carregado da UASG (itens só no PDM ou na classe) e as áreas do PGC ainda sem unidade interna. As pendências são os
- * DFDs desse PCA, por trilho; a linha abre a Consulta DFD. O coordenador e a consulta veem o mesmo Painel.
+ * DFDs desse PCA, por trilho; a linha abre o DFD 360. O coordenador e a consulta veem o mesmo Painel.
  */
 export const PcaInicioPage: React.FC = () => {
   const navigate = useNavigateWithOrigin();
@@ -96,7 +97,8 @@ export const PcaInicioPage: React.FC = () => {
     setParams(p, { replace: true });
   };
   const irPara = (s: Segmento) => { setSegmento(s); scrollToDock(dockRef.current); };
-  const abrirDfd = (d: DfdDoPca) => navigate(`/pca/consulta?uasg=${uasg}&dfd=${encodeURIComponent(d.numeroDfd)}`);
+  // A linha abre o DFD 360 (triagem, entrega 2).
+  const abrirDfd = (d: DfdDoPca) => navigate(rotaDoDfd(uasg, d.numeroDfd, d.anoPca));
 
   const chips: PainelFaixaChip[] = [
     { id: 'etapa', rotulo: 'Próximo marco', valor: dataBR(ciclo.proximoMarco.data), onClick: () => scrollToDock(dockRef.current) },
@@ -118,7 +120,7 @@ export const PcaInicioPage: React.FC = () => {
       <PageHeader
         title="Início"
         subtitle="A etapa do ciclo do PCA e os DFDs que pedem atenção."
-        hint="Os DFDs vêm do CSV do PCA exportado do PGC (PCA › Cargas); o PGC continua sendo o sistema oficial e nada é gravado nele. Item no PDM ou na classe é o sinal de DFD a devolver: o item real costuma estar só na justificativa (Portaria MJSP 405/2020, art. 14)."
+        hint="Os DFDs vêm do CSV do PCA exportado do PGC (Ajustes › Cargas); o PGC continua sendo o sistema oficial e nada é gravado nele. Item no PDM ou na classe é o sinal de DFD a devolver: o item real costuma estar só na justificativa (Portaria MJSP 405/2020, art. 14)."
         icon={<LayoutDashboard size={26} color="var(--primary)" aria-hidden="true" />}
         actions={<HeaderRefreshAction onRefresh={() => Promise.all([dfdsQ.refetch(), cargasQ.refetch(), areasQ.refetch()])} isRefreshing={dfdsQ.isFetching || cargasQ.isFetching} lastUpdated={dfdsQ.dataUpdatedAt || null} dataTestId="pca-inicio-atualizar" tooltipTitle="Recarregar o PCA" />}
       />
@@ -198,7 +200,7 @@ export const PcaInicioPage: React.FC = () => {
               <SectionHeader
                 className="section-header--flush"
                 title={anoEscolhido ? `DFDs do PCA ${anoEscolhido}` : 'DFDs'}
-                subtitle="DFDs com itens só no PDM ou na classe e itens que não entraram em contratação. A linha abre a Consulta DFD."
+                subtitle="DFDs com itens só no PDM ou na classe e itens que não entraram em contratação. A linha abre o DFD 360."
               />
             </>
           }
@@ -232,7 +234,7 @@ export const PcaInicioPage: React.FC = () => {
             isError={false}
             isEmpty={filtrados.length === 0}
             emptyTitle={dfds.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhum DFD atende à busca.' : 'Nenhum DFD aqui.'}
-            emptyDescription={dfds.length === 0 ? 'Importe o CSV do PCA exportado do PGC em PCA › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba para ver os demais DFDs.'}
+            emptyDescription={dfds.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba para ver os demais DFDs.'}
           >
             <DataTable<DfdDoPca> testId="pca-inicio-tabela" className="data-table-container--flush" data={pageItems}
               keyExtractor={(d) => `${d.numeroDfd}|${d.anoPca}`} columns={colunas} rowOpen={(d) => () => abrirDfd(d)} />

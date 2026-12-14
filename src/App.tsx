@@ -54,10 +54,15 @@ const FiscalizacaoProgramasPage = lazyComRecarga(() => import('./components/fisc
 const FiscalizacaoPrograma360Page = lazyComRecarga(() => import('./components/fiscalizacao/FiscalizacaoPrograma360Page').then((m) => ({ default: m.FiscalizacaoPrograma360Page })));
 const AjustesProgramasPage = lazyComRecarga(() => import('./components/fiscalizacao/AjustesProgramasPage').then((m) => ({ default: m.AjustesProgramasPage })));
 const FiscalizacaoDistribuicaoPage = lazyComRecarga(() => import('./components/fiscalizacao/FiscalizacaoDistribuicaoPage').then((m) => ({ default: m.FiscalizacaoDistribuicaoPage })));
-const PcaConsultaDfdPage = lazyComRecarga(() => import('./components/pca/PcaConsultaDfdPage').then((m) => ({ default: m.PcaConsultaDfdPage })));
+const RedirecionarConsultaDfd = lazyComRecarga(() => import('./components/pca/AbrirDfdPca').then((m) => ({ default: m.RedirecionarConsultaDfd })));
 const PcaInicioPage = lazyComRecarga(() => import('./components/pca/PcaInicioPage').then((m) => ({ default: m.PcaInicioPage })));
 const PcaAreasPage = lazyComRecarga(() => import('./components/pca/PcaAreasPage').then((m) => ({ default: m.PcaAreasPage })));
 const PcaCargasPage = lazyComRecarga(() => import('./components/pca/PcaCargasPage').then((m) => ({ default: m.PcaCargasPage })));
+const PcaDfdsPage = lazyComRecarga(() => import('./components/pca/PcaDfdsPage').then((m) => ({ default: m.PcaDfdsPage })));
+const PcaContratacoesPage = lazyComRecarga(() => import('./components/pca/PcaContratacoesPage').then((m) => ({ default: m.PcaContratacoesPage })));
+const PcaExecucaoPage = lazyComRecarga(() => import('./components/pca/PcaExecucaoPage').then((m) => ({ default: m.PcaExecucaoPage })));
+const PcaItensPage = lazyComRecarga(() => import('./components/pca/PcaItensPage').then((m) => ({ default: m.PcaItensPage })));
+const PcaDfd360Page = lazyComRecarga(() => import('./components/pca/PcaDfd360Page').then((m) => ({ default: m.PcaDfd360Page })));
 const EmendasInicioPage = lazyComRecarga(() => import('./components/emendas/EmendasInicioPage').then((m) => ({ default: m.EmendasInicioPage })));
 const EmendasPedidosPage = lazyComRecarga(() => import('./components/emendas/EmendasPedidosPage').then((m) => ({ default: m.EmendasPedidosPage })));
 const EmendasItensEKitsPage = lazyComRecarga(() => import('./components/emendas/EmendasItensEKitsPage').then((m) => ({ default: m.EmendasItensEKitsPage })));
@@ -579,10 +584,50 @@ const AppContent: React.FC = () => {
               }
             />
             <Route
+              path="/pca/dfds"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaDfdsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/pca/dfds/:ano/:numero"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaDfd360Page />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/pca/contratacoes"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaContratacoesPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/pca/itens"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaItensPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/pca/execucao"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
+                  <PcaExecucaoPage />
+                </RequireRole>
+              }
+            />
+            <Route
               path="/pca/consulta"
               element={
                 <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
-                  <PcaConsultaDfdPage />
+                  <RedirecionarConsultaDfd />
                 </RequireRole>
               }
             />

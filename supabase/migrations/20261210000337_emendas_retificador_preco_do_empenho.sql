@@ -32,21 +32,21 @@ SELECT n.linha_id, l.pedido_id, n.nota, min(s.valor_unitario)::NUMERIC(18, 4) AS
  GROUP BY n.linha_id, l.pedido_id, n.nota
 HAVING count(DISTINCT s.valor_unitario) = 1;
 COMMENT ON VIEW public.v_emenda_linha_preco_nota IS
-  'Preço unitário do item na nota de empenho ligada à linha do pedido de emenda (migration 336): o do Portal, quando a nota tem um preço só para o item.';
+  'Preço unitário do item na nota de empenho ligada à linha do pedido de emenda (migration 337): o do Portal, quando a nota tem um preço só para o item.';
 REVOKE ALL ON public.v_emenda_linha_preco_nota FROM PUBLIC, anon;
 GRANT SELECT ON public.v_emenda_linha_preco_nota TO authenticated;
 
 -- 2) Item a empenhar de novo ----------------------------------------------------------------------------------------
 ALTER TABLE public.emenda_pedido_linhas ADD COLUMN IF NOT EXISTS reempenhar_preco_de_hoje BOOLEAN NOT NULL DEFAULT FALSE;
 COMMENT ON COLUMN public.emenda_pedido_linhas.reempenhar_preco_de_hoje IS
-  'O ofício retificador passou este item empenhado ao preço de hoje (migration 336): a nota tem de ser anulada e o item empenhado de novo.';
+  'O ofício retificador passou este item empenhado ao preço de hoje (migration 337): a nota tem de ser anulada e o item empenhado de novo.';
 
 -- Destino novo da anulação.
 ALTER TABLE public.emenda_pedido_anulacoes DROP CONSTRAINT IF EXISTS emenda_pedido_anulacoes_destino;
 ALTER TABLE public.emenda_pedido_anulacoes
   ADD CONSTRAINT emenda_pedido_anulacoes_destino CHECK (destino IN ('INTERLOCUCAO', 'CANCELAR', 'REEMPENHAR'));
 COMMENT ON COLUMN public.emenda_pedido_anulacoes.destino IS
-  'O que aconteceu com os itens: INTERLOCUCAO (voltaram a "Itens reservados"), CANCELAR (só cancelados, migration 208) ou REEMPENHAR (voltaram ao mesmo pedido como complementares, pelo preço de hoje, migration 336).';
+  'O que aconteceu com os itens: INTERLOCUCAO (voltaram a "Itens reservados"), CANCELAR (só cancelados, migration 208) ou REEMPENHAR (voltaram ao mesmo pedido como complementares, pelo preço de hoje, migration 337).';
 
 -- 3) Retificador ------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.registrar_oficio_retificador(p_id uuid, p_versao integer, p_dados jsonb, p_linhas jsonb)
@@ -130,7 +130,7 @@ BEGIN
     SELECT string_agg(x, '; ') INTO v_ajustes FROM jsonb_array_elements_text(v_d->'ajustes') x WHERE btrim(x) <> '';
   END IF;
 
-  -- Migration 336 (D2 de 10/12/2026): itens empenhados que o retificador passa ao preço de hoje. A regra é anular a
+  -- Migration 337 (D2 de 10/12/2026): itens empenhados que o retificador passa ao preço de hoje. A regra é anular a
   -- nota e empenhar de novo: aqui só se marcam; a anulação "Anular e empenhar de novo" os devolve como complementares.
   IF jsonb_typeof(v_d->'reempenhar') = 'array' AND jsonb_array_length(v_d->'reempenhar') > 0 THEN
     IF NOT v_empenhado THEN
@@ -287,7 +287,7 @@ BEGIN
   IF v_destino NOT IN ('INTERLOCUCAO', 'CANCELAR', 'REEMPENHAR') THEN
     RAISE EXCEPTION 'INVALID_PAYLOAD: escolha se os itens voltam à interlocução, são empenhados de novo ou só cancelados.' USING ERRCODE = '22023';
   END IF;
-  -- Migration 336: anular e empenhar de novo pelo preço de hoje (retificador depois de reajuste da ata).
+  -- Migration 337: anular e empenhar de novo pelo preço de hoje (retificador depois de reajuste da ata).
   IF v_destino = 'REEMPENHAR' THEN
     IF v_p.etapa NOT IN ('EMPENHADO', 'CONTRATACAO') THEN
       RAISE EXCEPTION 'ETAPA_INVALIDA: só se empenha de novo depois do empenho.' USING ERRCODE = '22023';
