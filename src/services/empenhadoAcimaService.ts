@@ -26,11 +26,16 @@ export interface EmpenhadoAcima {
   valorContratado: number;
   valorEmpenhado: number;
   valorAcima: number;
+  /** Quantidade renovada nos termos aditivos (migration 349): já está somada em quantidadeContratada. */
+  quantidadeRenovada: number;
+  /** Vigência do contrato com mais de um ano: o aviso sugere registrar a renovação na prorrogação. */
+  prorrogado: boolean;
 }
 
 const COLUNAS =
   'contract_key, numero_item, descricao, quantidade_contratada, quantidade_empenhada, quantidade_acima, notas, ultima_nota, ultima_origem';
 const COLUNAS_NOVAS = 'periodo_inicio, periodo_fim, pelo_valor, valor_contratado, valor_empenhado, valor_acima';
+const COLUNAS_RENOVACAO = 'quantidade_renovada, prorrogado';
 
 const num = (v: unknown): number => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -50,7 +55,9 @@ export function empenhadoAcimaDaLinha(r: any): EmpenhadoAcima {
     peloValor: r.pelo_valor === true,
     valorContratado: num(r.valor_contratado),
     valorEmpenhado: num(r.valor_empenhado),
-    valorAcima: num(r.valor_acima)
+    valorAcima: num(r.valor_acima),
+    quantidadeRenovada: num(r.quantidade_renovada),
+    prorrogado: r.prorrogado === true
   };
 }
 
@@ -72,17 +79,35 @@ export function textoDaOrigem(origem: string | null): string | null {
   }
 }
 
-export async function fetchEmpenhadoAcima(): Promise<EmpenhadoAcima[]> {
+type Filtro = (q: any) => any;
+
+async function lerEmpenhadoAcima(filtro: Filtro): Promise<EmpenhadoAcima[]> {
   if (!isSupabaseConfigured || !supabase) return [];
-  let { data, error } = await supabase.from('v_contrato_itens_empenhado_acima').select(`${COLUNAS}, ${COLUNAS_NOVAS}`);
+  const ler = (colunas: string) => filtro(supabase!.from('v_contrato_itens_empenhado_acima').select(colunas));
+  let { data, error } = await ler(`${COLUNAS}, ${COLUNAS_NOVAS}, ${COLUNAS_RENOVACAO}`);
+  const semColunasAntigas = (e: { code?: string; message?: string } | null) => /periodo_|pelo_valor|valor_(contratado|empenhado|acima)/.test(e?.message ?? '');
+  // Banco sem a migration 349: sem as colunas da renovação.
+  if (error && !semColunasAntigas(error) && (error.code === '42703' || /quantidade_renovada|prorrogado/.test(error.message ?? ''))) {
+    ({ data, error } = await ler(`${COLUNAS}, ${COLUNAS_NOVAS}`));
+  }
   // Banco sem as migrations 137/138: lê só as colunas da 133.
-  if (error && (error.code === '42703' || /periodo_|pelo_valor|valor_(contratado|empenhado|acima)/.test(error.message ?? ''))) {
-    ({ data, error } = await supabase.from('v_contrato_itens_empenhado_acima').select(COLUNAS));
+  if (error && (error.code === '42703' || semColunasAntigas(error))) {
+    ({ data, error } = await ler(COLUNAS));
   }
   if (error) {
     // Banco sem a migration 133: sem a pendência.
     if (error.code === '42P01' || error.code === 'PGRST205') return [];
     throw error;
   }
-  return (data ?? []).map(empenhadoAcimaDaLinha);
+  return ((data ?? []) as any[]).map(empenhadoAcimaDaLinha);
+}
+
+export function fetchEmpenhadoAcima(): Promise<EmpenhadoAcima[]> {
+  return lerEmpenhadoAcima((q) => q);
+}
+
+/** Só os itens de um contrato (Contrato 360 › Itens). */
+export function fetchEmpenhadoAcimaDoContrato(contractKey: string): Promise<EmpenhadoAcima[]> {
+  if (!contractKey) return Promise.resolve([]);
+  return lerEmpenhadoAcima((q) => q.eq('contract_key', contractKey));
 }

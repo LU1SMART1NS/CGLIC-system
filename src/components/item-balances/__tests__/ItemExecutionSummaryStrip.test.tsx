@@ -4,7 +4,7 @@ import { ItemExecutionSummaryStrip } from '../ItemExecutionSummaryStrip';
 import type { ItemExecutionSummary } from '../../../utils/itemExecutionSummary';
 
 const summary: ItemExecutionSummary = {
-  homologado: 4863, contratado: 690, contratosSemQuantidade: 0, saldoAta: 4173,
+  homologado: 4863, contratado: 690, renovado: 0, contratosSemQuantidade: 0, saldoAta: 4173,
   empenhado: 0, aEmpenhar: 690, notasAVincular: 4, contratosSemItens: 0, valorSemDivisao: 0
 };
 

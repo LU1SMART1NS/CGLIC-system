@@ -47,6 +47,7 @@ describe('summarizeItemExecution', () => {
     expect(r).toEqual({
       homologado: 4863,
       contratado: 70,
+      renovado: 0,
       contratosSemQuantidade: 1,
       saldoAta: 4793,
       empenhado: 29,

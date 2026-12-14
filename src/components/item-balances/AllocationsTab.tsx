@@ -24,6 +24,8 @@ export interface AllocationRow {
   contratado: number;
   /** Soma das parcelas deste item nas notas ligadas à unidade (ou herdadas do contrato). */
   empenhado: number;
+  /** Parte da unidade no renovado na prorrogação dos contratos (migration 349): soma no a empenhar, não no livre. */
+  renovado?: number;
   /** Notas do item ligadas à unidade (vinculadas aos itens ou a vincular): com alguma, a alocação não pode ser removida. */
   vinculados: number;
   /** Só na CAEP: reservado a parlamentares que ainda não está no contratado (sem contrato ou em contrato sem unidade). */
@@ -109,8 +111,15 @@ export const AllocationsTab: React.FC<AllocationsTabProps> = ({
       sortFirstDir: 'desc',
       align: 'right',
       render: (r) => (
-        <span style={{ fontFamily: 'monospace', fontWeight: 700, color: r.contratado > r.allocatedQty ? 'var(--danger)' : undefined }} title={r.contratado > r.allocatedQty ? 'Contratado acima do alocado' : undefined}>
-          {formatNumber(r.contratado)}
+        <span>
+          <span style={{ fontFamily: 'monospace', fontWeight: 700, color: r.contratado > r.allocatedQty ? 'var(--danger)' : undefined }} title={r.contratado > r.allocatedQty ? 'Contratado acima do alocado' : undefined}>
+            {formatNumber(r.contratado)}
+          </span>
+          {(r.renovado ?? 0) > 0 && (
+            <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }} title="Renovado na prorrogação do contrato: não consome a ata">
+              + {formatNumber(r.renovado ?? 0)} renovado
+            </span>
+          )}
         </span>
       )
     },
@@ -125,11 +134,11 @@ export const AllocationsTab: React.FC<AllocationsTabProps> = ({
     {
       key: 'aEmpenhar',
       header: 'A empenhar',
-      sortValue: (r) => r.contratado - r.empenhado,
+      sortValue: (r) => r.contratado + (r.renovado ?? 0) - r.empenhado,
       sortFirstDir: 'desc',
       align: 'right',
       render: (r) => {
-        const balance = r.contratado - r.empenhado;
+        const balance = r.contratado + (r.renovado ?? 0) - r.empenhado;
         return <span style={{ fontFamily: 'monospace', fontWeight: 700, color: balance < 0 ? 'var(--danger)' : undefined }}>{formatNumber(balance)}</span>;
       }
     },
