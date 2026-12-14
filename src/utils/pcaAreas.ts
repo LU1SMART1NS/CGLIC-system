@@ -1,5 +1,5 @@
 /**
- * PCA › Áreas (migration 333): sugestão da unidade interna para a área requisitante do PGC. O CSV traz o nome por
+ * Planejamento › Áreas (migration 333): sugestão da unidade interna para a área requisitante do PGC. O CSV traz o nome por
  * extenso ("DIRETORIA DA FORÇA NACIONAL DE SEGURANÇA PÚBLICA"); o cadastro interno tem a sigla e o nome completo.
  * A sugestão só aparece quando o nome bate com uma única unidade ativa: nome completo igual, ou a sigla citada no
  * nome. Nada é gravado sem a escolha de quem liga.

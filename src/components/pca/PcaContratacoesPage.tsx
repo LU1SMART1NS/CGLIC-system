@@ -49,7 +49,7 @@ const NOME_DO_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'se
 const rotuloDoMes = (m: string) => (m === 'ANTES' ? 'Antes do ano' : m === 'DEPOIS' ? 'Depois do ano' : `${NOME_DO_MES[Number(m.slice(5, 7)) - 1]}/${m.slice(0, 4)}`);
 
 /**
- * PCA › Contratações (entrega 3, migration 340): consolidação. Por contratação do PGC, a gestora de PCA define a
+ * Planejamento › Contratações (entrega 3, migration 340): consolidação. Por contratação do PGC, a gestora de PCA define a
  * complexidade e o prazo para a área mandar o ETP e o TR (calendário de contratação), com sugestões e avisos. "Por mês"
  * põe lado a lado o que as áreas pediram (data do DFD), a conclusão no PGC e os prazos de ETP+TR (a antiga Q7).
  */
@@ -221,7 +221,7 @@ export const PcaContratacoesPage: React.FC = () => {
                 isError={false}
                 isEmpty={filtradas.length === 0}
                 emptyTitle={t.linhas.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhuma contratação atende à busca.' : 'Nenhuma contratação nesta situação.'}
-                emptyDescription={t.linhas.length === 0 ? 'Importe o CSV do PCA exportado do PGC em PCA › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
+                emptyDescription={t.linhas.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Planejamento › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
               >
                 <DataTable<ContratacaoNaConsolidacao> testId="pca-contratacoes-tabela" className="data-table-container--flush" data={pageItems}
                   keyExtractor={(l) => l.contratacao.numero} columns={colunas} rowOpen={(l) => () => setAberta(l.contratacao.numero)} />

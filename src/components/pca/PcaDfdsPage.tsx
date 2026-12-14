@@ -36,7 +36,7 @@ function resumoDosAchados(t: DfdNaTriagem): string {
 }
 
 /**
- * PCA › DFDs (entrega 2, migration 338): fila de triagem dos DFDs do PCA. Trilho Devolver · Devolvidos · Atenção ·
+ * Planejamento › DFDs (entrega 2, migration 338): fila de triagem dos DFDs do PCA. Trilho Devolver · Devolvidos · Atenção ·
  * Aptos · Todos, pelas regras do detector (src/utils/pcaDetector.ts) e pelas devoluções registradas. A linha abre o
  * DFD 360, onde se aceita achado com motivo, se gera o despacho e se registra a devolução feita no PGC.
  *
@@ -163,7 +163,7 @@ export const PcaDfdsPage: React.FC = () => {
             isError={false}
             isEmpty={filtrados.length === 0}
             emptyTitle={t.triagem.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhum DFD atende à busca.' : area && daArea.length === 0 ? 'Nenhum DFD desta área.' : 'Nenhum DFD nesta situação.'}
-            emptyDescription={t.triagem.length === 0 ? 'Importe o CSV do PCA exportado do PGC em PCA › Cargas.' : busca ? 'Ajuste a busca.' : `Os ${plural(daArea.length, 'DFD', 'DFDs')} ${area ? 'da área' : 'do PCA'} estão nas outras abas.`}
+            emptyDescription={t.triagem.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Planejamento › Cargas.' : busca ? 'Ajuste a busca.' : `Os ${plural(daArea.length, 'DFD', 'DFDs')} ${area ? 'da área' : 'do PCA'} estão nas outras abas.`}
           >
             <DataTable<DfdNaTriagem> testId="pca-dfds-tabela" className="data-table-container--flush" data={pageItems}
               keyExtractor={(d) => d.dfd.numeroDfd} columns={colunas} rowOpen={(d) => () => navigate(rotaDoDfd(uasg, d.dfd.numeroDfd, t.ano))} />

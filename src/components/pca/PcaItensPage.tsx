@@ -31,7 +31,7 @@ const duasLinhas: React.CSSProperties = { display: '-webkit-box', WebkitLineClam
 const quantidadeBR = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
 /**
- * PCA › Itens (entrega 3): os itens de todos os DFDs agrupados pelo mesmo item (CATMAT/CATSER), PDM ou classe. O grupo
+ * Planejamento › Itens (entrega 3): os itens de todos os DFDs agrupados pelo mesmo item (CATMAT/CATSER), PDM ou classe. O grupo
  * em mais de uma contratação é a sugestão de agregação (manual, 9.3, I); a ata vigente com o mesmo código é a Q8.
  */
 export const PcaItensPage: React.FC = () => {
@@ -131,7 +131,7 @@ export const PcaItensPage: React.FC = () => {
             isError={false}
             isEmpty={filtrados.length === 0}
             emptyTitle={t.grupos.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhum item atende à busca.' : 'Nenhum item nesta aba.'}
-            emptyDescription={t.grupos.length === 0 ? 'Importe o CSV do PCA exportado do PGC em PCA › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
+            emptyDescription={t.grupos.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Planejamento › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
           >
             <DataTable<GrupoDeItens> testId="pca-itens-tabela" className="data-table-container--flush" data={pageItems}
               keyExtractor={(g) => g.chave} columns={colunas} rowOpen={(g) => () => setAberto(g.chave)} />

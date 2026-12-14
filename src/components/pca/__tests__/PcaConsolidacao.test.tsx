@@ -40,7 +40,7 @@ function estado() {
 
 const render = (el: React.ReactElement) => renderToStaticMarkup(<MemoryRouter>{el}</MemoryRouter>);
 
-describe('PCA › Contratações', () => {
+describe('Planejamento › Contratações', () => {
   it('abre em "A definir", mostra a sugestão e o aviso, e só o gestor tem "Aplicar sugestões"', () => {
     vi.mocked(usePcaConsolidacao).mockReturnValue(estado() as never);
     const html = render(<PcaContratacoesPage />);
@@ -61,7 +61,7 @@ describe('PCA › Contratações', () => {
   });
 });
 
-describe('PCA › Itens', () => {
+describe('Planejamento › Itens', () => {
   it('agrupa o mesmo código das duas contratações e abre em "Em mais de uma contratação"', () => {
     vi.mocked(usePcaConsolidacao).mockReturnValue(estado() as never);
     const html = render(<PcaItensPage />);

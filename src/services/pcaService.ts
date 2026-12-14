@@ -37,7 +37,7 @@ export interface ItemDoDfd {
   numeroItem: number;
   anoPca: number;
   area: string;
-  /** Unidade interna ligada à área do PGC (PCA › Áreas); null enquanto não ligada. */
+  /** Unidade interna ligada à área do PGC (Planejamento › Áreas); null enquanto não ligada. */
   siglaArea: string | null;
   prioridade: string | null;
   dataConclusaoDfd: string | null;

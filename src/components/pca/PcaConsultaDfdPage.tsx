@@ -32,8 +32,8 @@ const descricaoDoItem = (i: ItemDoDfd) => {
 };
 
 /**
- * PCA › Consulta DFD (migration 333): escolhida a UASG e informado o DFD (número/ano), mostra em que contratação do PCA
- * cada item do DFD entrou. Os dados vêm do CSV exportado do PGC (PCA › Cargas); o PGC é a fonte, aqui só se lê.
+ * Planejamento › Consulta DFD (migration 333): escolhida a UASG e informado o DFD (número/ano), mostra em que contratação do PCA
+ * cada item do DFD entrou. Os dados vêm do CSV exportado do PGC (Planejamento › Cargas); o PGC é a fonte, aqui só se lê.
  */
 export const PcaConsultaDfdPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
@@ -74,7 +74,7 @@ export const PcaConsultaDfdPage: React.FC = () => {
       <PageHeader
         title="Consulta DFD"
         subtitle="Escolha a área requisitante e o DFD: a resposta mostra em que contratação do PCA entrou cada item."
-        hint="Os dados vêm do CSV do PCA exportado do PGC (PCA › Cargas). No PGC, a numeração dos itens recomeça entre material e serviço: um DFD pode ter o item 1 de material e o item 1 de serviço."
+        hint="Os dados vêm do CSV do PCA exportado do PGC (Planejamento › Cargas). No PGC, a numeração dos itens recomeça entre material e serviço: um DFD pode ter o item 1 de material e o item 1 de serviço."
         icon={<Search size={26} color="var(--primary)" aria-hidden="true" />}
         actions={<HeaderRefreshAction onRefresh={() => Promise.all([dfdsQ.refetch(), dfd ? itensQ.refetch() : Promise.resolve()])} isRefreshing={dfdsQ.isFetching || itensQ.isFetching} lastUpdated={dfdsQ.dataUpdatedAt || null} dataTestId="pca-consulta-atualizar" tooltipTitle="Recarregar o PCA" />}
       />
@@ -121,7 +121,7 @@ const ListaDeDfds: React.FC<{ dfds: DfdDoPca[]; q: ReturnType<typeof usePcaDfdsD
       onRetry={() => void q.refetch()}
       isEmpty={!q.isLoading && dfds.length === 0}
       emptyTitle="Nenhum DFD carregado para esta UASG."
-      emptyDescription="Os DFDs entram pela carga do CSV do PCA exportado do PGC, em PCA › Cargas."
+      emptyDescription="Os DFDs entram pela carga do CSV do PCA exportado do PGC, em Planejamento › Cargas."
     >
       <DataTable<DfdDoPca> testId="pca-consulta-dfds-tabela" className="data-table-container--flush" data={dfds}
         keyExtractor={(d) => `${d.numeroDfd}|${d.anoPca}|${d.area}`} columns={colunas} rowOpen={(d) => () => abrir(d)} />
@@ -164,7 +164,7 @@ const ResultadoDoDfd: React.FC<ResultadoProps> = ({ dfd, uasg, area, q, trocarAr
   if (q.isError) return <NoticeBar tone="danger" testId="pca-consulta-erro">{mensagemDaLeitura(q.error) ?? 'Não foi possível consultar o DFD.'}</NoticeBar>;
   if (itens.length === 0) {
     return <EmptyState title={`O DFD ${dfd} não está no PCA carregado da UASG ${uasg}.`}
-      description="Confira o número e o ano do DFD. Se ele foi aprovado depois da última carga, importe de novo o CSV do PCA em PCA › Cargas." />;
+      description="Confira o número e o ano do DFD. Se ele foi aprovado depois da última carga, importe de novo o CSV do PCA em Planejamento › Cargas." />;
   }
   // No PGC o número do DFD é único na UASG; a área escolhida tem de ser a do DFD.
   if (area && !areas.includes(area)) {

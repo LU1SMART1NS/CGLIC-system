@@ -30,7 +30,7 @@ const AREAS: AreaDoPca[] = [
 ];
 const render = (ui: React.ReactElement, url = '/') => renderToStaticMarkup(<MemoryRouter initialEntries={[url]}>{ui}</MemoryRouter>);
 
-describe('PCA › Início', () => {
+describe('Planejamento › Início', () => {
   it('cartões de ciclo, carga velha, itens genéricos e áreas; trilho abre em "Só genéricos" e usa só o PCA mais recente', () => {
     vi.mocked(usePcaDfdsDaUasg).mockReturnValue(leitura([dfd('1/2026', 2027, 4, 4), dfd('2/2026', 2027, 4, 1, 2), dfd('3/2026', 2027, 1, 0), dfd('9/2025', 2026, 5, 5)]) as never);
     vi.mocked(usePcaCargas).mockReturnValue(leitura([CARGA]) as never);
@@ -57,7 +57,7 @@ describe('PCA › Início', () => {
   });
 });
 
-describe('PCA › Áreas', () => {
+describe('Planejamento › Áreas', () => {
   const UNIDADES = [{ id: 'dfnsp', sigla: 'DFNSP', nomeCompleto: 'Diretoria da Força Nacional de Segurança Pública', ativo: true }];
 
   it('gestor de PCA: abre em "Sem unidade", com o seletor e a sugestão pelo nome', () => {

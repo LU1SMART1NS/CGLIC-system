@@ -84,7 +84,7 @@ const render = (url: string) => renderToStaticMarkup(
   </MemoryRouter>
 );
 
-describe('PCA › DFDs (triagem)', () => {
+describe('Planejamento › DFDs (triagem)', () => {
   it('abre em "Devolver" com o DFD de itens genéricos; trilho conta as situações', () => {
     vi.mocked(usePcaTriagem).mockReturnValue(estado(triagem()) as never);
     const html = render('/pca/dfds');
@@ -129,7 +129,7 @@ describe('PCA › DFDs (triagem)', () => {
   });
 });
 
-describe('PCA › DFD 360', () => {
+describe('Planejamento › DFD 360', () => {
   it('gestor de PCA: achados com "Aceitar com motivo", "Gerar despacho" e a situação', () => {
     vi.mocked(usePcaTriagem).mockReturnValue(estado(triagem()) as never);
     const html = render('/pca/dfds/2026/1?uasg=200331');
