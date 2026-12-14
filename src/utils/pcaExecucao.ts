@@ -8,7 +8,7 @@ import { dataBR } from './pcaDetector';
  * - a situação é calculada pela data e pela fase, e a gestora pode ajustá-la com motivo (o motivo vai para o relatório);
  * - vale para qualquer PCA carregado (o de 2026 já serve para a lista de não realizadas);
  * - o relatório sai em texto para copiar no SEI e em Excel.
- * Entrega 6b (migration 346): a compra da UASG que a gestora liga à contratação também conta. Com resultado no PNCP, a
+ * Entrega 6b (migration 347): a compra da UASG que a gestora liga à contratação também conta. Com resultado no PNCP, a
  * contratação está concluída; só publicada, está na fase externa. A compra sem ligação é o aviso da Q11.
  */
 

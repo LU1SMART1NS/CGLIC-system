@@ -251,6 +251,8 @@ export function prazoDoAviso(a: AvisoPedido, item: ItemCaep | null, hoje: string
       return 'aguardar a autorização do Exército';
     case 'empenharDeNovo':
       return 'anular a nota e empenhar de novo';
+    case 'empenhoDaAta':
+      return 'registrar o SEI da nota da ata';
     case 'semNota':
     default:
       return 'procurar a nota pelo contrato';

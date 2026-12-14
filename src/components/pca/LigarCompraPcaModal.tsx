@@ -13,7 +13,7 @@ const linhaInfo: React.CSSProperties = { display: 'flex', gap: '0.5rem', fontSiz
 const FORA = '__FORA__';
 
 /**
- * Uma compra da UASG (entrega 6b, migration 346): a gestora liga a compra a uma contratação do PCA, ou a marca como fora
+ * Uma compra da UASG (entrega 6b, migration 347): a gestora liga a compra a uma contratação do PCA, ou a marca como fora
  * do PCA com justificativa (exceções do art. 7º do Decreto 10.947/2022). A compra sem ligação é o aviso da Q11.
  */
 export const LigarCompraPcaModal: React.FC<{

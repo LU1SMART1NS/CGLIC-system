@@ -760,7 +760,7 @@ export async function buscarInstrumentosParaVincular(termo: string): Promise<Ins
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Entrega 6b (migration 346): compras da UASG lidas pelo servidor e a ligação da gestora ao PCA (Q11).
+// Entrega 6b (migration 347): compras da UASG lidas pelo servidor e a ligação da gestora ao PCA (Q11).
 
 export function linhaParaCompraDaUasg(r: any, ligacao: any | undefined): CompraDaUasg {
   return {

@@ -302,7 +302,7 @@ export function useBuscarInstrumentosParaVincular(termo: string) {
   });
 }
 
-/** Compras da UASG publicadas no ano do PCA, com a ligação da gestora (entrega 6b, migration 346). */
+/** Compras da UASG publicadas no ano do PCA, com a ligação da gestora (entrega 6b, migration 347). */
 export function usePcaComprasDaUasg(uasg: string, ano: number | null) {
   const { role } = useAuth();
   return useQuery<CompraDaUasg[], Error>({
