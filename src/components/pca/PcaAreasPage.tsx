@@ -14,8 +14,9 @@ import type { AreaDoPca } from '../../services/pcaService';
 import { sugerirUnidade } from '../../utils/pcaAreas';
 import { formatDataHoraBR } from '../../utils/format';
 import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
+import { QualidadeDasAreas } from './QualidadeDasAreas';
 
-type Segmento = 'SEM_UNIDADE' | 'LIGADAS' | 'TODAS';
+type Segmento = 'SEM_UNIDADE' | 'LIGADAS' | 'TODAS' | 'QUALIDADE';
 
 const fraco: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)' };
 
@@ -24,6 +25,7 @@ const fraco: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-mut
  * interna (Ajustes › Unidades Internas). Não cria unidade: só o de-para. Com a ligação, os DFDs e o Início
  * mostram a sigla, e a unidade ligada passa a "em uso" (só desativa). O gestor de PCA e o coordenador ligam; a
  * consulta lê. A sugestão aparece quando o nome bate com uma única unidade ativa.
+ * "Qualidade por ciclo" (entrega 6a): itens genéricos, devoluções e aceitos por área em cada PCA.
  */
 export const PcaAreasPage: React.FC = () => {
   const { role } = useAuth();
@@ -106,9 +108,11 @@ export const PcaAreasPage: React.FC = () => {
         segments={[
           { id: 'SEM_UNIDADE', label: 'Sem unidade', count: semUnidade.length, dot: semUnidade.length ? 'var(--color-warning-solid)' : undefined },
           { id: 'LIGADAS', label: 'Ligadas', count: areas.length - semUnidade.length },
-          { id: 'TODAS', label: 'Todas', count: areas.length }
+          { id: 'TODAS', label: 'Todas', count: areas.length },
+          { id: 'QUALIDADE', label: 'Qualidade por ciclo' }
         ]}
       />
+      {segmento === 'QUALIDADE' ? <QualidadeDasAreas /> : (
       <AdminListShell
         testId="pca-areas-lista"
         isLoading={areasQ.isLoading}
@@ -123,6 +127,7 @@ export const PcaAreasPage: React.FC = () => {
         <DataTable<AreaDoPca> testId="pca-areas-tabela" className="data-table-container--flush" data={lista}
           keyExtractor={(a) => a.areaPgc} columns={colunas} />
       </AdminListShell>
+      )}
     </PageContainer>
   );
 };
