@@ -25,8 +25,9 @@ import {
   Contact,
   ClipboardCheck,
   CalendarRange,
-  Search,
-  Upload
+  Upload,
+  CalendarClock,
+  Layers
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppRole } from '../types/rbac';
@@ -88,11 +89,13 @@ export interface NavItem {
  * - Vínculos: Contratos à ata · Empenhos ao contrato (citadas em fatura · sem contrato) · Empenhos aos itens (na ordem do caminho: ata → contrato → empenho → item)
  * - Emendas: Parlamentares (/emendas/parlamentares) · Emendas (/emendas/emendas) · Pedidos (/emendas/pedidos) · Itens
  *   (/emendas/itens: Por item · Por kit). Cada linha abre a tela 360 (Pedido, Parlamentar, Emenda), como na Carteira.
- * - PCA: DFDs (/pca/dfds: triagem e devolução; DFD 360) · Consulta DFD (/pca/consulta: em que contratação entrou cada item do DFD) · Cargas (/pca/cargas: importar o CSV do PGC)
- *   · Áreas (/pca/areas: área do PGC → unidade interna). O Painel do PCA fica no Início (/pca/inicio).
+ * - Planejamento (área 'pca', rotas /pca/*; logo depois do Início): DFDs (/pca/dfds: triagem e devolução; DFD 360) · Contratações (/pca/contratacoes: complexidade, calendário
+ *   e por mês) · Itens (/pca/itens: itens agrupados entre as áreas). A busca pelo número do DFD fica em DFDs (a antiga Consulta DFD;
+ *   /pca/consulta leva para lá). Cargas (/pca/cargas) e Áreas (/pca/areas) ficam em Ajustes, no grupo Planejamento. O
+ *   Painel do PCA fica no Início (/pca/inicio).
  * - Financeiro (última área antes de Ajustes): Empenhos (/empenhos) · Pagamentos (/pagamentos; a previsão do mês fica em /pagamentos/previsao)
- * - Ajustes (no pé do menu), em três grupos: Gestão (Modelos de Gestão · Regras de Alertas ·
- *   Feriados · Unidades Internas), Emendas (Beneficiários) e Acesso (Usuários e Servidores · Perfis e Permissões)
+ * - Ajustes (no pé do menu), em grupos: Gestão (Modelos de Gestão · Regras de Alertas ·
+ *   Feriados · Unidades Internas), Emendas (Beneficiários), Planejamento (Cargas · Áreas) e Acesso (Usuários e Servidores · Perfis e Permissões)
  */
 export const navigationConfig: NavItem[] = [
   {
@@ -199,7 +202,49 @@ export const navigationConfig: NavItem[] = [
         status: 'active',
         matchPrefixes: ['/pca/inicio'],
         allowedRoles: ['admin', 'leitor'],
-        group: 'PCA'
+        group: 'Planejamento'
+      }
+    ]
+  },
+  {
+    // Plano de Contratações Anual (migration 333; plano em docs/pca/plano-do-modulo.md): o gestor de PCA e o coordenador
+    // importam o CSV do PGC; a consulta lê. Abre nos DFDs (triagem, entrega 2). No menu se chama Planejamento e vem logo
+    // depois do Início (pedido de 14/12/2026); as rotas continuam /pca/*.
+    id: 'pca',
+    label: 'Planejamento',
+    icon: CalendarRange,
+    status: 'active',
+    entradaId: 'pca-dfds',
+    children: [
+      {
+        // Entrega 2 (migration 338): triagem dos DFDs e DFD 360 (/pca/dfds/<ano>/<número>).
+        id: 'pca-dfds',
+        label: 'DFDs',
+        icon: ListChecks,
+        route: '/pca/dfds',
+        status: 'active',
+        matchPrefixes: ['/pca/dfds'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // Entrega 3 (migration 340): consolidação — complexidade, calendário de contratação e por mês.
+        id: 'pca-contratacoes',
+        label: 'Contratações',
+        icon: CalendarClock,
+        route: '/pca/contratacoes',
+        status: 'active',
+        matchPrefixes: ['/pca/contratacoes'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // Entrega 3: itens agrupados entre as áreas (agregação e ata vigente).
+        id: 'pca-itens',
+        label: 'Itens',
+        icon: Layers,
+        route: '/pca/itens',
+        status: 'active',
+        matchPrefixes: ['/pca/itens'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
       }
     ]
   },
@@ -415,54 +460,6 @@ export const navigationConfig: NavItem[] = [
     ]
   },
   {
-    // Plano de Contratações Anual (migration 333; plano em docs/pca/plano-do-modulo.md): o gestor de PCA e o coordenador
-    // importam o CSV do PGC; a consulta lê. Abre nos DFDs (triagem, entrega 2).
-    id: 'pca',
-    label: 'PCA',
-    icon: CalendarRange,
-    status: 'active',
-    entradaId: 'pca-dfds',
-    children: [
-      {
-        // Entrega 2 (migration 338): triagem dos DFDs e DFD 360 (/pca/dfds/<ano>/<número>).
-        id: 'pca-dfds',
-        label: 'DFDs',
-        icon: ListChecks,
-        route: '/pca/dfds',
-        status: 'active',
-        matchPrefixes: ['/pca/dfds'],
-        allowedRoles: ['admin', 'gestor_pca', 'leitor']
-      },
-      {
-        id: 'pca-consulta',
-        label: 'Consulta DFD',
-        icon: Search,
-        route: '/pca/consulta',
-        status: 'active',
-        matchPrefixes: ['/pca/consulta'],
-        allowedRoles: ['admin', 'gestor_pca', 'leitor']
-      },
-      {
-        id: 'pca-cargas',
-        label: 'Cargas',
-        icon: Upload,
-        route: '/pca/cargas',
-        status: 'active',
-        matchPrefixes: ['/pca/cargas'],
-        allowedRoles: ['admin', 'gestor_pca', 'leitor']
-      },
-      {
-        id: 'pca-areas',
-        label: 'Áreas',
-        icon: Building,
-        route: '/pca/areas',
-        status: 'active',
-        matchPrefixes: ['/pca/areas'],
-        allowedRoles: ['admin', 'gestor_pca', 'leitor']
-      }
-    ]
-  },
-  {
     id: 'execucao-financeira',
     label: 'Financeiro',
     icon: Landmark,
@@ -593,6 +590,28 @@ export const navigationConfig: NavItem[] = [
         group: 'Emendas',
         matchPrefixes: ['/emendas/aspar'],
         allowedRoles: ['admin', 'gestor_emendas']
+      },
+      {
+        // Carga do CSV do PCA exportado do PGC: fonte de dados do Planejamento, fica em Ajustes (14/12/2026).
+        id: 'pca-cargas',
+        label: 'Cargas',
+        icon: Upload,
+        route: '/pca/cargas',
+        status: 'active',
+        group: 'Planejamento',
+        matchPrefixes: ['/pca/cargas'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // De-para da área do PGC para a unidade interna: cadastro do Planejamento, fica em Ajustes (14/12/2026).
+        id: 'pca-areas',
+        label: 'Áreas',
+        icon: Building,
+        route: '/pca/areas',
+        status: 'active',
+        group: 'Planejamento',
+        matchPrefixes: ['/pca/areas'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
       },
       {
         id: 'admin-usuarios',

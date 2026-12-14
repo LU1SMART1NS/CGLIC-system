@@ -85,20 +85,20 @@ As áreas requisitantes **não** usam o módulo na primeira versão. Elas contin
 
 ## 6. Telas
 
-Área nova **PCA** no menu, com abas (`src/config/navigation.ts`), e o Painel no Início:
+Área **Planejamento** no menu (id `pca`, rotas `/pca/*`), logo depois do Início, com as abas DFDs · Contratações · Itens; Cargas e Áreas ficam em Ajustes, no grupo Planejamento (decisão de 14/12/2026). O Painel fica no Início:
 
 | Aba | Rota | Para quê | Fase |
 |---|---|---|---|
-| Início › Painel | `/pca/inicio` | No padrão dos outros Inícios (faixa, 4 cartões, pendências): etapa do ciclo e próximo marco (manual, 5.2), idade da última carga, percentual de itens no PDM ou na classe, áreas sem unidade; trilho Só genéricos · Com genéricos · Sem contratação · Todos; a linha abre a Consulta DFD. Substitui a aba "Ciclo" | todas |
-| Consulta DFD | `/pca/consulta` | Escolher a área requisitante, informar número e ano do DFD (a UASG vem por último, 200331 por padrão) e ver, item por item, em que contratação cada um entrou: número, título e situação da contratação; itens ainda sem contratação aparecem como tal. Avisa quando o DFD foi dividido em mais de uma contratação | b, c, d |
+| Início › Painel | `/pca/inicio` | No padrão dos outros Inícios (faixa, 4 cartões, pendências): etapa do ciclo e próximo marco (manual, 5.2), idade da última carga, percentual de itens no PDM ou na classe, áreas sem unidade; trilho Só genéricos · Com genéricos · Sem contratação · Todos; a linha abre o DFD 360. Substitui a aba "Ciclo" | todas |
+| Abrir DFD (em DFDs) | `/pca/dfds` (`/pca/consulta` leva para lá) | Desde 14/12/2026, um campo na tela DFDs: número/ano do DFD, procurado em todos os PCAs carregados, abre o DFD 360, que mostra em que contratação entrou cada item. Antes era a tela Consulta DFD: escolher a área requisitante, informar número e ano do DFD (a UASG vem por último, 200331 por padrão) e ver, item por item, em que contratação cada um entrou: número, título e situação da contratação; itens ainda sem contratação aparecem como tal. Avisa quando o DFD foi dividido em mais de uma contratação | b, c, d |
 | DFDs | `/pca/dfds` | Fila de triagem. Trilho: Devolver · Atenção · Aptos · Todos. Filtros: área, regra, prioridade, valor. Linha abre o DFD 360 | a, b |
 | DFD 360 | `/pca/dfds/:ano/:numero` | Itens com o nível marcado; achados; botão "Gerar despacho" (texto do modelo do manual, para copiar e colar no PGC); "Marcar como devolvido no PGC"; histórico de alterações | a, b |
-| Itens | `/pca/itens` | Itens de todos os DFDs agrupados por item, PDM e classe, entre áreas: sugestão de agregação (Q9), ata vigente (Q8), valor fora da referência (Q10) | b |
-| Contratações | `/pca/contratacoes` | Contratações do PCA, com prioridade, complexidade, data pretendida e calendário de contratação; conferência do consolidado com o publicado | b, c, d |
+| Itens | `/pca/itens` | Itens de todos os DFDs agrupados pelo código, pelo PDM ou pela classe, entre áreas: o mesmo item em mais de uma contratação (sugestão de agregação), ata vigente com o mesmo código (Q8); valor fora da referência (Q10) fica para a entrega 6 | b |
+| Contratações | `/pca/contratacoes` | Contratações do PCA com as prioridades dos DFDs (como vêm do PGC), a complexidade e o prazo de ETP+TR (calendário de contratação) gravados pela gestora com sugestão; trilho A definir · Com aviso · Definidas · Todas · Por mês; quadro do calendário para copiar; conferência do consolidado com o publicado (entrega 4) | b, c, d |
 | Execução | `/pca/execucao` | Andamento de cada contratação; risco de não conclusão; contratações fora do PCA (Q11); "Gerar relatório de riscos" (art. 19) para julho, setembro e novembro | d |
-| Áreas | `/pca/areas` | Entrega 1: de-para da área do PGC para a unidade interna, com sugestão pelo nome. Entrega 6: qualidade por área ao longo dos ciclos (percentual de itens genéricos, devoluções, inclusões fora do prazo) | a, d |
+| Áreas (em Ajustes) | `/pca/areas` | Entrega 1: de-para da área do PGC para a unidade interna, com sugestão pelo nome. Entrega 6: qualidade por área ao longo dos ciclos (percentual de itens genéricos, devoluções, inclusões fora do prazo) | a, d |
 
-**Consulta DFD.** A pessoa busca pela área requisitante e pelo número/ano do DFD. No banco, a chave é UASG + número/ano do DFD, que é como o PGC numera: o número é único na UASG, e a área só confirma. O ano do DFD pode ser diferente do ano do PCA (o DFD 102/2026 está no PCA 2027), então a tela procura em todos os PCAs carregados. A resposta vem do CSV, que traz o número da contratação de cada item. Os dados abertos só trazem o título da contratação; servem de reserva enquanto não houver carga. No PCA 2027, 10 dos 129 DFDs foram divididos em mais de uma contratação.
+**Abrir DFD (antiga Consulta DFD).** A pessoa busca pela área requisitante e pelo número/ano do DFD. No banco, a chave é UASG + número/ano do DFD, que é como o PGC numera: o número é único na UASG, e a área só confirma. O ano do DFD pode ser diferente do ano do PCA (o DFD 102/2026 está no PCA 2027), então a tela procura em todos os PCAs carregados. A resposta vem do CSV, que traz o número da contratação de cada item. Os dados abertos só trazem o título da contratação; servem de reserva enquanto não houver carga. No PCA 2027, 10 dos 129 DFDs foram divididos em mais de uma contratação.
 
 **Despacho.** É montado por função pura (`textoDoDespacho`, em `src/utils`) com os achados abertos do DFD, no texto do modelo do manual (seção 9.2), e é copiado com `copiar()` (`src/utils/copiarQuadro.ts`, o mesmo dos quadros das emendas) para o "Devolver" do PGC. O relatório do art. 19 sai pelo mesmo caminho, com Excel opcional (`excelSimples`). Quando a responsável marca o DFD como devolvido, o módulo espera o reenvio. O reenvio é reconhecido numa carga seguinte, pela mudança dos itens, e os achados resolvidos se fecham sozinhos.
 
@@ -150,7 +150,7 @@ Cada entrega é uma PR para a `main`, com migration, RPC, telas e testes. As dat
 | 1b | Código do item nas atas | `itens_ata.codigo_item` e `tipo_item` gravados pela sincronização de atas (migration 334; corrige também o código falso no Item 360); pré-requisito da Q8 | antes da entrega 2 |
 | 2 | Triagem e devolução | detector Q1–Q3, Q8 e Q9 (Q4 foi para a entrega 4; Q7 para a 3, na 2b); abas DFDs e DFD 360; despacho; controle de devolvidos e reenviados; aceito com motivo em `avisos_resolvidos` (migration 338) | antes de 1/3/2027 (início da análise) |
 | 2b | Ajustes da triagem | Q7 fora da triagem; Q8 só pelo código e vigente no ano do PCA; contratos ao lado das atas, com link; filtro por área (migration 339) | antes da entrega 3 |
-| 3 | Consolidação | aba Itens; aba Contratações com prioridade, complexidade e calendário de contratação; contratações a concluir por mês (a antiga Q7) | antes de 2/4/2027 (início da consolidação) |
+| 3 | Consolidação | aba Itens; aba Contratações com complexidade e calendário de contratação (prazo de ETP+TR), gravados com sugestão; contratações a concluir por mês (a antiga Q7), lado a lado com o pedido das áreas (migration 340). A prioridade da contratação terá método próprio, em outra entrega | antes de 2/4/2027 (início da consolidação) |
 | 4 | Publicado e alterações | recurso `pca_publicado` na `sincronizar-fontes` (endpoints 1 e 3); conferência consolidado × publicado; histórico de alterações do PCA em execução | antes de 15/5/2027 (aprovação) |
 | 5 | Execução e relatório de riscos | aba Execução; situação de cada contratação do PCA 2027; relatório do art. 19; não realizadas para o PCA seguinte | antes de julho/2027 (primeiro relatório) |
 | 6 | Fora do PCA e áreas | Q10, Q11 (se a lacuna 7 for resolvida); aba Áreas | segundo semestre/2027 |
@@ -160,6 +160,13 @@ Decidido em 10/12/2026: a consolidação (entrega 3) vem antes do PCA publicado 
 **Andamento da entrega 1 (10/12/2026):** feitos o perfil Gestor de PCA, as tabelas, a importação do CSV com prévia, a Consulta DFD, o de-para de áreas e o Início do PCA (migration 333; área PCA com Consulta DFD, Cargas e Áreas; Painel no Início). O CSV do PCA 2027 da UASG 200331 (758 itens, 129 DFDs, 112 contratações) é a base de testes: uma amostra de 18 linhas está em `src/utils/__tests__/fixtures/`. Falta a carga do PCA 2026 como histórico, feita pela tela depois da migration aplicada. A migration ainda não foi aplicada no banco real.
 
 **Andamento da entrega 1b (10/12/2026):** migration 334 (`itens_ata.codigo_item` e `tipo_item`), gravação na sincronização das atas e leitura nas telas; o Item 360 mostra o código como CATMAT ou CATSER, e não mais o número do item. As colunas se completam na releitura semanal dos itens (ou na releitura forçada da sincronização); a Edge Function `sincronizar-fontes` precisa ser publicada de novo.
+
+**Andamento da entrega 3 (14/12/2026):** migration 340 (`pca_contratacao_planejamento` e `gravar_planejamento_pca`, por `pca.manage`, em lote), abas Contratações e Itens. Decisões de 14/12/2026:
+- **Complexidade:** a gestora grava, com sugestão (`src/utils/pcaConsolidacao.ts`): obra ou engenharia é alta; até o limite da dispensa de pequeno valor (art. 75, II, `limitesLei14133.ts`) é baixa; serviço, TIC, locação e bens são média, com o motivo dizendo quando seria alta (dedicação exclusiva de mão de obra, TIC não padronizada). O PGC não traz esses dois dados.
+- **Calendário:** a gestora grava o prazo para a área mandar o ETP e o TR à CGLIC (Decreto 10.947, art. 11, III). Sugestão: a data de início do processo no PGC; na alta complexidade, até 30/6 do ano do PCA (Portaria 405, art. 13). Avisos: alta com prazo depois de 30/6; prazo depois da conclusão no PGC; PGC com outra data de início (ajustar lá). "Aplicar sugestões" grava as que estão a definir, sem mexer no que já foi gravado. "Copiar calendário" gera a tabela para divulgar às áreas.
+- **Prioridade da contratação:** não é calculada. A CGLIC vai apresentar um método próprio; até lá, a tela mostra a prioridade de cada DFD como vem do PGC e avisa quando os DFDs da contratação têm prioridades diferentes.
+- **Por mês:** lado a lado, os DFDs pela data de conclusão pedida pelas áreas, as contratações pela conclusão no PGC (com o valor) e os prazos de ETP+TR gravados. Datas fora do ano do PCA vão para "Antes do ano" e "Depois do ano".
+- O planejamento fica em tabela própria, sem chave estrangeira para `pca_contratacoes`: a carga do CSV não o apaga. A tela só mostra o das contratações presentes no PCA.
 
 **Correções da auditoria de 10/12/2026** (antes de aplicar a migration):
 - número da migration: 331 → 333 (a main já tinha 331 e 332);
@@ -205,3 +212,10 @@ Tomadas em 10/12/2026:
 
 6. A entrega 0 (saber se o CSV exportado durante o ciclo traz os DFDs enviados e ainda não aprovados) fica para o ciclo do PCA 2028, em 2027, quando houver DFDs enviados para testar. Até lá, a fase de elaboração não conta com esse CSV.
 7. (Auditoria, 10/12/2026) A aba Ciclo vira o Início do gestor de PCA; o mapa de áreas é um de-para para `internal_departments`; achados sem tabela própria (aceito com motivo em `avisos_resolvidos`); publicado em tabela própria; execução calculada do vínculo; Q8 depois de gravar o código do item nas atas.
+
+Tomadas em 14/12/2026 (entrega 3):
+
+8. Complexidade e prazo de ETP+TR gravados pela gestora de PCA, com sugestão do sistema; o PGC continua oficial.
+9. A prioridade da contratação terá método próprio da CGLIC, apresentado depois; até lá só a prioridade dos DFDs.
+10. "Por mês" põe lado a lado o que as áreas pediram e o que o PGC e o calendário preveem.
+11. Menu (14/12/2026): a área se chama **Planejamento** e vem logo depois do Início; abas DFDs · Contratações · Itens. A Consulta DFD virou o "Abrir DFD" dentro de DFDs (o DFD 360 já mostra a contratação de cada item); Cargas e Áreas foram para Ajustes, no grupo Planejamento.

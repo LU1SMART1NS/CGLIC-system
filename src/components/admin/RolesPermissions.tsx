@@ -56,7 +56,7 @@ export const PROFILE_DEFINITIONS: ProfileDefinition[] = [
       { label: 'Execução financeira', description: 'Gestão completa de pagamentos e empenhos, inclusive excluir ciclos de pagamento' },
       { label: 'Alocações', description: 'Gestão completa' },
       { label: 'Emendas', description: 'Gestão completa, com o contato da assessoria dos parlamentares' },
-      { label: 'PCA', description: 'Gestão completa: importa o PCA exportado do PGC' },
+      { label: 'Planejamento', description: 'Gestão completa do PCA: importa o CSV do PGC, faz a triagem e grava o planejamento' },
       { label: 'Unidades internas e grupos das UASGs', description: 'Gestão' },
       { label: 'Modelos de gestão, alertas e feriados', description: 'Gestão' },
       { label: 'Usuários e servidores', description: 'Gestão' },
@@ -127,7 +127,7 @@ export const PROFILE_DEFINITIONS: ProfileDefinition[] = [
     description: 'Responsável pelo Setor de Contratações da CGLIC: acompanha o Plano de Contratações Anual elaborado no PGC.',
     icon: CalendarRange,
     areas: [
-      { label: 'PCA', description: 'Importa o CSV do PCA exportado do PGC e consulta, por DFD, em que contratação entrou cada item' }
+      { label: 'Planejamento', description: 'PCA: importa o CSV do PGC, faz a triagem dos DFDs e grava a complexidade e o calendário das contratações' }
     ],
     scope: 'PCAs das UASGs da CGLIC'
   },
@@ -142,7 +142,7 @@ export const PROFILE_DEFINITIONS: ProfileDefinition[] = [
       { label: 'Contratos', description: 'Consulta' },
       { label: 'Execução financeira', description: 'Consulta de pagamentos e empenhos' },
       { label: 'Emendas', description: 'Consulta, sem o contato da assessoria dos parlamentares' },
-      { label: 'PCA', description: 'Consulta DFD e cargas, sem importar' },
+      { label: 'Planejamento', description: 'DFDs, contratações, itens e cargas do PCA, sem importar nem gravar' },
       { label: 'Unidades internas, grupos das UASGs e beneficiários', description: 'Consulta' }
     ],
     scope: 'Todas as atas e todos os contratos, somente leitura; sem as filas de trabalho (Distribuição, Vínculos e Alocação)'

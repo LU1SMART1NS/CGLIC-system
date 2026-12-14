@@ -82,7 +82,7 @@ export const PcaDfd360Page: React.FC = () => {
   if (t.carregando) return <Instrument360Page><InstrumentPageState kind="loading" title="Carregando o DFD" /></Instrument360Page>;
   if (t.erro) return <Instrument360Page><InstrumentPageState kind="error" title="Não foi possível carregar o DFD" message={mensagemDaLeitura(t.erro)} onRetry={() => void t.recarregar()} backLabel={back.label} onBack={back.back} /></Instrument360Page>;
   const d = t.triagem.find((x) => x.dfd.numeroDfd === numeroDfd);
-  if (!d) return <Instrument360Page><InstrumentPageState kind="notFound" title={`DFD ${numeroDfd} não encontrado`} message={`O DFD não está no PCA ${t.ano ?? ''} carregado da UASG ${uasg}. Confira o número ou importe o CSV mais recente em PCA › Cargas.`} backLabel={back.label} onBack={back.back} /></Instrument360Page>;
+  if (!d) return <Instrument360Page><InstrumentPageState kind="notFound" title={`DFD ${numeroDfd} não encontrado`} message={`O DFD não está no PCA ${t.ano ?? ''} carregado da UASG ${uasg}. Confira o número ou importe o CSV mais recente em Ajustes › Cargas.`} backLabel={back.label} onBack={back.back} /></Instrument360Page>;
 
   const devolver = d.abertos.filter((a) => a.gravidade === 'DEVOLVER').length;
   const alertas = d.abertos.length - devolver;

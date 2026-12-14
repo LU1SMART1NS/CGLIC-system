@@ -10,6 +10,7 @@ import type { AtaDoItemPca } from '../../../utils/pcaDetector';
 vi.mock('../../../hooks/usePcaTriagem', () => ({ usePcaTriagem: vi.fn() }));
 vi.mock('../../../hooks/usePca', () => ({
   podeImportarPca: (r: string) => r === 'admin' || r === 'gestor_pca',
+  usePcaDfdsDaUasg: vi.fn(() => ({ data: [], isLoading: false })),
   useDesfazerDevolucaoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useRegistrarDevolucaoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   usePcaAlteracoesDoDfd: vi.fn(() => ({ data: [], isError: false, refetch: vi.fn() }))
@@ -84,11 +85,12 @@ const render = (url: string) => renderToStaticMarkup(
   </MemoryRouter>
 );
 
-describe('PCA › DFDs (triagem)', () => {
+describe('Planejamento › DFDs (triagem)', () => {
   it('abre em "Devolver" com o DFD de itens genéricos; trilho conta as situações', () => {
     vi.mocked(usePcaTriagem).mockReturnValue(estado(triagem()) as never);
     const html = render('/pca/dfds');
     expect(html).toContain('Triagem dos DFDs do PCA 2027');
+    expect(html).toContain('data-testid="pca-abrir-dfd"'); // a busca pelo número (antiga Consulta DFD)
     expect(html).toContain('1/2026');
     expect(html).not.toContain('>2/2026<'); // apto: fica na aba Aptos
     expect(html).toMatch(/Devolver[\s\S]*?1[\s\S]*?Devolvidos/);
@@ -129,7 +131,7 @@ describe('PCA › DFDs (triagem)', () => {
   });
 });
 
-describe('PCA › DFD 360', () => {
+describe('Planejamento › DFD 360', () => {
   it('gestor de PCA: achados com "Aceitar com motivo", "Gerar despacho" e a situação', () => {
     vi.mocked(usePcaTriagem).mockReturnValue(estado(triagem()) as never);
     const html = render('/pca/dfds/2026/1?uasg=200331');
