@@ -828,7 +828,7 @@ export async function pedirLeituraPcaCompras(): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Entrega 6c (migration 347): preço do mesmo item no PCA de outros órgãos (Q10).
+// Entrega 6c (migration 348): preço do mesmo item no PCA de outros órgãos (Q10).
 
 export function linhaParaPrecoDeReferencia(r: any): PrecoDeReferencia {
   return {

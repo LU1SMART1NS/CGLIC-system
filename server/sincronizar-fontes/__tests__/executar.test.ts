@@ -396,7 +396,7 @@ describe('medição das emendas do Portal', () => {
     expect(d.testarPrazoTr).toHaveBeenCalledTimes(1);
   });
 
-  it('pca_precos vale para todas as carteiras e lê os preços de referência (migration 347)', async () => {
+  it('pca_precos vale para todas as carteiras e lê os preços de referência (migration 348)', async () => {
     const d = deps();
     expect(validarPedido({ recurso: 'pca_precos' })).toMatchObject({ ok: true, pedido: { recurso: 'pca_precos' } });
     await executarPedido({ recurso: 'pca_precos', forcar: true, dry: false }, d);

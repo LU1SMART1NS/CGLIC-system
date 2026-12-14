@@ -1,5 +1,5 @@
 -- ==============================================================================
--- REGRESSÃO — 20261214000347_pca_preco_de_referencia.sql
+-- REGRESSÃO — 20261214000348_pca_preco_de_referencia.sql
 -- Garante que:
 --   1) a fila (classes_para_precos_pca) traz só as classes dos itens com código das UASGs pedidas, com os códigos, e
 --      some com a classe lida há menos de 7 dias;

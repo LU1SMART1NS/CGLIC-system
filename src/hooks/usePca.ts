@@ -325,7 +325,7 @@ export function usePedirLeituraPcaCompras() {
   return useMutation({ mutationFn: pedirLeituraPcaCompras });
 }
 
-/** Preço do mesmo item no PCA de outros órgãos (entrega 6c, migration 347): Q10 e a coluna Referência. */
+/** Preço do mesmo item no PCA de outros órgãos (entrega 6c, migration 348): Q10 e a coluna Referência. */
 export function usePcaPrecosDeReferencia(anoPca: number | null) {
   const { role } = useAuth();
   return useQuery<PrecoDeReferencia[], Error>({

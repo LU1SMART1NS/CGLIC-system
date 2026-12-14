@@ -1,5 +1,5 @@
 /**
- * Preço de referência do PCA para a Q10 (recurso 'pca_precos', UASG 000000, migration 347; plano do módulo, entrega 6c).
+ * Preço de referência do PCA para a Q10 (recurso 'pca_precos', UASG 000000, migration 348; plano do módulo, entrega 6c).
  *
  * Para cada classe dos itens com código das UASGs da CGLIC no PCA do ano corrente e do seguinte, o servidor lê nos dados
  * abertos (/modulo-pgc/2_consultarPgcDetalheCatalogo) os itens da mesma classe no PCA de todos os órgãos, tira as linhas

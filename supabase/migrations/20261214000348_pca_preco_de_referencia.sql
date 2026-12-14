@@ -1,4 +1,4 @@
--- 347 — PCA, entrega 6c: valor fora da referência (Q10; docs/pca/plano-do-modulo.md, seção 8).
+-- 348 — PCA, entrega 6c: valor fora da referência (Q10; docs/pca/plano-do-modulo.md, seção 8).
 --
 -- Decisão de 14/12/2026: mostrar, por item do PCA com código do catálogo, a mediana do valor unitário do mesmo item no PCA
 -- de outros órgãos (endpoint 2 do PGC, /modulo-pgc/2_consultarPgcDetalheCatalogo, consultado por classe) e virar achado
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS public.pca_precos_referencia (
 CREATE INDEX IF NOT EXISTS ix_pca_precos_classe ON public.pca_precos_referencia (ano_pca, classificacao, codigo_classe);
 COMMENT ON TABLE public.pca_precos_referencia IS
   'Valor unitário do mesmo item no PCA de outros órgãos (fora das UASGs da CGLIC), pela consulta 2 do PGC por classe: '
-  'mediana, mínimo, máximo e número de UASGs. Grava só gravar_pca_precos (servidor, recurso pca_precos). Migration 347.';
+  'mediana, mínimo, máximo e número de UASGs. Grava só gravar_pca_precos (servidor, recurso pca_precos). Migration 348.';
 
 CREATE TABLE IF NOT EXISTS public.pca_precos_classes (
   ano_pca           INTEGER        NOT NULL,
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS public.pca_precos_classes (
 );
 COMMENT ON TABLE public.pca_precos_classes IS
   'Quando cada classe foi lida na consulta 2 do PGC (fila do recurso pca_precos). completo = false: a classe passou do '
-  'limite de páginas e a mediana saiu das primeiras linhas. Migration 347.';
+  'limite de páginas e a mediana saiu das primeiras linhas. Migration 348.';
 
 DO $$
 DECLARE v_tabela TEXT;
@@ -141,7 +141,7 @@ $$;
 REVOKE ALL ON FUNCTION public.gravar_pca_precos(JSONB) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.gravar_pca_precos(JSONB) TO service_role;
 COMMENT ON FUNCTION public.gravar_pca_precos(JSONB) IS
-  'Troca os preços de referência de uma classe lida pelo servidor (recurso pca_precos, migration 347). Só service_role.';
+  'Troca os preços de referência de uma classe lida pelo servidor (recurso pca_precos, migration 348). Só service_role.';
 
 -- A cada 2 horas: a execução lê as classes vencidas (mais de 7 dias) que couberem; sem classe vencida, não consulta a fonte.
 DO $$

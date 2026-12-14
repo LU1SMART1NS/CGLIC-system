@@ -70,7 +70,7 @@ export interface AtaDoItemPca {
   vigenciaFim?: string | null;
 }
 
-/** Preço do mesmo item no PCA de outros órgãos (pca_precos_referencia, migration 347). */
+/** Preço do mesmo item no PCA de outros órgãos (pca_precos_referencia, migration 348). */
 export interface PrecoDeReferencia {
   anoPca: number;
   classificacao: ClassificacaoDoItem;
