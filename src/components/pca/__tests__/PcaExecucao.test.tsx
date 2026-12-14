@@ -16,13 +16,21 @@ vi.mock('../../../hooks/usePca', () => ({
   useAjustarExecucaoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useVincularContratacaoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useDesvincularContratacaoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
-  useBuscarInstrumentosParaVincular: vi.fn(() => consulta([]))
+  useBuscarInstrumentosParaVincular: vi.fn(() => consulta([])),
+  usePcaComprasDaUasg: vi.fn(() => ({ ...consulta([]), isSuccess: true })),
+  usePedirLeituraPcaCompras: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useLigarCompraPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false }))
+}));
+vi.mock('../../../design-system/components/Modal', () => ({
+  Modal: ({ title, children, footer }: { title: string; children: React.ReactNode; footer?: React.ReactNode }) => <div><h2>{title}</h2>{children}{footer}</div>
 }));
 vi.mock('../../../hooks/useDetailOrigin', () => ({ useNavigateWithOrigin: () => vi.fn() }));
 vi.mock('../../../context/AuthContext', () => ({ useAuth: vi.fn(() => ({ role: 'gestor_pca' })) }));
 vi.mock('../../../utils/fiscalizacao', () => ({ hojeEmBrasilia: () => '2026-12-14' }));
 import { usePcaConsolidacao } from '../../../hooks/usePcaConsolidacao';
-import { usePcaExecucaoGravada } from '../../../hooks/usePca';
+import { usePcaComprasDaUasg, usePcaExecucaoGravada } from '../../../hooks/usePca';
+import { LigarCompraPcaModal } from '../LigarCompraPcaModal';
+import type { CompraDaUasg } from '../../../utils/pcaExecucao';
 import { PcaExecucaoPage } from '../PcaExecucaoPage';
 
 const item = (contratacao: string, valorTotal: number): ItemDoDfd => ({
@@ -87,5 +95,40 @@ describe('Planejamento › Execução', () => {
     expect(p.linhas[0][titulos.indexOf('Situação')]).toBe('Vencida');
     expect(p.linhas[0][titulos.indexOf('No PCA seguinte')]).toBe('PCA 2027 não carregado');
     expect(p.linhas[2][titulos.indexOf('Situação')]).toBe('Concluída');
+  });
+
+  const compra = (id: string, extra: Partial<CompraDaUasg> = {}): CompraDaUasg => ({
+    idCompra: id, uasg: '200331', ano: 2026, numeroCompra: '90012', anoCompra: 2026, modalidade: 'Pregão - Eletrônico', amparoLegal: null,
+    processo: '08020.000001/2026-01', objeto: 'Canetas azuis', srp: true, valorEstimado: 1000, valorHomologado: null, existeResultado: true,
+    situacao: 'Divulgada no PNCP', publicadaEm: '2026-05-10', excluida: false, ligacao: null, ...extra
+  });
+
+  it('compras (entrega 6b): a ligada com resultado conclui a contratação; a aba conta as sem ligação', () => {
+    vi.mocked(usePcaConsolidacao).mockReturnValue(estado() as never);
+    vi.mocked(usePcaExecucaoGravada).mockReturnValue({ ajustes: consulta([]), vinculos: consulta([]) } as never);
+    vi.mocked(usePcaComprasDaUasg).mockReturnValue({ ...consulta([
+      compra('ligada', { ligacao: { numeroContratacao: '1/2026', foraDoPca: false, justificativa: null, definidoPorNome: 'G', definidoEm: '2026-12-14T12:00:00Z' } }),
+      compra('solta1'), compra('solta2'), compra('apagada', { excluida: true })
+    ]), isSuccess: true } as never);
+    const html = render(<PcaExecucaoPage />);
+    expect(html).toContain('2 concluídas, 0 em dia, 1 em risco');
+    expect(html).toMatch(/Compras sem ligação.*?>2</s);
+  });
+
+  it('janela da compra: escolhe a contratação ou "Fora do PCA"; a consulta só lê', () => {
+    const e = estado();
+    const exec = montarExecucao(e.linhas, [], [], [], [], '2026-12-14');
+    const k = compra('solta', { amparoLegal: 'Lei 14.133/2021, Art. 75, VIII' });
+    const html = renderToStaticMarkup(<LigarCompraPcaModal compra={k} contratacoes={exec} anoPca={2026} podeGravar onClose={vi.fn()} />);
+    expect(html).toContain('Pregão - Eletrônico nº 90012/2026');
+    expect(html).toContain('Contratação do PCA 2026');
+    expect(html).toContain('1/2026 · Título 1/2026');
+    expect(html).toContain('Fora do PCA (com justificativa)');
+    expect(html).toContain('Art. 75, VIII');
+    const leitura = renderToStaticMarkup(<LigarCompraPcaModal compra={{ ...k, ligacao: { numeroContratacao: null, foraDoPca: true, justificativa: 'Emergência', definidoPorNome: 'G', definidoEm: '2026-12-14T12:00:00Z' } }}
+      contratacoes={exec} anoPca={2026} podeGravar={false} onClose={vi.fn()} />);
+    expect(leitura).not.toContain('pca-compra-contratacao');
+    expect(leitura).toContain('Marcada como fora do PCA');
+    expect(leitura).toContain('Emergência');
   });
 });

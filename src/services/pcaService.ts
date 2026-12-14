@@ -6,7 +6,7 @@ import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
 import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
 import type { ComplexidadePca, ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
 import type { AlteracaoDoPublicado, ItemPublicado, LeituraDoPublicadoPca } from '../utils/pcaPublicado';
-import type { AjusteDaExecucao, SituacaoAjustavel, VinculoDaContratacao } from '../utils/pcaExecucao';
+import type { AjusteDaExecucao, CompraDaUasg, SituacaoAjustavel, VinculoDaContratacao } from '../utils/pcaExecucao';
 
 /**
  * PCA (migration 333): carga do CSV exportado do PGC e leitura dos DFDs. O PCA nasce no PGC; aqui só se lê.
@@ -757,4 +757,72 @@ export async function buscarInstrumentosParaVincular(termo: string): Promise<Ins
       fornecedor: c.fornecedorNome ?? null, vigenciaFim: c.data_vigencia_fim ? String(c.data_vigencia_fim).slice(0, 10) : null
     }))
   ];
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Entrega 6b (migration 347): compras da UASG lidas pelo servidor e a ligação da gestora ao PCA (Q11).
+
+export function linhaParaCompraDaUasg(r: any, ligacao: any | undefined): CompraDaUasg {
+  return {
+    idCompra: String(r.id_compra),
+    uasg: String(r.uasg),
+    ano: Number(r.ano),
+    numeroCompra: r.numero_compra ?? null,
+    anoCompra: numeroOuNulo(r.ano_compra),
+    modalidade: r.modalidade ?? null,
+    amparoLegal: r.amparo_legal ?? null,
+    processo: r.processo ?? null,
+    objeto: r.objeto ?? null,
+    srp: typeof r.srp === 'boolean' ? r.srp : null,
+    valorEstimado: numeroOuNulo(r.valor_estimado),
+    valorHomologado: numeroOuNulo(r.valor_homologado),
+    existeResultado: typeof r.existe_resultado === 'boolean' ? r.existe_resultado : null,
+    situacao: r.situacao ?? null,
+    publicadaEm: r.publicada_em ?? null,
+    excluida: r.excluida === true,
+    ligacao: ligacao
+      ? {
+          numeroContratacao: ligacao.numero_contratacao ?? null,
+          foraDoPca: ligacao.fora_do_pca === true,
+          justificativa: ligacao.justificativa ?? null,
+          definidoPorNome: ligacao.definido_por_nome ?? null,
+          definidoEm: String(ligacao.definido_em)
+        }
+      : null
+  };
+}
+
+/** Compras da UASG publicadas no ano, com a ligação (duas leituras pequenas: dezenas de compras por ano). */
+export async function listarComprasDaUasg(uasg: string, ano: number): Promise<CompraDaUasg[]> {
+  const [compras, ligacoes] = await Promise.all([
+    cliente()
+      .from('pca_compras')
+      .select('id_compra, uasg, ano, numero_compra, ano_compra, modalidade, amparo_legal, processo, objeto, srp, valor_estimado, valor_homologado, existe_resultado, situacao, publicada_em, excluida')
+      .eq('uasg', uasg)
+      .eq('ano', ano)
+      .order('publicada_em', { ascending: false })
+      .limit(5000),
+    cliente()
+      .from('pca_compra_vinculos')
+      .select('id_compra, numero_contratacao, fora_do_pca, justificativa, definido_por_nome, definido_em')
+      .limit(5000)
+  ]);
+  if (compras.error) throw mapPostgresErrorToAppError(compras.error);
+  if (ligacoes.error) throw mapPostgresErrorToAppError(ligacoes.error);
+  const porId = new Map((ligacoes.data ?? []).map((l: any) => [String(l.id_compra), l]));
+  return (compras.data ?? []).map((r: any) => linhaParaCompraDaUasg(r, porId.get(String(r.id_compra))));
+}
+
+/** Liga a compra a uma contratação (numero), ou a marca como fora do PCA (fora + justificativa); sem os dois, desfaz. */
+export async function ligarCompraPca(input: { idCompra: string; uasg: string; numero: string | null; fora: boolean; justificativa: string | null }): Promise<void> {
+  const { error } = await cliente().rpc('ligar_compra_pca', {
+    p_id_compra: input.idCompra, p_uasg_pca: input.uasg, p_numero: input.numero, p_fora: input.fora, p_justificativa: input.justificativa
+  });
+  if (error) throw mapPostgresErrorToAppError(error);
+}
+
+export async function pedirLeituraPcaCompras(): Promise<boolean> {
+  const { data, error } = await cliente().rpc('pedir_leitura_pca_compras');
+  if (error) throw mapPostgresErrorToAppError(error);
+  return data === true;
 }

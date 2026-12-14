@@ -4,7 +4,7 @@ import { ActionButton } from '../../design-system/components/ActionButton';
 import { AppTextarea } from '../../design-system';
 import { useToast } from '../../design-system/components/Toast';
 import { copiar } from '../../utils/copiarQuadro';
-import { textoDoRelatorioDeRiscos, type ContratacaoNaExecucao } from '../../utils/pcaExecucao';
+import { textoDoRelatorioDeRiscos, type CompraDaUasg, type ContratacaoNaExecucao } from '../../utils/pcaExecucao';
 import { baixarArquivo, gerarExcel } from '../../services/excelSimples';
 import { planilhaDaExecucaoPca } from '../../services/pcaExecucaoExcel';
 import { fraco } from './pcaTriagem';
@@ -20,10 +20,12 @@ export const RelatorioRiscosPcaModal: React.FC<{
   posicaoPgc: string | null;
   linhas: ContratacaoNaExecucao[];
   pcaSeguinteCarregado: boolean;
+  /** Compras da UASG no ano (entrega 6b): as fora do PCA e as sem ligação entram no texto. */
+  compras?: CompraDaUasg[];
   onClose: () => void;
-}> = ({ ano, uasg, hoje, posicaoPgc, linhas, pcaSeguinteCarregado, onClose }) => {
+}> = ({ ano, uasg, hoje, posicaoPgc, linhas, pcaSeguinteCarregado, compras, onClose }) => {
   const toast = useToast();
-  const [texto, setTexto] = useState(() => textoDoRelatorioDeRiscos({ ano, uasg, hoje, posicaoPgc, linhas, pcaSeguinteCarregado }));
+  const [texto, setTexto] = useState(() => textoDoRelatorioDeRiscos({ ano, uasg, hoje, posicaoPgc, linhas, pcaSeguinteCarregado, compras }));
   const [gerando, setGerando] = useState(false);
 
   const copiarTexto = async () => {

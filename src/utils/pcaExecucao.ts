@@ -8,6 +8,8 @@ import { dataBR } from './pcaDetector';
  * - a situação é calculada pela data e pela fase, e a gestora pode ajustá-la com motivo (o motivo vai para o relatório);
  * - vale para qualquer PCA carregado (o de 2026 já serve para a lista de não realizadas);
  * - o relatório sai em texto para copiar no SEI e em Excel.
+ * Entrega 6b (migration 347): a compra da UASG que a gestora liga à contratação também conta. Com resultado no PNCP, a
+ * contratação está concluída; só publicada, está na fase externa. A compra sem ligação é o aviso da Q11.
  */
 
 /** Fase da contratação no PGC, agrupada a partir da "situação da execução" do CSV. */
@@ -63,6 +65,44 @@ export interface VinculoDaContratacao {
   vinculadoEm: string;
 }
 
+/** Compra publicada pela UASG (pca_compras), com a ligação da gestora (pca_compra_vinculos). */
+export interface CompraDaUasg {
+  idCompra: string;
+  uasg: string;
+  /** Ano da publicação no PNCP. */
+  ano: number;
+  numeroCompra: string | null;
+  anoCompra: number | null;
+  modalidade: string | null;
+  amparoLegal: string | null;
+  processo: string | null;
+  objeto: string | null;
+  srp: boolean | null;
+  valorEstimado: number | null;
+  valorHomologado: number | null;
+  existeResultado: boolean | null;
+  situacao: string | null;
+  publicadaEm: string | null;
+  excluida: boolean;
+  ligacao: {
+    numeroContratacao: string | null;
+    foraDoPca: boolean;
+    justificativa: string | null;
+    definidoPorNome: string | null;
+    definidoEm: string;
+  } | null;
+}
+
+export type SituacaoDaCompra = 'SEM_LIGACAO' | 'LIGADA' | 'FORA_DO_PCA';
+export const situacaoDaCompra = (c: CompraDaUasg): SituacaoDaCompra =>
+  !c.ligacao ? 'SEM_LIGACAO' : c.ligacao.foraDoPca ? 'FORA_DO_PCA' : 'LIGADA';
+
+/** "Pregão - Eletrônico nº 90012/2026". */
+export function rotuloDaCompra(c: Pick<CompraDaUasg, 'modalidade' | 'numeroCompra' | 'anoCompra' | 'idCompra'>): string {
+  const numero = c.numeroCompra ? `${c.numeroCompra}${c.anoCompra ? `/${c.anoCompra}` : ''}` : c.idCompra;
+  return `${c.modalidade ?? 'Compra'} nº ${numero}`;
+}
+
 export interface ContratacaoNaExecucao {
   linha: ContratacaoNaConsolidacao;
   fase: FaseNoPgc;
@@ -76,6 +116,8 @@ export interface ContratacaoNaExecucao {
   /** Motivo que vai para o relatório: o da gestora, quando há ajuste. */
   motivo: string;
   vinculos: VinculoDaContratacao[];
+  /** Compras da UASG ligadas pela gestora a esta contratação (não excluídas na fonte). */
+  compras: CompraDaUasg[];
   /** Contratações do PCA seguinte com algum item de mesmo código (para a não realizada reprogramada). */
   noPcaSeguinte: string[];
 }
@@ -101,12 +143,18 @@ const faseNaFrase = (fase: FaseNoPgc, original: string | null) =>
 export function situacaoCalculada(
   c: { anoPca: number; conclusao: string | null; situacaoExecucao: string | null },
   temVinculo: boolean,
-  hoje: string
+  hoje: string,
+  compras: CompraDaUasg[] = []
 ): { situacao: SituacaoNaExecucao; motivo: string } {
-  const fase = faseNoPgc(c.situacaoExecucao);
-  if (fase === 'ENCERRADA') return { situacao: 'CONCLUIDA', motivo: 'Encerrada no PGC.' };
+  const faseDoPgc = faseNoPgc(c.situacaoExecucao);
+  if (faseDoPgc === 'ENCERRADA') return { situacao: 'CONCLUIDA', motivo: 'Encerrada no PGC.' };
   if (temVinculo) return { situacao: 'CONCLUIDA', motivo: 'Ligada a ata ou contrato no sistema.' };
-  const frase = faseNaFrase(fase, c.situacaoExecucao);
+  const comResultado = compras.find((k) => k.existeResultado);
+  if (comResultado) return { situacao: 'CONCLUIDA', motivo: `${rotuloDaCompra(comResultado)} com resultado no PNCP.` };
+  // Compra publicada: a contratação já saiu da fase interna, ainda que o CSV do PGC esteja atrasado.
+  const publicada = compras[0];
+  const fase: FaseNoPgc = publicada && (faseDoPgc === 'NAO_INICIADA' || faseDoPgc === 'INTERNA') ? 'EXTERNA' : faseDoPgc;
+  const frase = publicada ? `tem compra publicada (${rotuloDaCompra(publicada)}), ainda sem resultado` : faseNaFrase(fase, c.situacaoExecucao);
   if (hoje > `${c.anoPca}-12-31`) {
     return { situacao: 'NAO_REALIZADA', motivo: `O ano de ${c.anoPca} terminou e a contratação ${frase}.` };
   }
@@ -119,8 +167,9 @@ export function situacaoCalculada(
       return { situacao: 'EM_RISCO', motivo: `A conclusão está prevista para ${dataBR(c.conclusao)}, em ${dias} dia${dias === 1 ? '' : 's'}, e a contratação ${frase}.` };
     }
   }
-  if (!c.conclusao) return { situacao: 'EM_DIA', motivo: 'Sem data de conclusão no PGC.' };
-  return { situacao: 'EM_DIA', motivo: `Conclusão prevista para ${dataBR(c.conclusao)}.` };
+  const daCompra = publicada ? ` Compra publicada: ${rotuloDaCompra(publicada)}.` : '';
+  if (!c.conclusao) return { situacao: 'EM_DIA', motivo: `Sem data de conclusão no PGC.${daCompra}` };
+  return { situacao: 'EM_DIA', motivo: `Conclusão prevista para ${dataBR(c.conclusao)}.${daCompra}` };
 }
 
 /** Só entram as contratações do PCA (a devolvida não faz parte dele). */
@@ -132,9 +181,15 @@ export function montarExecucao(
   vinculos: VinculoDaContratacao[],
   itensDoPcaSeguinte: ItemDoDfd[],
   itensDoPca: ItemDoDfd[],
-  hoje: string
+  hoje: string,
+  compras: CompraDaUasg[] = []
 ): ContratacaoNaExecucao[] {
   const ajustePor = new Map(ajustes.map((a) => [a.numero, a]));
+  const comprasPor = new Map<string, CompraDaUasg[]>();
+  for (const k of compras) {
+    const n = k.ligacao && !k.ligacao.foraDoPca && !k.excluida ? k.ligacao.numeroContratacao : null;
+    if (n) comprasPor.set(n, [...(comprasPor.get(n) ?? []), k]);
+  }
   const vinculosPor = new Map<string, VinculoDaContratacao[]>();
   for (const v of vinculos) vinculosPor.set(v.numero, [...(vinculosPor.get(v.numero) ?? []), v]);
 
@@ -156,19 +211,22 @@ export function montarExecucao(
     .map((linha) => {
       const c = linha.contratacao;
       const vs = vinculosPor.get(c.numero) ?? [];
-      const calc = situacaoCalculada(c, vs.length > 0, hoje);
+      const ks = comprasPor.get(c.numero) ?? [];
+      const calc = situacaoCalculada(c, vs.length > 0, hoje, ks);
       const ajuste = ajustePor.get(c.numero) ?? null;
       const seguintes = new Set<string>();
       for (const k of codigosPor.get(c.numero) ?? []) for (const n of seguintePorCodigo.get(k) ?? []) seguintes.add(n);
+      const faseDoPgc = faseNoPgc(c.situacaoExecucao);
       return {
         linha,
-        fase: faseNoPgc(c.situacaoExecucao),
+        fase: ks.length && (faseDoPgc === 'NAO_INICIADA' || faseDoPgc === 'INTERNA') ? 'EXTERNA' : faseDoPgc,
         calculada: calc.situacao,
         motivoCalculado: calc.motivo,
         ajuste,
         situacao: ajuste?.situacao ?? calc.situacao,
         motivo: ajuste?.motivo ?? calc.motivo,
         vinculos: vs,
+        compras: ks,
         noPcaSeguinte: [...seguintes].sort((a, b) => Number(a.split('/')[0]) - Number(b.split('/')[0]))
       };
     });
@@ -227,6 +285,8 @@ export function textoDoRelatorioDeRiscos(input: {
   posicaoPgc: string | null;
   linhas: ContratacaoNaExecucao[];
   pcaSeguinteCarregado: boolean;
+  /** Compras da UASG publicadas no ano do PCA (Q11). Ausente: a seção não sai. */
+  compras?: CompraDaUasg[];
 }): string {
   const { ano, uasg, hoje, posicaoPgc, linhas } = input;
   const r = resumirExecucao(linhas);
@@ -256,6 +316,25 @@ export function textoDoRelatorioDeRiscos(input: {
     texto.push(input.pcaSeguinteCarregado
       ? `As não realizadas devem ser justificadas e, mantida a necessidade, incluídas no PCA ${ano + 1}.`
       : `As não realizadas devem ser justificadas e, mantida a necessidade, incluídas no PCA ${ano + 1} (ainda não carregado no sistema).`, '');
+  }
+  if (input.compras) {
+    const doAno = input.compras.filter((k) => !k.excluida);
+    const fora = doAno.filter((k) => situacaoDaCompra(k) === 'FORA_DO_PCA');
+    const sem = doAno.filter((k) => situacaoDaCompra(k) === 'SEM_LIGACAO');
+    const linhaDaCompra = (k: CompraDaUasg, n: number) => [
+      `${n}. ${rotuloDaCompra(k)}${k.processo ? ` – Processo ${k.processo}` : ''}`,
+      `   ${k.objeto ?? 'sem objeto na fonte'}`,
+      `   Valor estimado: ${k.valorEstimado != null ? reais(k.valorEstimado) : 'não informado'}${k.publicadaEm ? ` · Publicada em ${dataBR(k.publicadaEm)}` : ''}${k.amparoLegal ? ` · ${k.amparoLegal}` : ''}`,
+      ...(k.ligacao?.justificativa && k.ligacao.foraDoPca ? [`   Justificativa: ${k.ligacao.justificativa}`] : [])
+    ].join('\n');
+    if (fora.length) {
+      texto.push(`CONTRATAÇÕES FORA DO PCA (${fora.length})`, '');
+      fora.forEach((k, i) => texto.push(linhaDaCompra(k, i + 1), ''));
+    }
+    if (sem.length) {
+      texto.push(`COMPRAS PUBLICADAS EM ${ano} AINDA NÃO LIGADAS AO PCA (${sem.length})`, '');
+      sem.forEach((k, i) => texto.push(linhaDaCompra(k, i + 1), ''));
+    }
   }
   return texto.join('\n').replace(/\n+$/, '\n');
 }
