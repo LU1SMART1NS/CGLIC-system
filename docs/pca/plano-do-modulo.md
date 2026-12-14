@@ -126,11 +126,10 @@ O achado aceito com motivo (por exemplo, item no PDM com justificativa registrad
 
 ### 7.1 Execução sem situação paralela
 
-A situação de cada contratação na execução é calculada do que o sistema já tem: "em processo" quando há compra ou
-pregão em `atas_a_montar_compras`; "contratada" quando há ata ou contrato (`atas_registro_preco`,
-`contratos_oficiais`); o executado pela `v_contrato_execucao`. Grava-se só o vínculo contratação do PCA → compra, ata
-ou contrato. Enquanto a lacuna 7 da base não se resolve, o vínculo é feito pelo número da compra ou do processo. A
-situação do PGC (`situacao_execucao`, do CSV) fica como referência.
+A situação de cada contratação na execução é calculada do que o sistema já tem (entrega 5, migration 343): a fase que
+o CSV do PGC traz (`situacao_execucao`) e as datas (`src/utils/pcaExecucao.ts`). Grava-se só o ajuste da gestora, com
+motivo, e o vínculo contratação do PCA → ata ou contrato, feito à mão pela busca do número ou do objeto, porque os dados
+públicos não trazem essa ligação (lacuna 7). O contrato ligado traz o valor e o faturado (`v_contrato_execucao`).
 
 ### 7.2 PCA publicado no servidor
 
@@ -152,7 +151,7 @@ Cada entrega é uma PR para a `main`, com migration, RPC, telas e testes. As dat
 | 2b | Ajustes da triagem | Q7 fora da triagem; Q8 só pelo código e vigente no ano do PCA; contratos ao lado das atas, com link; filtro por área (migration 339) | antes da entrega 3 |
 | 3 | Consolidação | aba Itens; aba Contratações com complexidade e calendário de contratação (prazo de ETP+TR), gravados com sugestão; contratações a concluir por mês (a antiga Q7), lado a lado com o pedido das áreas (migration 340). A prioridade da contratação terá método próprio, em outra entrega | antes de 2/4/2027 (início da consolidação) |
 | 4 | Publicado e alterações | recurso `pca_publicado` na `sincronizar-fontes` (endpoint 1, dois CNPJs); conferência consolidado × publicado na aba Contratações; histórico de alterações do PCA em execução (migration 341). A Q4 saiu do plano | antes de 15/5/2027 (aprovação) |
-| 5 | Execução e relatório de riscos | aba Execução; situação de cada contratação do PCA 2027; relatório do art. 19; não realizadas para o PCA seguinte | antes de julho/2027 (primeiro relatório) |
+| 5 | Execução e relatório de riscos | aba Execução para qualquer PCA carregado (o de 2026 já serve); situação pela fase do PGC e pelas datas, ajustável com motivo; vínculo manual com a ata ou o contrato; relatório do art. 19 em texto e Excel; não realizadas com o que já está no PCA seguinte (migration 343) | antes de julho/2027 (primeiro relatório) |
 | 6 | Fora do PCA e áreas | Q10, Q11 (se a lacuna 7 for resolvida); aba Áreas | segundo semestre/2027 |
 
 Decidido em 10/12/2026: a consolidação (entrega 3) vem antes do PCA publicado (entrega 4).
@@ -190,11 +189,18 @@ Decisões de 14/12/2026:
 - a aba Ciclo virou o Início do PCA, no padrão dos Painéis; o "mapa de áreas" é um de-para para as unidades internas;
 - o plano passou a reusar o que o sistema já tem: avisos resolvidos (achados), cópia para o SEI (despacho), sincronização no servidor (publicado) e vínculo calculado (execução).
 
+**Andamento da entrega 5 (14/12/2026):** migration 343 (`pca_contratacao_execucao`: situação ajustada com motivo; `pca_contratacao_vinculos` e `v_pca_contratacao_vinculos`: ata ou contrato que executou a contratação; RPCs `ajustar_execucao_pca`, `vincular_contratacao_pca` e `desvincular_contratacao_pca`, com `pca.manage`), aba Planejamento › Execução (`/pca/execucao`) e regras em `src/utils/pcaExecucao.ts`. Decisões do usuário em 14/12/2026:
+- A fase vem do CSV do PGC ("situação da execução"); a gestora liga a contratação à ata ou ao contrato quando quiser. Medição: no CSV de 2026 aparecem Edição, Preparação, Em Alteração, Em Intenção de Registro de Preços, Divulgada, Fase Externa e Encerrada (vazio = não iniciada). Ligar pelo código do item não funciona: as compras lidas não trazem o código, e só 11 de 1.200 itens de contrato da 200331 (2025 em diante) o têm. A lacuna 7 continua aberta.
+- Situação calculada: **Concluída** (encerrada no PGC ou ligada a ata/contrato) · **Vencida** (passou da conclusão prevista) · **Em risco** (conclusão em até 60 dias e ainda na fase interna ou não iniciada) · **Em dia** · **Não realizada** (o ano terminou). A gestora pode ajustar para Concluída, Em dia, Em risco ou Não realizada, sempre com motivo, que vai para o relatório; "Voltar ao calculado" apaga o ajuste.
+- Vale para qualquer PCA carregado. No PCA 2026, em 14/12/2026: 97 contratações aprovadas, 1 concluída, 4 em dia, 52 em risco e 40 vencidas.
+- O relatório sai em texto para o SEI (resumo, em risco e vencidas com o motivo, não realizadas com as contratações do PCA seguinte que têm item do mesmo código) e em Excel com todas as contratações.
+
 ## 9. Testes
 
 - **Funções puras:** leitura do CSV, nível do item, cada regra do detector, diferença entre cargas, texto do despacho. Usam o CSV real do PCA 2027 com os dados pessoais trocados.
 - **SQL:** RLS e RBAC das tabelas novas em `supabase/tests/` (o gestor de PCA grava, a consulta só lê, os demais não veem).
 - **Servidor:** recurso `pca_publicado` em modo `dry` (feito: `src/services/__tests__/pcaPublicadoSyncService.test.ts`).
+- **Execução:** `src/utils/__tests__/pcaExecucao.test.ts`, `src/components/pca/__tests__/PcaExecucao.test.tsx` e `supabase/tests/pca_execucao_regression.sql`.
 - **Tela:** layout no celular pelo `npm run e2e`.
 
 ## 10. Fora da primeira versão

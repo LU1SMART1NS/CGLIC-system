@@ -1,6 +1,7 @@
 import type React from 'react';
 import { COR_DA_SITUACAO, type StatusBadgeVariant } from '../../design-system';
 import type { SituacaoNoPublicado } from '../../utils/pcaPublicado';
+import type { SituacaoNaExecucao } from '../../utils/pcaExecucao';
 import type { GravidadePca, SituacaoDfdPca } from '../../utils/pcaDetector';
 
 /**
@@ -35,4 +36,13 @@ export const COR_NO_PUBLICADO: Record<SituacaoNoPublicado, StatusBadgeVariant> =
   DIFERENTE: COR_DA_SITUACAO.ATENCAO,
   NAO_PUBLICADA: COR_DA_SITUACAO.NEUTRO,
   SEM_LEITURA: COR_DA_SITUACAO.NEUTRO
+};
+
+/** Situação na execução (entrega 5): vencida é urgente; em risco, aviso; não realizada, neutra (já é passado). */
+export const COR_SITUACAO_EXECUCAO: Record<SituacaoNaExecucao, StatusBadgeVariant> = {
+  CONCLUIDA: COR_DA_SITUACAO.CONCLUIDO,
+  EM_DIA: COR_DA_SITUACAO.ANDAMENTO,
+  EM_RISCO: COR_DA_SITUACAO.ATENCAO,
+  VENCIDA: COR_DA_SITUACAO.URGENTE,
+  NAO_REALIZADA: COR_DA_SITUACAO.NEUTRO
 };
