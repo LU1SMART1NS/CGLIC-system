@@ -548,7 +548,7 @@ export const MOTIVOS_DEVOLUCAO_CCGA = [
 /** Vai e volta com a CCGA e etapas voltadas pela CAEP (migration 248), do mais antigo ao mais novo. */
 export interface MovimentoDoPedido {
   id: string;
-  acao: 'ENVIO_CCGA' | 'DEVOLUCAO_CCGA' | 'DESFEITO_CCGA' | 'VOLTOU_ETAPA' | 'RETIFICADOR';
+  acao: 'ENVIO_CCGA' | 'DEVOLUCAO_CCGA' | 'DESFEITO_CCGA' | 'VOLTOU_ETAPA' | 'RETIFICADOR' | 'EMPENHO_ATA' | 'DESFEZ_EMPENHO';
   /** Ata como nas telas de Emendas ("NÚMERO-UASG"), no vai e volta com a CCGA. */
   ataKey: string | null;
   linhaIds: string[];
@@ -1999,7 +1999,7 @@ export async function registrarEmpenhoDasAtas(v: { pedidoId: string; versao: num
   return data as { id: string; versao: number };
 }
 
-/** Desfaz o registro do empenho de uma ata (migration 345); sem nenhuma ata e sem nota, o pedido volta à CGOFI. */
+/** Desfaz o registro do empenho de uma ata (migrations 345 e 346); sem nenhuma ata registrada nem SEI do empenho, o pedido volta à CGOFI. */
 export async function desfazerEmpenhoDaAta(v: { pedidoId: string; versao: number; ataKey: string }): Promise<{ id: string; versao: number; voltouParaCgofi: boolean }> {
   const { data, error } = await db().rpc('desfazer_empenho_da_ata', { p_id: v.pedidoId, p_versao: v.versao, p_ata: v.ataKey });
   if (error) throw new Error(mensagemDoBanco(error));

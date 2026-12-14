@@ -889,6 +889,19 @@ export function mesaDoPedido(
           });
         }
       }
+      // Empenho por ata (migration 345): cada ata registrada com o SEI da sua nota e os registros desfeitos.
+      if (f.id === 'EMPENHO')
+        for (const m of (p.movimentos ?? []).filter((x) => x.acao === 'EMPENHO_ATA' || x.acao === 'DESFEZ_EMPENHO')) {
+          const t = textoDoMovimento(m, m.linhaIds.length);
+          registros.push({
+            chave: `mov-${m.id}`,
+            texto: [t.titulo, t.detalhe].filter(Boolean).join(' · '),
+            data: dataBR(m.data),
+            sei: m.acao === 'EMPENHO_ATA' && m.documentoSei ? [m.documentoSei] : [],
+            semSei: false,
+            volta: m.acao === 'DESFEZ_EMPENHO'
+          });
+        }
       if (f.id === 'EXECUCAO')
         for (const o of p.ordens ?? []) {
           const numero = numeroDaChave(o.contractKey);
@@ -899,7 +912,7 @@ export function mesaDoPedido(
         }
       if (f.id === 'CONTRATACAO')
         for (const m of p.movimentos ?? []) {
-          if (m.acao === 'VOLTOU_ETAPA' || m.acao === 'RETIFICADOR') continue;
+          if (m.acao === 'VOLTOU_ETAPA' || m.acao === 'RETIFICADOR' || m.acao === 'EMPENHO_ATA' || m.acao === 'DESFEZ_EMPENHO') continue;
           const t = textoDoMovimento(m, m.linhaIds.length);
           registros.push({
             chave: `mov-${m.id}`,
