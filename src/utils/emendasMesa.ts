@@ -729,7 +729,7 @@ export function mesaDoPedido(
           faz: { tipo: 'pendencia', tarefa: a },
           testId: `emendas-pedido-tarefa-${a.chave}`
         });
-      if (a.tom === 'espera') comOutros.push({ ...linha, quem: 'Sistema' });
+      if (a.tom === 'espera') comOutros.push({ ...linha, quem: a.chave === 'na-cgofi' ? 'CGOFI' : 'Sistema' });
       else comVoce.push(linha);
     }
 

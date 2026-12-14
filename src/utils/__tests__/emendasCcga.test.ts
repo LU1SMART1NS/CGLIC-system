@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { atasParaDesfazer, atasParaEnviar, enviosParaContratar, linhasDevolvidas, temSituacaoNaCcga, textoDoMovimento, voltaDaEtapa } from '../emendasCcga';
-import { avisosDoPedido, situacaoDaLinha } from '../emendasPedidos';
+import { avisosDoPedido, situacaoDaLinha, tarefasDoPedido } from '../emendasPedidos';
 import type { EmendaAContratar, LinhaPedido, NotaDaLinha, PedidoEmenda } from '../../services/emendasService';
 
 const linha = (id: string, itemKey: string, extra: Partial<LinhaPedido> = {}): LinhaPedido => ({
@@ -51,6 +51,26 @@ describe('envio à CCGA por ata (migration 248)', () => {
       ['00102/2024', ['l3']]
     ]);
     expect(atasParaEnviar(pedido({ etapa: 'CGOFI', linhas }), notas)).toEqual([]);
+  });
+
+  it('rodada nova enviada à CGOFI depois do empenho e sem nota espera a CGOFI, não a CCGA (pedido 543, 14/12/2026)', () => {
+    const l6 = linha('l6', '00048/2025-200331-00001');
+    const docs = [
+      ...documentos,
+      { id: 'd9', etapa: 'AUTORIZACAO' as const, numero: '41000109', data: '2026-10-05', ataKey: '00048/2025-200331', assinadaEm: '2026-10-06', linhas: [],
+        enviosCgofi: [{ numero: '41000110', data: '2026-10-10' }], solicitacoes: [] }
+    ];
+    const p = pedido({ etapa: 'CONTRATACAO', contratacaoEm: '2026-10-29', linhas: [...linhas, l6], documentos: docs });
+    expect(situacaoDaLinha(p, l6, notas)).toMatchObject({ situacao: 'NA_CGOFI', detalhe: 'enviada em 10/10/2026 · aguarda a nota de empenho' });
+    expect(atasParaEnviar(p, notas).map((a) => a.numeroAta)).not.toContain('00048/2025');
+    expect(tarefasDoPedido(p, new Map(), notas, '2026-10-30', true).find((t) => t.chave === 'na-cgofi')).toMatchObject({ tom: 'espera', titulo: '1 item aguarda a nota de empenho · ata 00048/2025' });
+    // Com a nota, segue para a CCGA.
+    const comNota = new Map([...notas, ['l6', nota('l6')]]);
+    expect(situacaoDaLinha(p, l6, comNota).situacao).toBe('EMPENHADO');
+    expect(atasParaEnviar(p, comNota).map((a) => a.numeroAta)).toContain('00048/2025');
+    // Envio no mesmo dia do empenho é da rodada empenhada: nota ainda não ligada, vai à CCGA.
+    const mesmoDia = pedido({ etapa: 'CONTRATACAO', linhas: [l6], documentos: [{ ...docs[3], enviosCgofi: [{ numero: '41000110', data: '2026-10-01' }] }] });
+    expect(atasParaEnviar(mesmoDia, new Map()).map((a) => a.numeroAta)).toEqual(['00048/2025']);
   });
 
   it('a desfazer: atas com itens na CCGA ou devolvidos, sem o contratado', () => {
