@@ -96,7 +96,7 @@ As áreas requisitantes **não** usam o módulo na primeira versão. Elas contin
 | Itens | `/pca/itens` | Itens de todos os DFDs agrupados pelo código, pelo PDM ou pela classe, entre áreas: o mesmo item em mais de uma contratação (sugestão de agregação), ata vigente com o mesmo código (Q8); valor fora da referência (Q10) fica para a entrega 6 | b |
 | Contratações | `/pca/contratacoes` | Contratações do PCA com as prioridades dos DFDs (como vêm do PGC), a complexidade e o prazo de ETP+TR (calendário de contratação) gravados pela gestora com sugestão; trilho A definir · Com aviso · Definidas · Todas · Por mês; quadro do calendário para copiar; conferência do consolidado com o publicado (entrega 4) | b, c, d |
 | Execução | `/pca/execucao` | Andamento de cada contratação; risco de não conclusão; contratações fora do PCA (Q11); "Gerar relatório de riscos" (art. 19) para julho, setembro e novembro | d |
-| Áreas (em Ajustes) | `/pca/areas` | Entrega 1: de-para da área do PGC para a unidade interna, com sugestão pelo nome. Entrega 6: qualidade por área ao longo dos ciclos (percentual de itens genéricos, devoluções, inclusões fora do prazo) | a, d |
+| Áreas (em Ajustes) | `/pca/areas` | Entrega 1: de-para da área do PGC para a unidade interna, com sugestão pelo nome. Entrega 6a: aba "Qualidade por ciclo" (percentual de itens genéricos, devoluções e aceitos por PCA) | a, d |
 
 **Abrir DFD (antiga Consulta DFD).** A pessoa busca pela área requisitante e pelo número/ano do DFD. No banco, a chave é UASG + número/ano do DFD, que é como o PGC numera: o número é único na UASG, e a área só confirma. O ano do DFD pode ser diferente do ano do PCA (o DFD 102/2026 está no PCA 2027), então a tela procura em todos os PCAs carregados. A resposta vem do CSV, que traz o número da contratação de cada item. Os dados abertos só trazem o título da contratação; servem de reserva enquanto não houver carga. No PCA 2027, 10 dos 129 DFDs foram divididos em mais de uma contratação.
 
@@ -152,7 +152,7 @@ Cada entrega é uma PR para a `main`, com migration, RPC, telas e testes. As dat
 | 3 | Consolidação | aba Itens; aba Contratações com complexidade e calendário de contratação (prazo de ETP+TR), gravados com sugestão; contratações a concluir por mês (a antiga Q7), lado a lado com o pedido das áreas (migration 340). A prioridade da contratação terá método próprio, em outra entrega | antes de 2/4/2027 (início da consolidação) |
 | 4 | Publicado e alterações | recurso `pca_publicado` na `sincronizar-fontes` (endpoint 1, dois CNPJs); conferência consolidado × publicado na aba Contratações; histórico de alterações do PCA em execução (migration 341). A Q4 saiu do plano | antes de 15/5/2027 (aprovação) |
 | 5 | Execução e relatório de riscos | aba Execução para qualquer PCA carregado (o de 2026 já serve); situação pela fase do PGC e pelas datas, ajustável com motivo; vínculo manual com a ata ou o contrato; relatório do art. 19 em texto e Excel; não realizadas com o que já está no PCA seguinte (migration 343) | antes de julho/2027 (primeiro relatório) |
-| 6 | Fora do PCA e áreas | Q10, Q11 (se a lacuna 7 for resolvida); aba Áreas | segundo semestre/2027 |
+| 6 | Fora do PCA e áreas | 6a: qualidade por área em Ajustes › Áreas (% de genéricos, devoluções e aceitos por PCA). 6b: Q11 pela ligação manual das compras da UASG. 6c: Q10 como referência de preço, com alerta só extremo | segundo semestre/2027 |
 
 Decidido em 10/12/2026: a consolidação (entrega 3) vem antes do PCA publicado (entrega 4).
 
@@ -194,6 +194,11 @@ Decisões de 14/12/2026:
 - Situação calculada: **Concluída** (encerrada no PGC ou ligada a ata/contrato) · **Vencida** (passou da conclusão prevista) · **Em risco** (conclusão em até 60 dias e ainda na fase interna ou não iniciada) · **Em dia** · **Não realizada** (o ano terminou). A gestora pode ajustar para Concluída, Em dia, Em risco ou Não realizada, sempre com motivo, que vai para o relatório; "Voltar ao calculado" apaga o ajuste.
 - Vale para qualquer PCA carregado. No PCA 2026, em 14/12/2026: 97 contratações aprovadas, 1 concluída, 4 em dia, 52 em risco e 40 vencidas.
 - O relatório sai em texto para o SEI (resumo, em risco e vencidas com o motivo, não realizadas com as contratações do PCA seguinte que têm item do mesmo código) e em Excel com todas as contratações.
+
+**Andamento da entrega 6 (14/12/2026):** dividida em três PRs, com as decisões do usuário de 14/12/2026:
+- **6a, Áreas:** em Ajustes › Áreas, aba "Qualidade por ciclo": por área e PCA, DFDs, itens, valor, % de itens genéricos (Q1 a Q3), devoluções e achados aceitos com motivo, e a variação entre os dois últimos PCAs (`src/utils/pcaQualidadeAreas.ts`, sem migration). "Inclusões fora do prazo" ficou de fora: o CSV não traz a data de envio do DFD. Medição: a DSUSP tem de 96% a 99% de itens genéricos nos três PCAs; de 2026 para 2027 a DEP foi de 22% para 81% e a DGFNSP de 9% para 78%; a DFNSP caiu de 9% para 3%.
+- **6b, Q11:** a fonte de compras (`1_consultarContratacoes_PNCP_14133`) não traz campo que ligue a compra ao PCA. Em 2026 a 200331 publicou 12 compras (11 pregões e 1 dispensa). Decisão: o servidor lê as compras da UASG todo dia e a gestora liga cada uma a uma contratação do PCA ou a marca como fora do PCA, com justificativa.
+- **6c, Q10:** pelo endpoint 2, só 201 dos 590 itens com código do PCA 2027 da 200331 têm o mesmo item em pelo menos 3 outros órgãos, e 116 deles estão a mais do dobro ou a menos da metade da mediana. Decisão: mostrar a referência (mediana e número de órgãos) e virar achado só acima de 5× ou abaixo de 1/5; leitura semanal no servidor (145 classes, cerca de 6 minutos).
 
 ## 9. Testes
 
