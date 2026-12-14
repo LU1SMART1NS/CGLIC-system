@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useEntregasDoPedido } from '../../../hooks/useFiscalizacao';
 import { entregaDoPedido } from '../../../utils/emendasEntrega';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
@@ -50,6 +50,7 @@ import { Pedido360Header } from './Pedido360Header';
 import { AndamentoDoPedido } from './AndamentoDoPedido';
 import { ExecucaoDoPedidoAba } from './ExecucaoDoPedidoAba';
 import { ConferenciaDoOficio } from './ConferenciaDoOficio';
+import { ConferirEmpenhoModal } from './ConferirEmpenhoModal';
 import { PEDIDO360_ABAS, type Pedido360Aba } from './pedido360Abas';
 
 const SEM_NOTAS = new Map<string, NotaDaLinha>();
@@ -85,6 +86,10 @@ export const Pedido360Page: React.FC = () => {
   const itens = useMemo(() => new Map(itensLista.map((i) => [i.itemKey, i])), [itensLista]);
   const autorPorId = useMemo(() => new Map<string, AutorEmenda>(autores.map((a) => [a.id, a])), [autores]);
   const beneficiarios = useMemo(() => new Map(beneficiariosLista.map((b) => [b.id, b])), [beneficiariosLista]);
+  const nomeDoBeneficiario = useCallback((id: string | null) => {
+    const b = id ? beneficiarios.get(id) : undefined;
+    return b ? b.sigla || b.nome : '';
+  }, [beneficiarios]);
   const pedido = useMemo(() => pedidoDoEndereco(pedidos, params), [pedidos, params]);
 
   const { activeTab, goToTab, tabsRef, searchParams } = useInstrumentTab<Pedido360Aba>({ tabs: IDS_DAS_ABAS, defaultTab: 'andamento' });
@@ -151,6 +156,8 @@ export const Pedido360Page: React.FC = () => {
   }
 
   const p = pedido;
+  // Empenho por ata (migration 345): o pedido com itens avulsos registra a nota de cada ata; o de kits, como antes.
+  const empenhoPorAta = linhasAtivas(p).some((l) => l.tipo === 'ITEM');
   const autor = p.autorId ? autorPorId.get(p.autorId) : undefined;
   const nomeDoAutor = autor?.nome ?? (p.autorId ?? AUTOR_A_DEFINIR);
   const entrega = entregaDoPedido(p, notas, entregasDasLinhas, hoje);
@@ -339,7 +346,10 @@ export const Pedido360Page: React.FC = () => {
       {ccga === 'ENVIAR' && <EnviarCcgaModal pedido={p} itens={itens} notas={notas} nomeDoAutor={nomeDoAutor} onClose={() => setCcga(null)} />}
       {ccga === 'DESFAZER' && <DesfazerEnvioCcgaModal pedido={p} itens={itens} notas={notas} nomeDoAutor={nomeDoAutor} onClose={() => setCcga(null)} />}
       {ccga === 'VOLTAR' && <VoltarEtapaModal pedido={p} nomeDoAutor={nomeDoAutor} onClose={() => setCcga(null)} />}
-      {janela && janela.acao !== 'QUADROS_AUTORIZACAO' && (
+      {janela && empenhoPorAta && (janela.acao === 'EMPENHADO' || janela.acao === 'MAIS_EMPENHADO') && (
+        <ConferirEmpenhoModal pedido={p} itens={itens} notas={notas} nomeDoBeneficiario={nomeDoBeneficiario} onClose={() => setJanela(null)} />
+      )}
+      {janela && janela.acao !== 'QUADROS_AUTORIZACAO' && !(empenhoPorAta && (janela.acao === 'EMPENHADO' || janela.acao === 'MAIS_EMPENHADO')) && (
         <EtapaPedidoModal pedido={p} acao={janela.acao} contexto={janela.contexto} itens={itens} nomeDoAutor={nomeDoAutor} onClose={() => setJanela(null)} />
       )}
     </Instrument360Page>

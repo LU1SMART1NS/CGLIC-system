@@ -55,6 +55,9 @@ import {
   salvarValorOficioPedido,
   registrarOficioRetificador,
   fetchPrecosDaNota,
+  fetchQuantidadesDaNota,
+  registrarEmpenhoDasAtas,
+  desfazerEmpenhoDaAta,
   registrarContatoEmenda,
   salvarAsparEmenda,
   type AcaoPedido,
@@ -417,6 +420,22 @@ export function useSalvarEmendaSiop() {
 /** Preço do item na nota de cada linha do pedido (migration 336); só lê com o retificador aberto. */
 export function usePrecosDaNota(pedidoId: string | null) {
   return useQuery({ queryKey: [...CHAVE_EMENDAS, 'precos-da-nota', pedidoId], queryFn: () => fetchPrecosDaNota(pedidoId as string), enabled: Boolean(pedidoId) });
+}
+
+/** Quantidade do item na nota de cada linha do pedido (migration 345); só lê com o registro do empenho aberto. */
+export function useQuantidadesDaNota(pedidoId: string | null) {
+  return useQuery({ queryKey: [...CHAVE_EMENDAS, 'quantidades-da-nota', pedidoId], queryFn: () => fetchQuantidadesDaNota(pedidoId as string), enabled: Boolean(pedidoId) });
+}
+
+/** Empenho registrado por ata e o registro desfeito (migration 345). */
+export function useRegistrarEmpenhoDasAtas() {
+  const invalidar = useInvalidarPedidos();
+  return useMutation({ mutationFn: registrarEmpenhoDasAtas, retry: 0, onSettled: invalidar });
+}
+
+export function useDesfazerEmpenhoDaAta() {
+  const invalidar = useInvalidarPedidos();
+  return useMutation({ mutationFn: desfazerEmpenhoDaAta, retry: 0, onSettled: invalidar });
 }
 
 export function useRegistrarOficioRetificador() {

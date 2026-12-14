@@ -304,7 +304,8 @@ export type TipoAviso =
   | 'reajusteProximo'
   | 'entregaAtrasada'
   | 'noExercito'
-  | 'empenharDeNovo';
+  | 'empenharDeNovo'
+  | 'empenhoDaAta';
 
 export interface AvisoPedido {
   tipo: TipoAviso;
@@ -336,6 +337,7 @@ export const GRAVIDADE_DO_AVISO: Record<TipoAviso, number> = {
   semEnvioCgofi: 12,
   credorDiferente: 13,
   notaEmitida: 14,
+  empenhoDaAta: 14.5,
   empenhoAMenos: 15,
   semAutorizacao: 16,
   semNota: 17,
@@ -370,7 +372,8 @@ export const ROTULO_AVISO: Record<TipoAviso, string> = {
   pedidoParado: 'Parado além do prazo da etapa',
   entregaAtrasada: 'Entrega atrasada',
   noExercito: 'Aguardando o Exército',
-  empenharDeNovo: 'Empenhar de novo'
+  empenharDeNovo: 'Empenhar de novo',
+  empenhoDaAta: 'Registrar empenho da ata'
 };
 
 /** Avisos que pedem ação já (vermelho); os demais são de atenção (amarelo). */
@@ -506,6 +509,19 @@ export function avisosDoPedido(
       texto: `O ofício retificador passou ${aReempenhar.length === 1 ? '1 item empenhado' : `${aReempenhar.length} itens empenhados`} ao preço de hoje${ns.length ? ` (${listaEmTexto(ns)})` : ''}: peça a anulação e registre-a com "Anular e empenhar de novo"`,
       linhaId: aReempenhar[0].id
     });
+  }
+  // D4 (14/12/2026): o pedido já registra o empenho por ata e há ata autorizada ainda sem registro (migration 345).
+  if (jaEmpenhado(p.etapa)) {
+    const e = progressoDoEmpenho(p);
+    if (e.porAta && e.autorizadasSemRegistro.length) {
+      const atas = e.autorizadasSemRegistro.map((a) => a.split('-')[0]);
+      avisos.push({
+        tipo: 'empenhoDaAta',
+        curto: atas.length === 1 ? 'Registrar empenho da ata' : `Empenho de ${atas.length} atas`,
+        texto: `Empenho parcial (${e.registradas} de ${e.total} atas): ${atas.length === 1 ? 'a ata' : 'as atas'} ${listaEmTexto(atas)} ${atas.length === 1 ? 'está autorizada' : 'estão autorizadas'} e ainda sem o SEI da nota`,
+        linhaId: itensDoEmpenho(p).find((l) => ataDoItem(l.itemKey as string) === e.autorizadasSemRegistro[0])?.id
+      });
+    }
   }
   if (p.etapa === 'RESERVADO' || p.etapa === 'MINUTA') {
     // Depois de uma devolução, conta da devolução: contar da reserva faria o pedido devolvido já nascer atrasado.
@@ -848,7 +864,14 @@ export function prazoDaEtapa(p: PedidoEmenda, notas: Map<string, NotaDaLinha> | 
 
 /** Etapa do pedido como a tela mostra: na contratação, o passo pelos contratos e pela execução das notas. */
 export function rotuloDaEtapaDoPedido(p: PedidoEmenda, notas: Map<string, NotaDaLinha>): string {
-  return passoNaContratacao(p, notas)?.rotulo ?? ROTULO_ETAPA[p.etapa];
+  const passo = passoNaContratacao(p, notas)?.rotulo;
+  if (passo) return passo;
+  // D4 (14/12/2026): empenhado na primeira ata registrada, parcial até a última.
+  if (p.etapa === 'EMPENHADO') {
+    const e = progressoDoEmpenho(p);
+    if (e.porAta && e.registradas < e.total) return `Empenho parcial · ${e.registradas} de ${e.total} atas`;
+  }
+  return ROTULO_ETAPA[p.etapa];
 }
 
 export interface ExecucaoDoPedido {
@@ -1149,6 +1172,61 @@ export function solicitacaoDaLinha(p: PedidoEmenda, l: LinhaPedido): DocumentoSe
   return null;
 }
 
+/** Itens do pedido que entram no empenho por ata (migration 345): os itens avulsos ativos (kit não tem ata única). */
+export const itensDoEmpenho = (p: PedidoEmenda): LinhaPedido[] => linhasAtivas(p).filter((l) => l.tipo === 'ITEM' && Boolean(l.itemKey));
+
+/** A solicitação de autorização de empenho da ata: a mais recente que cobre os seus itens ainda sem registro. */
+export function autorizacaoDaAta(p: PedidoEmenda, ata: string): DocumentoSeiDoPedido | null {
+  const ls = itensDoEmpenho(p).filter((l) => ataDoItem(l.itemKey as string) === ata);
+  const pendentes = ls.filter((l) => !l.empenhoDocumentoSei);
+  const sols = (pendentes.length ? pendentes : ls).map((l) => solicitacaoDaLinha(p, l)).filter((d): d is DocumentoSeiDoPedido => Boolean(d));
+  if (!sols.length) return null;
+  // Faltando a assinatura de alguma, a ata ainda não está autorizada: mostra a que falta.
+  return sols.find((d) => !d.assinadaEm) ?? [...sols].sort((a, b) => (a.assinadaEm ?? '').localeCompare(b.assinadaEm ?? ''))[sols.length - 1];
+}
+
+export interface ProgressoDoEmpenho {
+  /** Atas dos itens do pedido. */
+  total: number;
+  /** Atas com todos os itens com o SEI do empenho. */
+  registradas: number;
+  /** Atas sem registro com a autorização já assinada: a tarefa "Registrar empenho da ata" do Início. */
+  autorizadasSemRegistro: string[];
+  /** O pedido já registra o empenho por ata (algum item registrado na janela por ata). */
+  porAta: boolean;
+}
+
+/** Empenho por ata do pedido (migration 345): quantas atas já têm o empenho registrado. */
+export function progressoDoEmpenho(p: PedidoEmenda): ProgressoDoEmpenho {
+  const porAta = new Map<string, LinhaPedido[]>();
+  for (const l of itensDoEmpenho(p)) {
+    const ata = ataDoItem(l.itemKey as string);
+    porAta.set(ata, [...(porAta.get(ata) ?? []), l]);
+  }
+  const registrada = (ls: LinhaPedido[]) => ls.every((l) => l.empenhoDocumentoSei);
+  return {
+    total: porAta.size,
+    registradas: [...porAta.values()].filter(registrada).length,
+    autorizadasSemRegistro: [...porAta.entries()]
+      .filter(([ata, ls]) => !registrada(ls) && Boolean(autorizacaoDaAta(p, ata)?.assinadaEm))
+      .map(([ata]) => ata)
+      .sort(),
+    porAta: itensDoEmpenho(p).some((l) => l.empenhoEm)
+  };
+}
+
+/**
+ * Item de uma rodada nova com o pedido já empenhado (14/12/2026, pedido 543, ata 00048/2025): a solicitação foi enviada
+ * à CGOFI depois da data do empenho registrado e o item ainda não tem nota. Ele espera a nota da CGOFI; não vai à CCGA
+ * antes disso. Envio no mesmo dia do empenho conta como da rodada empenhada (nota que o sistema ainda não ligou).
+ */
+export function aguardaNotaDaRodada(p: PedidoEmenda, l: LinhaPedido, notas: Map<string, NotaDaLinha>): boolean {
+  if (!jaEmpenhado(p.etapa) || !p.empenhadoEm || l.cancelada) return false;
+  if (notas.get(l.id)?.nota || l.empenhoDocumentoSei || l.ccgaSituacao) return false;
+  const envio = solicitacaoDaLinha(p, l)?.enviosCgofi?.[0]?.data;
+  return Boolean(envio && envio > p.empenhadoEm);
+}
+
 /** Onde cada linha do pedido está, da solicitação de empenho ao contrato. Antes da solicitação, a etapa do pedido. */
 export function situacaoDaLinha(p: PedidoEmenda, l: LinhaPedido, notas: Map<string, NotaDaLinha>): SituacaoDaLinha {
   if (l.cancelada || p.etapa === 'CANCELADO') return { situacao: 'CANCELADO', rotulo: 'Cancelado', detalhe: l.canceladaMotivo ?? p.canceladoMotivo, pendente: false, solicitacao: null };
@@ -1172,6 +1250,10 @@ export function situacaoDaLinha(p: PedidoEmenda, l: LinhaPedido, notas: Map<stri
     return { situacao: 'AUTORIZADO', rotulo: `Autorizado · ${dataBR(solicitacao.assinadaEm)}`, detalhe: 'falta o envio à CGOFI', pendente: true, solicitacao };
   }
   const envio = solicitacao.enviosCgofi?.[0];
+  // Rodada nova enviada à CGOFI depois do empenho registrado: sem nota, o item ainda espera a CGOFI, não a CCGA.
+  if (aguardaNotaDaRodada(p, l, notas)) {
+    return { situacao: 'NA_CGOFI', rotulo: ROTULO_SITUACAO_LINHA.NA_CGOFI.etiqueta, detalhe: `${envio?.data ? `enviada em ${dataBR(envio.data)} · ` : ''}aguarda a nota de empenho`, pendente: false, solicitacao };
+  }
   if (p.etapa === 'CONTRATACAO') {
     if (nota?.contractKey) {
       return { situacao: 'CONTRATADO', rotulo: `Contratado · ${numeroDaChave(nota.contractKey)}`, detalhe: notaLigada, pendente: !temNota, solicitacao };
@@ -1472,7 +1554,17 @@ export function tarefasDoPedido(
     });
   }
 
-  // 4) Depende do sistema ou de outro setor: nota a ligar e contrato na CCGA.
+  // 4) Depende do sistema ou de outro setor: nota da rodada nova, nota a ligar e contrato na CCGA.
+  const naCgofi = jaEmpenhado(p.etapa) ? linhas.filter((l) => aguardaNotaDaRodada(p, l, notas)) : [];
+  if (naCgofi.length) {
+    const atasNaCgofi = [...new Set(naCgofi.flatMap((l) => itensDaLinha(l).map((x) => ataDoItem(x.itemKey).split('-')[0])))];
+    t.push({
+      chave: 'na-cgofi',
+      titulo: `${plural(naCgofi.length, 'item aguarda', 'itens aguardam')} a nota de empenho · ${atasNaCgofi.length === 1 ? `ata ${atasNaCgofi[0]}` : `atas ${atasNaCgofi.join(', ')}`}`,
+      detalhe: `${nomes(naCgofi)}. Enviado à CGOFI depois do empenho registrado; vai à CCGA quando a nota sair. Acrescente o SEI do empenho no histórico.`,
+      tom: 'espera'
+    });
+  }
   const semNota = linhas.filter((l) => ['EMPENHADO', 'NA_CCGA', 'CONTRATADO'].includes(situacoes.get(l.id)!.situacao) && !notas.get(l.id)?.nota);
   if (semNota.length) {
     t.push({

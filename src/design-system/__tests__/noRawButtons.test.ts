@@ -25,6 +25,7 @@ const PERMITIDOS: Record<string, number> = {
   'src/components/emendas/AnoDaEmenda.tsx': 3, // aviso "sem ano", botão do ano e opções da lista (como o filtro de coluna)
   'src/components/emendas/pedido360/AndamentoDoPedido.tsx': 1, // cabeçalho recolhível das fases do pedido
   'src/components/emendas/PedidoAberto.tsx': 1, // cabeçalho recolhível dos blocos por ata do pedido
+  'src/components/emendas/pedido360/ConferirEmpenhoModal.tsx': 1, // cabeçalho recolhível dos blocos por ata do empenho (mesmo padrão do PedidoAberto)
   'src/components/fiscalizacao/FiscalizacaoCelulas.tsx': 1, // cabeçalho recolhível dos blocos por contrato (mesmo padrão do PedidoAberto)
   'src/components/fiscalizacao/GavetaDistribuicaoFiscais.tsx': 2, // cartão clicável de cada fiscal e o "A definir" (mesmo padrão da GavetaDistribuicao)
   'src/components/fiscalizacao/MesaDaFiscalizacao.tsx': 1, // cabeçalho recolhível dos blocos por beneficiário (mesmo padrão do PedidoAberto)
