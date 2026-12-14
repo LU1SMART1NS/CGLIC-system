@@ -136,7 +136,7 @@ Medição no PCA 2027 da UASG 200331 (CSV exportado do PGC): 758 itens, 129 DFDs
 |---|---|---|---|
 | Dados abertos, `/modulo-pgc/1_consultarPgcDetalhe` | público, `orgao` = CNPJ `00394494000136`, `anoPcaProjetoCompra`, `codigoUasg` | 53 campos por item: DFD (número, ordem, objeto até 200 caracteres, prioridade, área em código, data), catálogo completo, quantidade, valores, contratação, quatro datas de atualização | justificativa, rascunhos, DFDs não publicados, valor anterior das alterações, exclusões |
 | Dados abertos, `/2_consultarPgcDetalheCatalogo` | público, por ano, tipo e classe ou grupo | os mesmos campos, para todos os órgãos da classe | o mesmo |
-| Dados abertos, `/3_consultarPgcAgregacao` | público, por CNPJ e ano | totais e data de atualização | os totais não batem com o detalhe; usar só a data como gatilho |
+| Dados abertos, `/3_consultarPgcAgregacao` | público, por CNPJ e ano | totais e data de atualização | os totais não batem com o detalhe, e a data não acompanha as mudanças dos itens (14/12/2026): não serve de gatilho |
 | Dados abertos, catálogo (`/modulo-material`, `/modulo-servico`) | público | grupo, classe, PDM, item, unidade, natureza de despesa | – |
 | CSV do PGC ("exportar PCA") | manual, pela responsável logada | 25 colunas: contratação, situação, título, categoria, UASG, datas, área, nº DFD, prioridade, nº do item, classe, PDM, código e descrição do item, unidade, valores, quantidade | justificativa; datas de atualização; coluna do ano do PCA (sai da data de conclusão ou do número da contratação). Windows-1252, separador `;`. Lido por `src/utils/pcaCsv.ts` |
 | PNCP, API de consulta `/v1/pca/` | público | PCA publicado | o mesmo que os dados abertos |
@@ -150,7 +150,7 @@ Datas de publicação observadas: PCA 2025 em 05/07/2024, PCA 2026 em 30/10/2025
 
 ## 8. Impacto da MP 1.405/2026 no sistema
 
-- `src/config/unidadesGestoras.ts` fixa o CNPJ `00394494000136` (MJSP) e o código de órgão `30911` para as UASGs 200330 e 200331. As consultas ao PGC por órgão usam esse CNPJ. Se o Ministério da Segurança Pública ganhar CNPJ ou UASGs próprios, o módulo terá de consultar os dois CNPJs na transição e ligar o histórico.
+- `src/config/unidadesGestoras.ts` fixa o CNPJ `00394494000136` (MJSP) e o código de órgão `30911` para as UASGs 200330 e 200331. As consultas ao PGC por órgão usam esse CNPJ. Medição de 14/12/2026: a SENASP já publica com CNPJ próprio, `00394494000560` (PCA 2027 da UASG 200331 só por ele; PCA 2026 pelos dois). O módulo lê os dois (`src/services/pcaPublicadoSyncService.ts`). Se o Ministério da Segurança Pública ganhar CNPJ ou UASGs próprios, o módulo terá de consultar os dois CNPJs na transição e ligar o histórico.
 - A autoridade competente e as instâncias de governança (CPGC da Portaria 405/2020) mudam. O módulo não deve fixar nomes de autoridade no código.
 - A gestão do FNSP passa ao Ministério da Segurança Pública (Lei 13.756, art. 2º, § 1º, na redação da MP). O vínculo das contratações com o FNSP continua.
 

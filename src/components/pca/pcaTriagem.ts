@@ -1,5 +1,6 @@
 import type React from 'react';
 import { COR_DA_SITUACAO, type StatusBadgeVariant } from '../../design-system';
+import type { SituacaoNoPublicado } from '../../utils/pcaPublicado';
 import type { GravidadePca, SituacaoDfdPca } from '../../utils/pcaDetector';
 
 /**
@@ -27,3 +28,11 @@ export function rotaDoDfd(uasg: string, numeroDfd: string, anoPca?: number | nul
 
 export const fraco: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)' };
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Situação da contratação no PCA publicado (entrega 4). */
+export const COR_NO_PUBLICADO: Record<SituacaoNoPublicado, StatusBadgeVariant> = {
+  IGUAL: COR_DA_SITUACAO.CONCLUIDO,
+  DIFERENTE: COR_DA_SITUACAO.ATENCAO,
+  NAO_PUBLICADA: COR_DA_SITUACAO.NEUTRO,
+  SEM_LEITURA: COR_DA_SITUACAO.NEUTRO
+};

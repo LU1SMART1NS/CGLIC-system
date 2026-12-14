@@ -5,6 +5,7 @@ import type { CargaPca, ClassificacaoDoItem, NivelDoItem } from '../utils/pcaCsv
 import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
 import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
 import type { ComplexidadePca, ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
+import type { AlteracaoDoPublicado, ItemPublicado, LeituraDoPublicadoPca } from '../utils/pcaPublicado';
 
 /**
  * PCA (migration 333): carga do CSV exportado do PGC e leitura dos DFDs. O PCA nasce no PGC; aqui só se lê.
@@ -544,4 +545,93 @@ export async function gravarPlanejamentoPca(input: { uasg: string; itens: Planej
   });
   if (error) throw mapPostgresErrorToAppError(error);
   return Number(data) || 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Entrega 4 (migration 341): PCA publicado, lido pelo servidor nos dados abertos.
+
+const num = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function linhaParaItemPublicado(r: any): ItemPublicado {
+  return {
+    orgao: r.orgao,
+    uasg: r.uasg,
+    anoPca: Number(r.ano_pca),
+    numeroItemPncp: Number(r.numero_item_pncp),
+    numeroContratacao: r.numero_contratacao,
+    tituloContratacao: r.titulo_contratacao ?? null,
+    ordemDfd: num(r.ordem_dfd),
+    objetoDfd: r.objeto_dfd ?? null,
+    prioridadeDfd: num(r.prioridade_dfd),
+    tipoItem: r.tipo_item ?? null,
+    codigoItem: r.codigo_item ?? null,
+    descricaoItem: r.descricao_item ?? null,
+    quantidade: num(r.quantidade),
+    valorTotal: num(r.valor_total),
+    publicadoEm: r.publicado_em ?? null,
+    atualizadoItemEm: r.atualizado_item_em ?? null,
+    ausenteDesde: r.ausente_desde ?? null
+  };
+}
+
+export function linhaParaAlteracaoDoPublicado(r: any): AlteracaoDoPublicado {
+  return {
+    id: Number(r.id),
+    orgao: r.orgao,
+    numeroItemPncp: Number(r.numero_item_pncp),
+    numeroContratacao: r.numero_contratacao,
+    tipo: r.tipo,
+    campos: r.campos ?? null,
+    atualizadoNaFonteEm: r.atualizado_na_fonte_em ?? null,
+    registradoEm: r.registrado_em
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** Itens do PCA publicado de uma UASG e ano, de todos os CNPJs. */
+export async function listarPublicadoPca(uasg: string, anoPca: number): Promise<ItemPublicado[]> {
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('pca_publicado')
+      .select('orgao, uasg, ano_pca, numero_item_pncp, numero_contratacao, titulo_contratacao, ordem_dfd, objeto_dfd, prioridade_dfd, tipo_item, codigo_item, descricao_item, quantidade, valor_total, publicado_em, atualizado_item_em, ausente_desde')
+      .eq('uasg', uasg)
+      .eq('ano_pca', anoPca)
+      .order('orgao', { ascending: true })
+      .order('numero_item_pncp', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaItemPublicado);
+}
+
+/** Alterações do publicado registradas pelo servidor (as 2.000 mais recentes). */
+export async function listarAlteracoesDoPublicadoPca(uasg: string, anoPca: number): Promise<AlteracaoDoPublicado[]> {
+  const { data, error } = await cliente()
+    .from('pca_publicado_alteracoes')
+    .select('id, orgao, numero_item_pncp, numero_contratacao, tipo, campos, atualizado_na_fonte_em, registrado_em')
+    .eq('uasg', uasg)
+    .eq('ano_pca', anoPca)
+    .order('id', { ascending: false })
+    .limit(2000);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map(linhaParaAlteracaoDoPublicado);
+}
+
+export async function listarLeiturasDoPublicadoPca(uasg: string, anoPca: number): Promise<LeituraDoPublicadoPca[]> {
+  const { data, error } = await cliente()
+    .from('pca_publicado_leituras')
+    .select('orgao, uasg, ano_pca, lido_em, itens')
+    .eq('uasg', uasg)
+    .eq('ano_pca', anoPca);
+  if (error) throw mapPostgresErrorToAppError(error);
+  return (data ?? []).map((r) => ({ orgao: r.orgao, uasg: r.uasg, anoPca: Number(r.ano_pca), lidoEm: r.lido_em, itens: Number(r.itens) || 0 }));
+}
+
+/** Botão "Ler o publicado agora" (pca.manage). Devolve false quando o agendamento ainda não está ativo no banco. */
+export async function pedirLeituraPcaPublicado(): Promise<boolean> {
+  const { data, error } = await cliente().rpc('pedir_leitura_pca_publicado');
+  if (error) throw mapPostgresErrorToAppError(error);
+  return data === true;
 }

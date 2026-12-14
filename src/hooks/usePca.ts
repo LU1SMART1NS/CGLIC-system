@@ -22,9 +22,14 @@ import {
   type AlteracaoDoDfd,
   gravarPlanejamentoPca,
   listarContratacoesPca,
-  listarPlanejamentoPca
+  listarPlanejamentoPca,
+  listarAlteracoesDoPublicadoPca,
+  listarLeiturasDoPublicadoPca,
+  listarPublicadoPca,
+  pedirLeituraPcaPublicado
 } from '../services/pcaService';
 import type { ContratacaoDoPca, PlanejamentoDaContratacao } from '../utils/pcaConsolidacao';
+import type { AlteracaoDoPublicado, ItemPublicado, LeituraDoPublicadoPca } from '../utils/pcaPublicado';
 import type { AtaDoItemPca, DevolucaoPca } from '../utils/pcaDetector';
 import type { ContratoDoItemPca } from '../utils/pcaInstrumentos';
 
@@ -199,4 +204,33 @@ export function useGravarPlanejamentoPca() {
     mutationFn: gravarPlanejamentoPca,
     onSuccess: () => qc.invalidateQueries({ queryKey: [...PCA_KEY, 'planejamento'] })
   });
+}
+
+/** PCA publicado (migration 341): itens, alterações e leituras do servidor de uma UASG e ano. */
+export function usePcaPublicado(uasg: string, anoPca: number | null) {
+  const { role } = useAuth();
+  const ativo = podeVerPca(role) && Boolean(uasg && anoPca);
+  const itens = useQuery<ItemPublicado[], Error>({
+    queryKey: [...PCA_KEY, 'publicado', uasg, anoPca],
+    queryFn: () => listarPublicadoPca(uasg, anoPca as number),
+    enabled: ativo,
+    staleTime: 5 * 60 * 1000
+  });
+  const alteracoes = useQuery<AlteracaoDoPublicado[], Error>({
+    queryKey: [...PCA_KEY, 'publicado-alteracoes', uasg, anoPca],
+    queryFn: () => listarAlteracoesDoPublicadoPca(uasg, anoPca as number),
+    enabled: ativo,
+    staleTime: 5 * 60 * 1000
+  });
+  const leituras = useQuery<LeituraDoPublicadoPca[], Error>({
+    queryKey: [...PCA_KEY, 'publicado-leituras', uasg, anoPca],
+    queryFn: () => listarLeiturasDoPublicadoPca(uasg, anoPca as number),
+    enabled: ativo,
+    staleTime: 60 * 1000
+  });
+  return { itens, alteracoes, leituras };
+}
+
+export function usePedirLeituraPcaPublicado() {
+  return useMutation({ mutationFn: pedirLeituraPcaPublicado });
 }

@@ -17,18 +17,22 @@ import {
   type ContratacaoNaConsolidacao
 } from '../../utils/pcaConsolidacao';
 import { fraco, plural, rotaDoDfd } from './pcaTriagem';
+import { PublicadoDaContratacao } from './PublicadoDaContratacao';
+import type { AlteracaoDoPublicado, ConferenciaDaContratacao, ItemPublicado } from '../../utils/pcaPublicado';
 
 const linhaInfo: React.CSSProperties = { display: 'flex', gap: '0.5rem', fontSize: '0.85rem', flexWrap: 'wrap' };
 
 /**
  * Planejamento de uma contratação do PCA (entrega 3, migration 340): complexidade e prazo para a área mandar o ETP e
- * o TR à CGLIC, com as sugestões e os avisos. A consulta só lê.
+ * o TR à CGLIC, com as sugestões e os avisos. A consulta só lê. Embaixo, o PCA publicado (entrega 4, migration 341).
  */
 export const PlanejamentoContratacaoModal: React.FC<{
   linha: ContratacaoNaConsolidacao;
   podeGravar: boolean;
   onClose: () => void;
-}> = ({ linha, podeGravar, onClose }) => {
+  /** PCA publicado (entrega 4): a conferência e o histórico desta contratação. */
+  publicado?: { conferencia: ConferenciaDaContratacao | null; historico: AlteracaoDoPublicado[]; itens: Map<string, ItemPublicado>; lidoEm: string | null };
+}> = ({ linha, podeGravar, onClose, publicado }) => {
   const { contratacao: c, resumo, planejamento: p } = linha;
   const toast = useToast();
   const gravar = useGravarPlanejamentoPca();
@@ -129,6 +133,7 @@ export const PlanejamentoContratacaoModal: React.FC<{
         )}
         {p && <div style={fraco}>Gravado por {p.definidoPorNome ?? '—'}.</div>}
         {erro && <NoticeBar tone="danger" testId="pca-planejamento-erro">{erro}</NoticeBar>}
+        {publicado && <PublicadoDaContratacao {...publicado} />}
       </div>
     </Modal>
   );
