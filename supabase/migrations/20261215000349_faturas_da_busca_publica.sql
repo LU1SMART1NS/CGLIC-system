@@ -1,4 +1,4 @@
--- 340 — Faturas lidas da busca pública do Contratos.gov.br (docs/estudos/contratos-gov-fontes-publicas.md, caminho 1).
+-- 349 — Faturas lidas da busca pública do Contratos.gov.br (docs/estudos/contratos-gov-fontes-publicas.md, caminho 1).
 --
 -- Desde 09/12/2026 a rota aberta das faturas (/api/contrato/{id}/faturas) responde 404. As faturas passam a vir da
 -- busca pública (/transparencia/faturas/search, todas as situações), que traz número, emissão, vencimento (data limite
@@ -64,7 +64,7 @@ BEGIN
       RAISE EXCEPTION 'INVALID_PAYLOAD: Fatura repetida na operação: %', v_id USING ERRCODE = '22023';
     END IF;
     v_seen := array_append(v_seen, v_id);
-    -- Migration 340: fatura lida da busca pública (sem NP, data de liquidação, tipo e empenhos).
+    -- Migration 349: fatura lida da busca pública (sem NP, data de liquidação, tipo e empenhos).
     v_parcial := COALESCE((v_elem->>'parcial')::BOOLEAN, FALSE);
 
     INSERT INTO public.contrato_faturas AS f (

@@ -61,7 +61,7 @@ export interface FaturaParaGravar {
   empenhos: Array<{ id_empenho_gov: string; numero_empenho: string | null; valor: number }>;
   /**
    * Lida da busca pública do Contratos.gov.br (desde 15/12/2026), que não informa NP, data de liquidação, tipo do
-   * documento nem os empenhos: a gravação mantém o que já estava gravado nesses campos (migration 340).
+   * documento nem os empenhos: a gravação mantém o que já estava gravado nesses campos (migration 349).
    */
   parcial: boolean;
 }

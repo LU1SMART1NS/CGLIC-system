@@ -224,7 +224,7 @@ As etapas 1, 3, 4 e 5 foram feitas num só PR, a pedido da coordenação. A API 
 | Mudança de vigência, valor, objeto e fornecedor | página do contrato | Grava só quando algo mudou |
 | Empenhos do contrato | página do contrato | Data de emissão e credor vêm do banco ou do Tesouro (STA); nota que nenhum dos dois conhece fica para a próxima rodada |
 | Histórico, responsáveis, garantias | página do contrato | Responsáveis: só os atuais, sem portaria e datas |
-| Faturas | busca pública de faturas, com todas as situações no filtro | Sem NP, data de liquidação, tipo e empenhos: a gravação **mantém** o que já estava no banco (migração 340) |
+| Faturas | busca pública de faturas, com todas as situações no filtro | Sem NP, data de liquidação, tipo e empenhos: a gravação **mantém** o que já estava no banco (migração 349) |
 | Itens | Compras.gov.br (já era a fonte principal) | A leitura de itens do Contratos.gov.br ficou desligada |
 
 A leitura falha em vez de devolver vazio quando o cabeçalho de uma tabela muda, uma linha vem com colunas a mais ou a menos, ou a busca termina antes do total que ela mesma anuncia. Assim, uma mudança de layout não apaga vínculos nem marca faturas como ausentes.
@@ -255,6 +255,6 @@ Tempo: 326 s com 2 leituras em paralelo. Mediana de 0,5 s por contrato para empe
 3. **Etapa 7 – avisos nas telas** sobre dado não informado pela fonte nova.
 4. **Etapa 0 – pedido do token da API v1.** Segue necessário para voltar a ter NP, empenhos por fatura e responsáveis completos.
 
-Para aplicar: migração `20261215000340_faturas_da_busca_publica.sql` e nova versão da Edge Function `sincronizar-fontes`. A migração foi testada em produção dentro de uma transação desfeita:
+Para aplicar: migração `20261215000349_faturas_da_busca_publica.sql` e nova versão da Edge Function `sincronizar-fontes`. A migração foi testada em produção dentro de uma transação desfeita:
 - com fatura parcial, manteve NP, tipo, liquidação e os 4 empenhos;
 - com fatura completa, manteve o comportamento antigo.
