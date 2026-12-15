@@ -1,3 +1,4 @@
+import { useAuth } from '../../context/AuthContext';
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Layers } from 'lucide-react';
@@ -17,14 +18,14 @@ import { CarteiraPagination } from '../carteira/CarteiraPagination';
 import { useCarteiraPagination } from '../carteira/useCarteiraPagination';
 import { useNavigateWithOrigin } from '../../hooks/useDetailOrigin';
 import { usePcaConsolidacao } from '../../hooks/usePcaConsolidacao';
-import { usePcaPrecosDeReferencia } from '../../hooks/usePca';
+import { usePcaPrecosDeReferencia, podeImportarPca } from '../../hooks/usePca';
 import { chavePrecoDoItem, referenciaDoItem } from '../../utils/pcaDetector';
 import { ReferenciaDePreco } from './pcaTriagemUi';
 import { UASGS_CGLIC, UASG_DO_PCA } from '../../config/unidadesGestoras';
 import { formatCurrency } from '../../utils/format';
 import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 import type { GrupoDeItens } from '../../utils/pcaConsolidacao';
-import { fraco, plural, rotaDoDfd } from './pcaTriagem';
+import { fraco, plural, rotaDoDfd, orientacaoSemCarga } from './pcaTriagem';
 
 const POR_PAGINA = 25;
 type Segmento = 'AGREGAR' | 'COM_ATA' | 'TODOS';
@@ -39,6 +40,7 @@ const quantidadeBR = (n: number) => n.toLocaleString('pt-BR', { maximumFractionD
  */
 export const PcaItensPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
+  const podeImportar = podeImportarPca(useAuth().role);
   const uasg = UASGS_CGLIC.includes(params.get('uasg') ?? '') ? (params.get('uasg') as string) : UASG_DO_PCA;
   const t = usePcaConsolidacao(uasg, Number(params.get('pca')) || null, { comItens: true });
   const precosQ = usePcaPrecosDeReferencia(t.ano);
@@ -125,6 +127,11 @@ export const PcaItensPage: React.FC = () => {
         <ErrorState title="Não foi possível carregar os itens" message={mensagemDaLeitura(t.erro)} onRetry={() => void t.recarregar()} testId="pca-itens-erro" />
       ) : (
         <>
+          {precosQ.isError && (
+            <NoticeBar tone="warning" testId="pca-itens-sem-precos">
+              A leitura dos preços de referência não carregou: a coluna Valor saiu sem a referência desta vez. Recarregue a tela.
+            </NoticeBar>
+          )}
           <CarteiraSegmentTabs<Segmento>
             testIdPrefix="pca-itens"
             ariaLabel="Itens"
@@ -151,7 +158,7 @@ export const PcaItensPage: React.FC = () => {
             isError={false}
             isEmpty={filtrados.length === 0}
             emptyTitle={t.grupos.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhum item atende à busca.' : 'Nenhum item nesta aba.'}
-            emptyDescription={t.grupos.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
+            emptyDescription={t.grupos.length === 0 ? orientacaoSemCarga(podeImportar) : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
           >
             <DataTable<GrupoDeItens> testId="pca-itens-tabela" className="data-table-container--flush" data={pageItems}
               keyExtractor={(g) => g.chave} columns={colunas} rowOpen={(g) => () => setAberto(g.chave)} />

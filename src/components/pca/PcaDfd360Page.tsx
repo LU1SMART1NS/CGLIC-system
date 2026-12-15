@@ -5,7 +5,9 @@ import { InstrumentPageState } from '../instrument360/InstrumentPageState';
 import { Instrument360Head } from '../instrument360/Instrument360Head';
 import { Instrument360Hero } from '../instrument360/Instrument360Hero';
 import { HealthTile, HealthTileGrid } from '../instrument360/HealthStripParts';
-import { CarteiraSegmentTabs } from '../carteira/CarteiraSegmentTabs';
+import { Instrument360Tabs } from '../instrument360/Instrument360Tabs';
+import { Instrument360TabPanel } from '../instrument360/Instrument360TabPanel';
+import { useInstrumentTab } from '../instrument360/useInstrumentTab';
 import { DataTable, type Column } from '../../design-system/components/DataTable';
 import { ActionButton } from '../../design-system/components/ActionButton';
 import { AppButton, EmptyState, NoticeBar, StatusBadge, useConfirmDialog, type StatusBadgeVariant } from '../../design-system';
@@ -26,7 +28,8 @@ import { DespachoPcaModal } from './DespachoPcaModal';
 import { GravidadeBadge, InstrumentosDoPca, ReferenciaDePreco } from './pcaTriagemUi';
 import { fraco, plural } from './pcaTriagem';
 
-type Aba = 'ACHADOS' | 'ITENS' | 'DEVOLUCOES' | 'HISTORICO';
+type Aba = 'achados' | 'itens' | 'devolucoes' | 'historico';
+const ABAS: readonly Aba[] = ['achados', 'itens', 'devolucoes', 'historico'];
 
 const NIVEL: Record<NivelDoItem, { label: string; variant: StatusBadgeVariant }> = {
   ITEM: { label: 'Item', variant: 'neutral' },
@@ -66,6 +69,9 @@ export const PcaDfd360Page: React.FC = () => {
   const { ano = '', numero = '' } = useParams<{ ano: string; numero: string }>();
   const [params] = useSearchParams();
   const uasg = UASGS_CGLIC.includes(params.get('uasg') ?? '') ? (params.get('uasg') as string) : UASG_DO_PCA;
+  // Abas no padrão das telas 360 (Ata, Contrato, Pedido): `?aba=` no endereço, mantendo a UASG e o PCA.
+  const { activeTab: aba, goToTab, tabsRef } = useInstrumentTab<Aba>({ tabs: ABAS, defaultTab: 'achados' });
+  const setAba = (a: Aba) => goToTab(a, Object.fromEntries(['uasg', 'pca'].flatMap((k) => (params.get(k) ? [[k, params.get(k) as string]] : []))));
   const numeroDfd = `${Number(numero) || numero}/${ano}`;
   const back = useBackTarget({ path: '/pca/dfds', label: 'Voltar para DFDs' });
   const t = usePcaTriagem(uasg, Number(params.get('pca')) || null);
@@ -76,7 +82,6 @@ export const PcaDfd360Page: React.FC = () => {
   const desfazer = useDesfazerDevolucaoPca();
   const confirmar = useConfirmDialog();
   const toast = useToast();
-  const [aba, setAba] = useState<Aba>('ACHADOS');
   const [despachando, setDespachando] = useState(false);
 
   if (t.carregando) return <Instrument360Page><InstrumentPageState kind="loading" title="Carregando o DFD" /></Instrument360Page>;
@@ -194,29 +199,30 @@ export const PcaDfd360Page: React.FC = () => {
           ]}
         >
           <HealthTileGrid columns={4}>
-            <HealthTile label="Para devolver" value={String(devolver)} hint={devolver ? 'item genérico ou DFD só com genéricos' : 'nenhum motivo de devolução'} tone={devolver ? 'ATENCAO' : undefined} badge={devolver ? 'Devolver' : undefined} positive={!devolver} onClick={() => setAba('ACHADOS')} testId="pca-dfd-tile-devolver" />
-            <HealthTile label="Alertas e sugestões" value={String(alertas)} hint={alertas ? 'ata com o mesmo item ou outra área' : 'nenhum'} onClick={() => setAba('ACHADOS')} testId="pca-dfd-tile-alertas" />
-            <HealthTile label="Itens" value={String(d.itens.length)} hint={genericos ? `${genericos} no PDM ou na classe` : 'todos no nível do item'} tone={genericos ? 'ATENCAO' : undefined} badge={genericos ? 'Genéricos' : undefined} onClick={() => setAba('ITENS')} testId="pca-dfd-tile-itens" />
+            <HealthTile label="Para devolver" value={String(devolver)} hint={devolver ? 'item genérico ou DFD só com genéricos' : 'nenhum motivo de devolução'} tone={devolver ? 'ATENCAO' : undefined} badge={devolver ? 'Devolver' : undefined} positive={!devolver} onClick={() => setAba('achados')} testId="pca-dfd-tile-devolver" />
+            <HealthTile label="Alertas e sugestões" value={String(alertas)} hint={alertas ? 'ata com o mesmo item ou outra área' : 'nenhum'} onClick={() => setAba('achados')} testId="pca-dfd-tile-alertas" />
+            <HealthTile label="Itens" value={String(d.itens.length)} hint={genericos ? `${genericos} no PDM ou na classe` : 'todos no nível do item'} tone={genericos ? 'ATENCAO' : undefined} badge={genericos ? 'Genéricos' : undefined} onClick={() => setAba('itens')} testId="pca-dfd-tile-itens" />
             <HealthTile label="Valor" value={formatCurrency(d.dfd.valorTotal)} hint={plural(contratacoes.length, 'contratação', 'contratações')} compact testId="pca-dfd-tile-valor" />
           </HealthTileGrid>
         </Instrument360Hero>
-      </Instrument360Head>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem 0' }}>
-        <CarteiraSegmentTabs<Aba>
-          testIdPrefix="pca-dfd-aba"
+        <Instrument360Tabs
+          ref={tabsRef}
+          idPrefix="pca-dfd"
           ariaLabel="Seções do DFD"
           active={aba}
           onSelect={setAba}
-          segments={[
-            { id: 'ACHADOS', label: 'Achados', count: d.abertos.length, dot: devolver ? 'var(--color-warning-solid)' : undefined },
-            { id: 'ITENS', label: 'Itens', count: d.itens.length },
-            { id: 'DEVOLUCOES', label: 'Devoluções', count: d.devolucoes.length },
-            { id: 'HISTORICO', label: 'Histórico', count: alteracoes.length }
+          tabs={[
+            { id: 'achados', label: d.abertos.length ? `Achados (${d.abertos.length})` : 'Achados' },
+            { id: 'itens', label: `Itens (${d.itens.length})` },
+            { id: 'devolucoes', label: d.devolucoes.length ? `Devoluções (${d.devolucoes.length})` : 'Devoluções' },
+            // Sem número enquanto carrega ou se a leitura falhou: "Histórico (0)" diria que não há histórico.
+            { id: 'historico', label: alteracoesQ.isSuccess && alteracoes.length ? `Histórico (${alteracoes.length})` : 'Histórico' }
           ]}
         />
+      </Instrument360Head>
 
-        {aba === 'ACHADOS' && (
+      <Instrument360TabPanel idPrefix="pca-dfd" activeTab={aba}>
+        {aba === 'achados' && (
           <div data-testid="pca-dfd-achados">
             {d.abertos.length === 0 && aceitos.length === 0 && <EmptyState title="Nenhum achado neste DFD" description="Os itens estão no nível do item, sem ata com o mesmo item vigente no ano do PCA e sem repetição em outra área." />}
             {d.abertos.map((a) => linhaDoAchado(a, false))}
@@ -229,12 +235,12 @@ export const PcaDfd360Page: React.FC = () => {
           </div>
         )}
 
-        {aba === 'ITENS' && (
+        {aba === 'itens' && (
           <DataTable<ItemDoDfd> testId="pca-dfd-itens" className="data-table-container--flush" data={d.itens}
             keyExtractor={(i) => chaveDoItem(i.classificacao, i.numeroItem)} columns={colunasItens} />
         )}
 
-        {aba === 'DEVOLUCOES' && (
+        {aba === 'devolucoes' && (
           <div data-testid="pca-dfd-devolucoes">
             {d.devolucoes.length === 0 && <EmptyState title="Nenhuma devolução registrada" description='Depois de devolver o DFD no PGC, registre em "Gerar despacho".' />}
             {[...d.devolucoes].sort((a, b) => b.registradoEm.localeCompare(a.registradoEm)).map((dev) => (
@@ -254,7 +260,7 @@ export const PcaDfd360Page: React.FC = () => {
           </div>
         )}
 
-        {aba === 'HISTORICO' && (
+        {aba === 'historico' && (
           <div data-testid="pca-dfd-historico">
             {alteracoesQ.isError && <NoticeBar tone="warning">O histórico não carregou. <AppButton size="xs" variant="link" onClick={() => void alteracoesQ.refetch()}>Tentar de novo</AppButton></NoticeBar>}
             {!alteracoesQ.isError && alteracoes.length === 0 && <EmptyState title="Sem histórico" description="O histórico mostra o que cada carga do CSV incluiu, alterou ou excluiu nos itens deste DFD." />}
@@ -270,7 +276,7 @@ export const PcaDfd360Page: React.FC = () => {
             ))}
           </div>
         )}
-      </div>
+      </Instrument360TabPanel>
       {despachando && <DespachoPcaModal uasg={uasg} numeroDfd={numeroDfd} abertos={d.abertos} podeRegistrar={podeGerir} onClose={() => setDespachando(false)} />}
       {resolverAviso.dialog}
     </Instrument360Page>

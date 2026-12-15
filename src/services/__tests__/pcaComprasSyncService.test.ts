@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MODALIDADES, anosDasCompras, compraParaGravar, lerCompras, mensagemDasCompras, testarPcaCompras, type CompraDaFonte } from '../pcaComprasSyncService';
+import { MODALIDADES, anosDasCompras, leiturasDoDia, compraParaGravar, lerCompras, mensagemDasCompras, testarPcaCompras, type CompraDaFonte } from '../pcaComprasSyncService';
 
 vi.mock('../supabaseClient', () => ({ supabase: null }));
 
@@ -72,8 +72,18 @@ describe('pcaComprasSyncService', () => {
       return pagina(url.endsWith('codigoModalidade=5') ? [daFonte(url.includes('200330') ? 'x' : 'y')] : []);
     }) as unknown as typeof fetch;
     const r = await testarPcaCompras({ fetcher, esperar: semEspera, agora: () => Date.parse('2027-02-10T12:00:00Z') });
-    expect(r.falhas).toEqual([expect.stringMatching(/^2027 200330: /), expect.stringMatching(/^2026 200330: /)]);
-    expect(r.leituras).toEqual([{ uasg: '200331', ano: 2027, compras: 1 }, { uasg: '200331', ano: 2026, compras: 1 }]);
+    expect([...(r.falhas as string[])].sort()).toEqual([expect.stringMatching(/^2026 200330: /), expect.stringMatching(/^2027 200330: /)]);
+    expect(r.leituras).toEqual(expect.arrayContaining([{ uasg: '200331', ano: 2027, compras: 1 }, { uasg: '200331', ano: 2026, compras: 1 }]));
+  });
+
+  it('de janeiro a março, alterna a ordem a cada dia para o ano anterior não ficar sempre pendente', () => {
+    const chaves = (t: string) => leiturasDoDia(Date.parse(t)).map((l) => `${l.ano} ${l.uasg}`);
+    const dia1 = chaves('2027-02-10T12:00:00Z');
+    const dia2 = chaves('2027-02-11T12:00:00Z');
+    expect(new Set([...dia1.slice(0, 2), ...dia2.slice(0, 2)]).size).toBe(4);
+    expect(dia1).toHaveLength(4);
+    // Fora de janeiro a março, só o ano corrente, na mesma ordem todo dia.
+    expect(chaves('2026-12-14T12:00:00Z')).toEqual(chaves('2026-12-15T12:00:00Z'));
   });
 
   it('sem tempo, deixa para a próxima execução', async () => {

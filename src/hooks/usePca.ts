@@ -86,6 +86,17 @@ export function usePcaCargas() {
   });
 }
 
+/** Última carga do CSV de um PCA (UASG + ano): data da posição do PGC no Início e na Execução. */
+export function usePcaUltimaCarga(uasg: string, anoPca: number | null) {
+  const { role } = useAuth();
+  return useQuery<CargaRegistrada | null, Error>({
+    queryKey: [...PCA_KEY, 'cargas', uasg, anoPca],
+    queryFn: async () => (await listarCargasPca(1, { uasg, anoPca: anoPca as number }))[0] ?? null,
+    enabled: podeVerPca(role) && anoPca !== null,
+    staleTime: 60 * 1000
+  });
+}
+
 /** Prévia e gravação usam a mesma RPC; só a gravação limpa as leituras do PCA. */
 export function useImportarCargaPca() {
   const qc = useQueryClient();

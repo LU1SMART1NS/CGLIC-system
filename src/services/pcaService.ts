@@ -278,12 +278,18 @@ export async function listarDfdsDaUasg(uasg: string): Promise<DfdDoPca[]> {
   return linhas.map(linhaParaDfd);
 }
 
-/** Últimas cargas (todas as UASGs), da mais nova para a mais antiga. */
-export async function listarCargasPca(limite = 20): Promise<CargaRegistrada[]> {
-  const { data, error } = await cliente()
+/**
+ * Últimas cargas, da mais nova para a mais antiga. Com `filtro`, só as daquela UASG e ano: a "última carga" de um PCA
+ * não pode sair das 20 mais recentes de todas as UASGs, que outra UASG ou ano pode ocupar inteiras.
+ */
+export async function listarCargasPca(limite = 20, filtro?: { uasg: string; anoPca: number }): Promise<CargaRegistrada[]> {
+  let consulta = cliente()
     .from('pca_cargas')
-    .select('id, ano_pca, uasg, arquivo, itens, dfds, contratacoes, incluidos, alterados, excluidos, importado_por_nome, importado_em')
+    .select('id, ano_pca, uasg, arquivo, itens, dfds, contratacoes, incluidos, alterados, excluidos, importado_por_nome, importado_em');
+  if (filtro) consulta = consulta.eq('uasg', filtro.uasg).eq('ano_pca', filtro.anoPca);
+  const { data, error } = await consulta
     .order('importado_em', { ascending: false })
+    .order('id', { ascending: true })
     .limit(limite);
   if (error) throw mapPostgresErrorToAppError(error);
   return (data ?? []).map(linhaParaCarga);
@@ -401,7 +407,11 @@ export async function listarAtasDosItensPca(uasg: string, anoPca: number): Promi
       .select('*')
       .eq('uasg', uasg)
       .eq('ano_pca', anoPca)
+      // Ordem única (a página seguinte não repete nem pula linha): item do PCA inteiro e ata com a UASG.
       .order('numero_dfd', { ascending: true })
+      .order('classificacao', { ascending: true })
+      .order('numero_item', { ascending: true })
+      .order('uasg_ata', { ascending: true })
       .order('numero_ata', { ascending: true })
       .order('numero_item_ata', { ascending: true })
       .range(de, ate)
@@ -420,8 +430,10 @@ export async function listarContratosDosItensPca(uasg: string, anoPca: number): 
       .eq('uasg', uasg)
       .eq('ano_pca', anoPca)
       .order('numero_dfd', { ascending: true })
+      .order('classificacao', { ascending: true })
+      .order('numero_item', { ascending: true })
       .order('contract_key', { ascending: true })
-      .order('numero_item_contrato', { ascending: true })
+      .order('numero_item_contrato', { ascending: true, nullsFirst: true })
       .range(de, ate)
   ).catch((e) => {
     throw mapPostgresErrorToAppError(e);
@@ -435,7 +447,8 @@ export async function listarDevolucoesPca(uasg: string): Promise<DevolucaoPca[]>
     .from('v_pca_devolucoes')
     .select('*')
     .eq('uasg', uasg)
-    .order('registrado_em', { ascending: false });
+    .order('registrado_em', { ascending: false })
+    .order('id', { ascending: true });
   if (error) throw mapPostgresErrorToAppError(error);
   return (data ?? []).map(linhaParaDevolucao);
 }
@@ -510,25 +523,34 @@ export function linhaParaPlanejamento(r: any): PlanejamentoDaContratacao {
 
 /** Contratações de um PCA (UASG + ano), como vêm do CSV do PGC. */
 export async function listarContratacoesPca(uasg: string, anoPca: number): Promise<ContratacaoDoPca[]> {
-  const { data, error } = await cliente()
-    .from('pca_contratacoes')
-    .select('uasg, numero, ano_pca, titulo, status, situacao_execucao, categoria, inicio, conclusao, prazo_dias')
-    .eq('uasg', uasg)
-    .eq('ano_pca', anoPca)
-    .limit(2000);
-  if (error) throw mapPostgresErrorToAppError(error);
-  return (data ?? []).map(linhaParaContratacao);
+  // Todas as páginas, com ordem única: o PostgREST corta em 1.000 linhas (max_rows) mesmo com limit maior.
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('pca_contratacoes')
+      .select('uasg, numero, ano_pca, titulo, status, situacao_execucao, categoria, inicio, conclusao, prazo_dias')
+      .eq('uasg', uasg)
+      .eq('ano_pca', anoPca)
+      .order('numero', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaContratacao);
 }
 
 /** Planejamento gravado das contratações da UASG (complexidade, prazo de ETP+TR, observação). */
 export async function listarPlanejamentoPca(uasg: string): Promise<PlanejamentoDaContratacao[]> {
-  const { data, error } = await cliente()
-    .from('pca_contratacao_planejamento')
-    .select('uasg, numero, complexidade, prazo_etp_tr, observacao, definido_por_nome, definido_em')
-    .eq('uasg', uasg)
-    .limit(5000);
-  if (error) throw mapPostgresErrorToAppError(error);
-  return (data ?? []).map(linhaParaPlanejamento);
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('pca_contratacao_planejamento')
+      .select('uasg, numero, complexidade, prazo_etp_tr, observacao, definido_por_nome, definido_em')
+      .eq('uasg', uasg)
+      .order('numero', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaPlanejamento);
 }
 
 export interface PlanejamentoParaGravar {
@@ -609,15 +631,19 @@ export async function listarPublicadoPca(uasg: string, anoPca: number): Promise<
 
 /** Alterações do publicado registradas pelo servidor (as 2.000 mais recentes). */
 export async function listarAlteracoesDoPublicadoPca(uasg: string, anoPca: number): Promise<AlteracaoDoPublicado[]> {
-  const { data, error } = await cliente()
-    .from('pca_publicado_alteracoes')
-    .select('id, orgao, numero_item_pncp, numero_contratacao, tipo, campos, atualizado_na_fonte_em, registrado_em')
-    .eq('uasg', uasg)
-    .eq('ano_pca', anoPca)
-    .order('id', { ascending: false })
-    .limit(2000);
-  if (error) throw mapPostgresErrorToAppError(error);
-  return (data ?? []).map(linhaParaAlteracaoDoPublicado);
+  // Todo o histórico: duas republicações que mudem as datas de todos os itens já passam de 1.000 linhas.
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('pca_publicado_alteracoes')
+      .select('id, orgao, numero_item_pncp, numero_contratacao, tipo, campos, atualizado_na_fonte_em, registrado_em')
+      .eq('uasg', uasg)
+      .eq('ano_pca', anoPca)
+      .order('id', { ascending: false })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaAlteracaoDoPublicado);
 }
 
 export async function listarLeiturasDoPublicadoPca(uasg: string, anoPca: number): Promise<LeituraDoPublicadoPca[]> {
@@ -672,24 +698,32 @@ export function linhaParaVinculoDaContratacao(r: any): VinculoDaContratacao {
 }
 
 export async function listarAjustesDaExecucaoPca(uasg: string): Promise<AjusteDaExecucao[]> {
-  const { data, error } = await cliente()
-    .from('pca_contratacao_execucao')
-    .select('uasg, numero, situacao, motivo, definido_por_nome, definido_em')
-    .eq('uasg', uasg)
-    .limit(5000);
-  if (error) throw mapPostgresErrorToAppError(error);
-  return (data ?? []).map(linhaParaAjusteDaExecucao);
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('pca_contratacao_execucao')
+      .select('uasg, numero, situacao, motivo, definido_por_nome, definido_em')
+      .eq('uasg', uasg)
+      .order('numero', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaAjusteDaExecucao);
 }
 
 export async function listarVinculosDaExecucaoPca(uasg: string): Promise<VinculoDaContratacao[]> {
-  const { data, error } = await cliente()
-    .from('v_pca_contratacao_vinculos')
-    .select('id, uasg, numero, tipo, referencia, numero_instrumento, uasg_instrumento, objeto, fornecedor, vigencia_fim, valor, faturado, encontrado, vinculado_por_nome, vinculado_em')
-    .eq('uasg', uasg)
-    .order('vinculado_em', { ascending: true })
-    .limit(5000);
-  if (error) throw mapPostgresErrorToAppError(error);
-  return (data ?? []).map(linhaParaVinculoDaContratacao);
+  const linhas = await lerTodasAsPaginas<unknown>((de, ate) =>
+    cliente()
+      .from('v_pca_contratacao_vinculos')
+      .select('id, uasg, numero, tipo, referencia, numero_instrumento, uasg_instrumento, objeto, fornecedor, vigencia_fim, valor, faturado, encontrado, vinculado_por_nome, vinculado_em')
+      .eq('uasg', uasg)
+      .order('vinculado_em', { ascending: true })
+      .order('id', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  return linhas.map(linhaParaVinculoDaContratacao);
 }
 
 /** Situação nula volta ao calculado. */
@@ -794,23 +828,32 @@ export function linhaParaCompraDaUasg(r: any, ligacao: any | undefined): CompraD
 
 /** Compras da UASG publicadas no ano, com a ligação (duas leituras pequenas: dezenas de compras por ano). */
 export async function listarComprasDaUasg(uasg: string, ano: number): Promise<CompraDaUasg[]> {
-  const [compras, ligacoes] = await Promise.all([
+  const compras = await lerTodasAsPaginas<any>((de, ate) =>
     cliente()
       .from('pca_compras')
       .select('id_compra, uasg, ano, numero_compra, ano_compra, modalidade, amparo_legal, processo, objeto, srp, valor_estimado, valor_homologado, existe_resultado, situacao, publicada_em, excluida')
       .eq('uasg', uasg)
       .eq('ano', ano)
-      .order('publicada_em', { ascending: false })
-      .limit(5000),
-    cliente()
+      .order('publicada_em', { ascending: false, nullsFirst: false })
+      .order('id_compra', { ascending: true })
+      .range(de, ate)
+  ).catch((e) => {
+    throw mapPostgresErrorToAppError(e);
+  });
+  // Só as ligações destas compras: lidas todas de uma vez, passadas 1.000 cairiam algumas, e compra ligada voltaria
+  // a aparecer "sem ligação".
+  const ids = compras.map((r) => String(r.id_compra));
+  const ligacoes: any[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await cliente()
       .from('pca_compra_vinculos')
       .select('id_compra, numero_contratacao, fora_do_pca, justificativa, definido_por_nome, definido_em')
-      .limit(5000)
-  ]);
-  if (compras.error) throw mapPostgresErrorToAppError(compras.error);
-  if (ligacoes.error) throw mapPostgresErrorToAppError(ligacoes.error);
-  const porId = new Map((ligacoes.data ?? []).map((l: any) => [String(l.id_compra), l]));
-  return (compras.data ?? []).map((r: any) => linhaParaCompraDaUasg(r, porId.get(String(r.id_compra))));
+      .in('id_compra', ids.slice(i, i + 200));
+    if (error) throw mapPostgresErrorToAppError(error);
+    ligacoes.push(...(data ?? []));
+  }
+  const porId = new Map(ligacoes.map((l: any) => [String(l.id_compra), l]));
+  return compras.map((r: any) => linhaParaCompraDaUasg(r, porId.get(String(r.id_compra))));
 }
 
 /** Liga a compra a uma contratação (numero), ou a marca como fora do PCA (fora + justificativa); sem os dois, desfaz. */

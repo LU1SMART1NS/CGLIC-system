@@ -1,3 +1,5 @@
+import { useAuth } from '../../context/AuthContext';
+import { podeImportarPca } from '../../hooks/usePca';
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ListChecks } from 'lucide-react';
@@ -21,7 +23,7 @@ import { formatCurrency } from '../../utils/format';
 import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 import { InstrumentosDoPca, SituacaoDoDfdBadge } from './pcaTriagemUi';
 import { AbrirDfdPca } from './AbrirDfdPca';
-import { fraco, plural, rotaDoDfd } from './pcaTriagem';
+import { fraco, plural, rotaDoDfd, orientacaoSemCarga } from './pcaTriagem';
 
 const POR_PAGINA = 25;
 type Segmento = SituacaoDfdPca | 'TODOS';
@@ -48,6 +50,7 @@ function resumoDosAchados(t: DfdNaTriagem): string {
 export const PcaDfdsPage: React.FC = () => {
   const navigate = useNavigateWithOrigin();
   const [params, setParams] = useSearchParams();
+  const podeImportar = podeImportarPca(useAuth().role);
   const uasg = UASGS_CGLIC.includes(params.get('uasg') ?? '') ? (params.get('uasg') as string) : UASG_DO_PCA;
   const t = usePcaTriagem(uasg, Number(params.get('pca')) || null);
   const [segmentoEscolhido, setSegmento] = useState<Segmento | null>((params.get('situacao') as Segmento) || null);
@@ -171,7 +174,7 @@ export const PcaDfdsPage: React.FC = () => {
             isError={false}
             isEmpty={filtrados.length === 0}
             emptyTitle={t.triagem.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhum DFD atende à busca.' : area && daArea.length === 0 ? 'Nenhum DFD desta área.' : 'Nenhum DFD nesta situação.'}
-            emptyDescription={t.triagem.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca ? 'Ajuste a busca.' : `Os ${plural(daArea.length, 'DFD', 'DFDs')} ${area ? 'da área' : 'do PCA'} estão nas outras abas.`}
+            emptyDescription={t.triagem.length === 0 ? orientacaoSemCarga(podeImportar) : busca ? 'Ajuste a busca.' : `Os ${plural(daArea.length, 'DFD', 'DFDs')} ${area ? 'da área' : 'do PCA'} estão nas outras abas.`}
           >
             <DataTable<DfdNaTriagem> testId="pca-dfds-tabela" className="data-table-container--flush" data={pageItems}
               keyExtractor={(d) => d.dfd.numeroDfd} columns={colunas} rowOpen={(d) => () => navigate(rotaDoDfd(uasg, d.dfd.numeroDfd, t.ano))} />

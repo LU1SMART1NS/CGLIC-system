@@ -8,14 +8,14 @@ import { DataTable, type Column } from '../../design-system/components/DataTable
 import { ErrorState } from '../../design-system/components/ErrorState';
 import { SkeletonLoader } from '../../design-system/components/SkeletonLoader';
 import { ActionButton } from '../../design-system/components/ActionButton';
-import { AppSelect, NoticeBar, StatusBadge } from '../../design-system';
+import { AppSelect, InfoHint, NoticeBar, StatusBadge, Tabs } from '../../design-system';
 import { AdminListShell } from '../admin/shared/AdminListShell';
 import { CarteiraSegmentTabs } from '../carteira/CarteiraSegmentTabs';
 import { CarteiraFilterBar, carteiraCounter } from '../carteira/CarteiraFilterBar';
 import { CarteiraPagination } from '../carteira/CarteiraPagination';
 import { useCarteiraPagination } from '../carteira/useCarteiraPagination';
 import { useAuth } from '../../context/AuthContext';
-import { podeImportarPca, usePcaCargas, usePcaComprasDaUasg, usePcaExecucaoGravada, usePcaItensDoPca, usePedirLeituraPcaCompras } from '../../hooks/usePca';
+import { podeImportarPca, usePcaUltimaCarga, usePcaComprasDaUasg, usePcaExecucaoGravada, usePcaItensDoPca, usePedirLeituraPcaCompras } from '../../hooks/usePca';
 import { useToast } from '../../design-system/components/Toast';
 import { usePcaConsolidacao } from '../../hooks/usePcaConsolidacao';
 import { UASGS_CGLIC, UASG_DO_PCA } from '../../config/unidadesGestoras';
@@ -38,10 +38,10 @@ import {
 import { LigarCompraPcaModal } from './LigarCompraPcaModal';
 import { ExecucaoContratacaoModal } from './ExecucaoContratacaoModal';
 import { RelatorioRiscosPcaModal } from './RelatorioRiscosPcaModal';
-import { COR_SITUACAO_EXECUCAO, fraco, plural } from './pcaTriagem';
+import { COR_SITUACAO_EXECUCAO, fraco, plural, orientacaoSemCarga } from './pcaTriagem';
 
 const POR_PAGINA = 25;
-type Segmento = SituacaoNaExecucao | 'TODAS' | 'COMPRAS';
+type Segmento = SituacaoNaExecucao | 'TODAS';
 type FiltroDeCompras = SituacaoDaCompra | 'TODAS';
 const ROTULO_DA_COMPRA: Record<SituacaoDaCompra, string> = { SEM_LIGACAO: 'Sem ligação', LIGADA: 'Ligada ao PCA', FORA_DO_PCA: 'Fora do PCA' };
 const COR_DA_COMPRA: Record<SituacaoDaCompra, 'warning' | 'info' | 'neutral'> = { SEM_LIGACAO: 'warning', LIGADA: 'info', FORA_DO_PCA: 'neutral' };
@@ -71,7 +71,7 @@ export const PcaExecucaoPage: React.FC = () => {
   const itensQ = usePcaItensDoPca(uasg, t.ano);
   const temSeguinte = Boolean(t.ano && t.anos.includes(t.ano + 1));
   const seguinteQ = usePcaItensDoPca(uasg, temSeguinte ? (t.ano as number) + 1 : null);
-  const cargasQ = usePcaCargas();
+  const cargasQ = usePcaUltimaCarga(uasg, t.ano);
   const [hoje] = useState(() => hojeEmBrasilia());
   const [segmentoEscolhido, setSegmento] = useState<Segmento | null>(null);
   const [busca, setBusca] = useState('');
@@ -91,14 +91,13 @@ export const PcaExecucaoPage: React.FC = () => {
     [t.linhas, gravado.ajustes.data, gravado.vinculos.data, seguinteQ.data, itensQ.data, hoje, compras]
   );
   const resumo = useMemo(() => resumirExecucao(execucao), [execucao]);
-  const posicaoPgc = useMemo(() => {
-    const c = (cargasQ.data ?? []).filter((k) => k.uasg === uasg && k.anoPca === t.ano).sort((a, b) => b.importadoEm.localeCompare(a.importadoEm))[0];
-    return c?.importadoEm ?? null;
-  }, [cargasQ.data, uasg, t.ano]);
+  const posicaoPgc = cargasQ.data?.importadoEm ?? null;
+  // O PCA seguinte só entra no relatório quando foi lido: falha ou carregando diria "nenhum item de mesmo código".
+  const seguinteLido = temSeguinte && seguinteQ.isSuccess;
 
-  const conta = (s: Exclude<Segmento, 'COMPRAS'>) => (s === 'TODAS' ? execucao.length : resumo.contagem[s]);
+  const conta = (s: Segmento) => (s === 'TODAS' ? execucao.length : resumo.contagem[s]);
   const segmento: Segmento = segmentoEscolhido ?? (ORDEM_DOS_SEGMENTOS.find((s) => (s === 'VENCIDA' || s === 'EM_RISCO') && resumo.contagem[s]) ?? 'TODAS');
-  const daAba = useMemo(() => execucao.filter((e) => segmento === 'TODAS' || segmento === 'COMPRAS' || e.situacao === segmento), [execucao, segmento]);
+  const daAba = useMemo(() => execucao.filter((e) => segmento === 'TODAS' || e.situacao === segmento), [execucao, segmento]);
   const comprasDaAba = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return comprasValidas
@@ -121,8 +120,11 @@ export const PcaExecucaoPage: React.FC = () => {
   const { currentPage, setPage, pageItems } = useCarteiraPagination(filtradas, (e: ContratacaoNaExecucao) => e.linha.contratacao.numero, POR_PAGINA);
   const itemAberto = aberta ? execucao.find((e) => e.linha.contratacao.numero === aberta) ?? null : null;
   const falhaGravado = gravado.ajustes.isError || gravado.vinculos.isError;
-  const carregando = t.carregando || gravado.ajustes.isLoading || gravado.vinculos.isLoading || itensQ.isLoading;
+  // As compras entram na situação (compra ligada conclui): sem esperar por elas, a situação mudaria depois de aberta.
+  const carregando = t.carregando || gravado.ajustes.isLoading || gravado.vinculos.isLoading || itensQ.isLoading || comprasQ.isLoading;
 
+  // Abas da tela (padrão da Previsão e dos Modelos): as contratações do PCA e as compras da UASG, cada uma com o seu trilho.
+  const visao: 'contratacoes' | 'compras' = params.get('aba') === 'compras' ? 'compras' : 'contratacoes';
   const mudar = (mudancas: Record<string, string | null>) => {
     const p = new URLSearchParams(params);
     for (const [k, v] of Object.entries(mudancas)) {
@@ -174,7 +176,7 @@ export const PcaExecucaoPage: React.FC = () => {
         icon={<Activity size={26} color="var(--primary)" aria-hidden="true" />}
         actions={
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            {podeGravar && segmento === 'COMPRAS' && <ActionButton action="sincronizar" size="sm" label="Ler as compras agora" onClick={() => void lerCompras()} disabled={pedirCompras.isPending} data-testid="pca-execucao-ler-compras" />}
+            {podeGravar && visao === 'compras' && <ActionButton action="sincronizar" size="sm" label="Ler as compras agora" onClick={() => void lerCompras()} disabled={pedirCompras.isPending} data-testid="pca-execucao-ler-compras" />}
             <ActionButton action="abrir" size="sm" label="Relatório de riscos" onClick={() => setRelatorio(true)} disabled={!t.ano || carregando || execucao.length === 0} data-testid="pca-execucao-relatorio" />
             <HeaderRefreshAction
               onRefresh={() => Promise.all([t.recarregar(), gravado.ajustes.refetch(), gravado.vinculos.refetch(), comprasQ.refetch()])}
@@ -186,6 +188,13 @@ export const PcaExecucaoPage: React.FC = () => {
           </div>
         }
       />
+      <Tabs
+        tabs={[{ id: 'contratacoes', label: 'Contratações' }, { id: 'compras', label: 'Compras', count: semLigacao || undefined }]}
+        activeTabId={visao}
+        onTabChange={(id) => mudar({ aba: id === 'compras' ? 'compras' : null })}
+        ariaLabel="Visão da execução"
+        testId="pca-execucao-visao"
+      />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 220px))', gap: '0.75rem' }}>
         <AppSelect label="UASG" value={uasg} onChange={(e) => mudar({ uasg: e.target.value, pca: null })} data-testid="pca-execucao-uasg">
           {UASGS_CGLIC.map((u) => <option key={u} value={u}>{u}</option>)}
@@ -196,19 +205,62 @@ export const PcaExecucaoPage: React.FC = () => {
           </AppSelect>
         )}
       </div>
-      {!carregando && !t.erro && execucao.length > 0 && (
+      {visao === 'contratacoes' && !carregando && !t.erro && execucao.length > 0 && posicaoPgc && (
+        // As contagens já estão no trilho: aqui fica só a data da posição do PGC, que o trilho não diz.
         <div style={{ ...fraco, fontSize: '0.85rem' }} data-testid="pca-execucao-resumo">
-          {plural(resumo.total, 'contratação', 'contratações')} ({formatCurrency(resumo.valorTotal)}): {resumo.contagem.CONCLUIDA} concluída{resumo.contagem.CONCLUIDA === 1 ? '' : 's'}, {resumo.contagem.EM_DIA} em dia, {resumo.contagem.EM_RISCO} em risco ({formatCurrency(resumo.valor.EM_RISCO)}), {resumo.contagem.VENCIDA} vencida{resumo.contagem.VENCIDA === 1 ? '' : 's'} ({formatCurrency(resumo.valor.VENCIDA)}) e {resumo.contagem.NAO_REALIZADA} não realizada{resumo.contagem.NAO_REALIZADA === 1 ? '' : 's'}.
-          {posicaoPgc ? ` Fases conforme o CSV do PGC importado em ${formatDataHoraBR(posicaoPgc)}.` : ''}
+          {plural(resumo.total, 'contratação', 'contratações')} ({formatCurrency(resumo.valorTotal)}), com as fases do CSV do PGC importado em {formatDataHoraBR(posicaoPgc)}.
         </div>
       )}
       {comprasQ.isError && <NoticeBar tone="warning" testId="pca-execucao-falha-compras">Não foi possível ler as compras da UASG: a ligação das compras não entra nas situações abaixo.</NoticeBar>}
       {falhaGravado && <NoticeBar tone="warning" testId="pca-execucao-falha">Não foi possível ler os ajustes e vínculos gravados: as situações abaixo são só as calculadas.</NoticeBar>}
+      {(itensQ.isError || (temSeguinte && seguinteQ.isError) || cargasQ.isError) && (
+        <NoticeBar tone="warning" testId="pca-execucao-falha-leituras">
+          Não carregou: {[itensQ.isError && `os itens do PCA ${t.ano}`, temSeguinte && seguinteQ.isError && `os itens do PCA ${(t.ano ?? 0) + 1}`, cargasQ.isError && 'a data da última carga do CSV'].filter(Boolean).join(', ')}. As situações e o relatório saem sem isso; recarregue a tela.
+        </NoticeBar>
+      )}
       {carregando ? (
         <SkeletonLoader variant="card" count={3} testId="pca-execucao-carregando" />
       ) : t.erro ? (
         <ErrorState title="Não foi possível carregar a execução" message={mensagemDaLeitura(t.erro)} onRetry={() => void t.recarregar()} testId="pca-execucao-erro" />
       ) : (
+        visao === 'compras' ? (
+            <>
+              <CarteiraSegmentTabs<FiltroDeCompras>
+                testIdPrefix="pca-execucao-compras"
+                ariaLabel="Situação das compras"
+                active={filtroCompras}
+                onSelect={setFiltroCompras}
+                segments={[
+                  { id: 'SEM_LIGACAO', label: 'Sem ligação', count: semLigacao, dot: semLigacao ? 'var(--color-warning-solid)' : undefined },
+                  { id: 'LIGADA', label: 'Ligadas ao PCA', count: comprasValidas.filter((k) => situacaoDaCompra(k) === 'LIGADA').length },
+                  { id: 'FORA_DO_PCA', label: 'Fora do PCA', count: comprasValidas.filter((k) => situacaoDaCompra(k) === 'FORA_DO_PCA').length },
+                  { id: 'TODAS', label: 'Todas', count: comprasValidas.length }
+                ]}
+              />
+              <CarteiraFilterBar
+                busca={busca}
+                searchPlaceholder="Buscar por número, processo, objeto ou contratação..."
+                onChangeBusca={setBusca}
+                hasActiveFilters={Boolean(busca)}
+                onResetFilters={() => setBusca('')}
+                counter={carteiraCounter(comprasDaAba.length, comprasValidas.length, Boolean(busca) || filtroCompras !== 'TODAS', 'compra', 'compras')}
+                testIdPrefix="pca-execucao-compras"
+              >
+                <InfoHint label="Como ligar as compras" content={`Compras publicadas no PNCP pela UASG ${uasg} em ${t.ano}, lidas todo dia pelo servidor. A fonte não diz a qual contratação do PCA a compra pertence: ligue cada uma, ou marque como fora do PCA com justificativa. A compra com resultado conclui a contratação.`} testId="pca-execucao-compras-regra" />
+              </CarteiraFilterBar>
+              <AdminListShell
+                testId="pca-execucao-compras-lista"
+                isLoading={comprasQ.isLoading}
+                isError={false}
+                isEmpty={!comprasQ.isLoading && comprasDaAba.length === 0}
+                emptyTitle={comprasValidas.length === 0 ? `Nenhuma compra da UASG ${uasg} publicada em ${t.ano} foi lida ainda.` : filtroCompras === 'SEM_LIGACAO' ? 'Todas as compras do ano estão ligadas ao PCA ou marcadas como fora dele.' : 'Nenhuma compra aqui.'}
+                emptyDescription={comprasValidas.length === 0 ? 'O servidor lê as compras uma vez por dia.' : 'Escolha outra situação.'}
+              >
+                <DataTable<CompraDaUasg> testId="pca-execucao-compras-tabela" className="data-table-container--flush" data={comprasDaAba}
+                  keyExtractor={(k) => k.idCompra} columns={colunasDasCompras} rowOpen={(k) => () => setCompraAberta(k.idCompra)} />
+              </AdminListShell>
+            </>
+        ) : (
         <>
           <CarteiraSegmentTabs<Segmento>
             testIdPrefix="pca-execucao"
@@ -222,47 +274,9 @@ export const PcaExecucaoPage: React.FC = () => {
                 count: conta(s),
                 dot: s === 'VENCIDA' && conta(s) ? 'var(--color-danger-solid)' : s === 'EM_RISCO' && conta(s) ? 'var(--color-warning-solid)' : undefined
               })),
-              { id: 'TODAS', label: 'Todas', count: conta('TODAS') },
-              { id: 'COMPRAS', label: 'Compras sem ligação', count: semLigacao, dot: semLigacao ? 'var(--color-warning-solid)' : undefined }
+              { id: 'TODAS', label: 'Todas', count: conta('TODAS') }
             ]}
           />
-          {segmento === 'COMPRAS' ? (
-            <>
-              <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'end', flexWrap: 'wrap' }}>
-                <div style={{ width: 200 }}>
-                  <AppSelect label="Mostrar" value={filtroCompras} onChange={(e) => setFiltroCompras(e.target.value as FiltroDeCompras)} data-testid="pca-execucao-filtro-compras">
-                    <option value="SEM_LIGACAO">Sem ligação ({semLigacao})</option>
-                    <option value="LIGADA">Ligadas ao PCA ({comprasValidas.filter((k) => situacaoDaCompra(k) === 'LIGADA').length})</option>
-                    <option value="FORA_DO_PCA">Fora do PCA ({comprasValidas.filter((k) => situacaoDaCompra(k) === 'FORA_DO_PCA').length})</option>
-                    <option value="TODAS">Todas ({comprasValidas.length})</option>
-                  </AppSelect>
-                </div>
-                <p style={{ ...fraco, fontSize: '0.85rem', margin: 0, flex: 1, minWidth: 240 }}>
-                  Compras publicadas no PNCP pela UASG {uasg} em {t.ano}, lidas todo dia pelo servidor. A fonte não diz a qual contratação do PCA a compra pertence: ligue cada uma, ou marque como fora do PCA com justificativa. A compra com resultado conclui a contratação.
-                </p>
-              </div>
-              <CarteiraFilterBar
-                busca={busca}
-                searchPlaceholder="Buscar por número, processo, objeto ou contratação..."
-                onChangeBusca={setBusca}
-                hasActiveFilters={Boolean(busca)}
-                onResetFilters={() => setBusca('')}
-                counter={carteiraCounter(comprasDaAba.length, comprasValidas.length, Boolean(busca) || filtroCompras !== 'TODAS', 'compra', 'compras')}
-                testIdPrefix="pca-execucao-compras"
-              />
-              <AdminListShell
-                testId="pca-execucao-compras-lista"
-                isLoading={comprasQ.isLoading}
-                isError={false}
-                isEmpty={!comprasQ.isLoading && comprasDaAba.length === 0}
-                emptyTitle={comprasValidas.length === 0 ? `Nenhuma compra da UASG ${uasg} publicada em ${t.ano} foi lida ainda.` : filtroCompras === 'SEM_LIGACAO' ? 'Todas as compras do ano estão ligadas ao PCA ou marcadas como fora dele.' : 'Nenhuma compra aqui.'}
-                emptyDescription={comprasValidas.length === 0 ? 'O servidor lê as compras uma vez por dia.' : 'Escolha outra opção em Mostrar.'}
-              >
-                <DataTable<CompraDaUasg> testId="pca-execucao-compras-tabela" className="data-table-container--flush" data={comprasDaAba}
-                  keyExtractor={(k) => k.idCompra} columns={colunasDasCompras} rowOpen={(k) => () => setCompraAberta(k.idCompra)} />
-              </AdminListShell>
-            </>
-          ) : (
           <>
           <CarteiraFilterBar
             busca={busca}
@@ -279,15 +293,15 @@ export const PcaExecucaoPage: React.FC = () => {
             isError={false}
             isEmpty={filtradas.length === 0}
             emptyTitle={execucao.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhuma contratação atende à busca.' : 'Nenhuma contratação nesta situação.'}
-            emptyDescription={execucao.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
+            emptyDescription={execucao.length === 0 ? orientacaoSemCarga(podeGravar) : busca ? 'Ajuste a busca.' : 'Escolha outra aba.'}
           >
             <DataTable<ContratacaoNaExecucao> testId="pca-execucao-tabela" className="data-table-container--flush" data={pageItems}
               keyExtractor={(e) => e.linha.contratacao.numero} columns={colunas} rowOpen={(e) => () => setAberta(e.linha.contratacao.numero)} />
             <CarteiraPagination page={currentPage} pageSize={POR_PAGINA} total={filtradas.length} onChange={setPage} testIdPrefix="pca-execucao" />
           </AdminListShell>
           </>
-          )}
         </>
+        )
       )}
       {compraEmAberto && (
         <LigarCompraPcaModal compra={compraEmAberto} contratacoes={execucao} anoPca={t.ano} podeGravar={podeGravar} onClose={() => setCompraAberta(null)} />
@@ -295,7 +309,7 @@ export const PcaExecucaoPage: React.FC = () => {
       {itemAberto && <ExecucaoContratacaoModal item={itemAberto} podeGravar={podeGravar} onClose={() => setAberta(null)} />}
       {relatorio && t.ano && (
         <RelatorioRiscosPcaModal ano={t.ano} uasg={uasg} hoje={hoje} posicaoPgc={posicaoPgc ? posicaoPgc.slice(0, 10) : null}
-          linhas={execucao} pcaSeguinteCarregado={temSeguinte} compras={comprasQ.isSuccess ? compras : undefined} onClose={() => setRelatorio(false)} />
+          linhas={execucao} pcaSeguinteCarregado={seguinteLido} compras={comprasQ.isSuccess ? compras : undefined} onClose={() => setRelatorio(false)} />
       )}
     </PageContainer>
   );

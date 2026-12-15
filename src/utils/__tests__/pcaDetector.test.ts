@@ -33,15 +33,18 @@ describe('detector do PCA', () => {
     expect(detectarAchadosPca(cinco)).toEqual([]);
   });
 
-  it('Q8: item com ata vigente; a chave muda se mudar a ata', () => {
+  it('Q8: item com ata vigente; a chave não muda com o saldo das atas', () => {
     const atas = [
       { uasg: '200331', numeroDfd: '1/2026', classificacao: 'MATERIAL' as const, numeroItem: 1, comparadoPor: 'CODIGO' as const, numeroAta: '00042/2026', uasgAta: '200331', numeroItemAta: '00002', saldoDisponivel: 50 },
       { uasg: '200331', numeroDfd: '1/2026', classificacao: 'MATERIAL' as const, numeroItem: 1, comparadoPor: 'CODIGO' as const, numeroAta: '00010/2026', uasgAta: '200331', numeroItemAta: '00001', saldoDisponivel: 5 }
     ];
     const q8 = detectarAchadosPca([it_({})], atas).find((x) => x.regra === 'Q8')!;
     expect(q8.detalhe).toBe('tem item 2 da ata 00042/2026, vigente no ano do PCA e com saldo (e mais 1 ata)');
-    expect(q8.chave).toBe('PCA::200331::1/2026::Q8::MATERIAL-1::00042/2026-200331-00002');
+    expect(q8.chave).toBe('PCA::200331::1/2026::Q8::MATERIAL-1::00010/2026-200331-00001');
     expect(q8.gravidade).toBe('ALERTA');
+    // O consumo muda qual ata tem mais saldo, mas não a chave: o aceito não volta.
+    const consumida = [{ ...atas[0], saldoDisponivel: 1 }, atas[1]];
+    expect(detectarAchadosPca([it_({})], consumida).find((x) => x.regra === 'Q8')!.chave).toBe(q8.chave);
   });
 
   it('Q8: ata só pelo PDM é item parecido, não achado', () => {

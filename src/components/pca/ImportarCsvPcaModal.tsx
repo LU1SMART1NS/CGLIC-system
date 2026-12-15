@@ -121,6 +121,12 @@ export const ImportarCsvPcaModal: React.FC<{ onFechar: () => void }> = ({ onFech
                       <StatusBadge label={`${previa.excluidos} excluídos`} variant="danger" size="sm" dot={false} />
                     </>}
             </div>
+            {carga.itens.length > 0 && carga.contratacoes.length === 0 && (
+              <NoticeBar tone="warning" testId="importar-csv-pca-sem-contratacao">
+                Nenhum item do arquivo está em contratação. Isso só é esperado antes da consolidação; se o PCA já tem
+                contratações no PGC, exporte o CSV de novo e importe sem abrir o arquivo numa planilha.
+              </NoticeBar>
+            )}
             {!previa.primeiraCarga && previa.dfdsAlterados.length > 0 && (
               <div data-testid="importar-csv-pca-dfds-alterados">
                 DFDs com mudança: {previa.dfdsAlterados.join(', ')}

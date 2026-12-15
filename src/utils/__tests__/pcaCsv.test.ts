@@ -97,6 +97,16 @@ describe('lerCsvPca: arquivos com problema', () => {
     expect(carga.anoPca).toBe(2028);
   });
 
+  it('recusa a linha com número da contratação ilegível (arquivo salvo de novo numa planilha)', () => {
+    const texto = [cabecalho, linha({}), linha({ 0: '01/02/2028', 12: '2' }), linha({ 0: '45324', 12: '3' })].join('\n');
+    const carga = lerCsvPca(texto);
+    expect(carga.itens).toHaveLength(1);
+    expect(carga.rejeitadas.map((r) => r.motivo)).toEqual([
+      'número da contratação ilegível ("01/02/2028")',
+      'número da contratação ilegível ("45324")'
+    ]);
+  });
+
   it('aceita DFD ainda sem contratação', () => {
     const carga = lerCsvPca([cabecalho, linha({ 0: '' })].join('\n'));
     expect(carga.itens[0].numeroContratacao).toBeNull();

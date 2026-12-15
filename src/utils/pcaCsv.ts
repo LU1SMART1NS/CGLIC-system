@@ -213,10 +213,17 @@ export function lerCsvPca(texto: string): CargaPca {
     if (!tipo) return rejeitadas.push({ linha, motivo: 'classificação diferente de Material e Serviço' });
     const chave = `${uasg}|${numeroDfd}|${tipo}|${numeroItem}`;
     if (chaves.has(chave)) return rejeitadas.push({ linha, motivo: `item ${numeroItem} de ${tipo === 'MATERIAL' ? 'material' : 'serviço'} repetido no DFD ${numeroDfd}` });
+    // A contratação pode vir vazia (item ainda fora de contratação), mas um valor que não é nº/ano quer dizer que o
+    // arquivo foi alterado, por exemplo salvo de novo numa planilha que trocou "102/2027" por data ou número: sem
+    // rejeitar, a carga entraria com os itens fora das contratações (aconteceu em 14/12/2026).
+    const contratacaoLida = v('contratacao').trim();
+    const numeroContratacao = numeroComAno(contratacaoLida);
+    if (contratacaoLida && !numeroContratacao) {
+      return rejeitadas.push({ linha, motivo: `número da contratação ilegível ("${contratacaoLida.slice(0, 20)}")` });
+    }
     chaves.add(chave);
     uasgs.add(uasg);
 
-    const numeroContratacao = numeroComAno(v('contratacao'));
     const dataConclusaoDfd = dataBR(v('dataDfd'));
     const ano = Number((dataConclusaoDfd ?? '').slice(0, 4)) || Number(numeroContratacao?.split('/')[1]) || 0;
     if (ano) anos.set(ano, (anos.get(ano) ?? 0) + 1);
