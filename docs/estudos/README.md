@@ -11,6 +11,7 @@ Levantamentos e medições feitos antes de mudar o sistema. Nenhum estudo altera
 | [auditoria-duplicacao-modulos.md](auditoria-duplicacao-modulos.md) | 11/11/2026 | Onde a mesma informação é guardada em dois lugares e quais ligações faltam entre os módulos. |
 | [projecao-reajuste-atas.md](projecao-reajuste-atas.md) e [projecao-reajuste-itens.csv](projecao-reajuste-itens.csv) | 23/10/2026 | Quanto cada item das atas pode reajustar. |
 | [nome-do-item-na-ata-assinada.md](nome-do-item-na-ata-assinada.md) | 16/11/2026 | A leitura automática do nome do item no PDF da ata assinada acerta? Medição nos 145 PDFs da carga. |
+| [contratos-gov-fontes-publicas.md](contratos-gov-fontes-publicas.md) | 14/12/2026 | Com a API pública do Contratos.gov.br fora do ar desde 09/12, as consultas públicas substituem? O que se mantém, o que se perde e o plano por etapas. |
 
 ## Financeiro
 

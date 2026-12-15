@@ -9,7 +9,7 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { orchestrateContractEmpenhoSync, contratoIdValido } from './empenhoOrchestrationService';
 import { parseNumeroControlePncpContrato } from './pncpContratoService';
-import { fetchContratoContratosGov, mesclarContratosGov } from './contratosGovContratoService';
+import { contratoMudou, fetchContratoContratosGov, fetchContratoPelaPagina, mesclarContratosGov } from './contratosGovContratoService';
 import { persistirContratoCompletado } from './contratosOficiaisService';
 import { chaveDoContrato } from '../utils/contractKeyUtils';
 import type { ContractTarget, OrchestrationResult } from '../types/empenhoSync';
@@ -186,13 +186,27 @@ export function alvoDoContrato(contract: ContractDashboardRecord, numeroControle
 }
 
 /**
- * Garante o id do Contratos.gov.br: se o registro não tem, busca o contrato avulso
- * (`/contrato/ugorigem/{uasg}/numeroano/{NNNNNAAAA}`) e grava o registro completado no banco, para a
- * próxima sincronização já ter o id. Lança se o Contratos.gov.br falhar; devolve o registro como
- * veio se o contrato não for encontrado (ou houver mais de um com o mesmo número).
+ * Garante o id do Contratos.gov.br: se o registro não tem, busca o contrato pelo número na busca pública e grava o
+ * registro completado no banco, para a próxima sincronização já ter o id. Lança se o Contratos.gov.br falhar;
+ * devolve o registro como veio se o contrato não for encontrado (ou houver mais de um com o mesmo número).
+ *
+ * Com o id, lê a página pública do contrato (a mesma que dá os empenhos, guardada por 5 minutos) e regrava o
+ * contrato quando vigência, valor, objeto ou fornecedor mudaram (termos aditivos): sem a lista da UG, que saiu do ar
+ * em 09/12/2026, é por aqui que o contrato se atualiza. Falha dessa leitura não impede os empenhos.
  */
 export async function completarIdContratosGov(contract: ContractDashboardRecord): Promise<ContractDashboardRecord> {
-  if (contratoIdValido(contract.contratoId)) return contract;
+  if (contratoIdValido(contract.contratoId)) {
+    try {
+      const gov = await fetchContratoPelaPagina(contract.contratoId as string | number, contract.uasg);
+      if (!gov || !contratoMudou(contract, gov)) return contract;
+      const atualizado = mesclarContratosGov(contract, gov);
+      await persistirContratoCompletado(atualizado);
+      return atualizado;
+    } catch (err) {
+      console.warn(`[contratoEmpenhosSincronizacao] contrato ${contract.id} não atualizado pela página pública:`, err);
+      return contract;
+    }
+  }
   const gov = await fetchContratoContratosGov(contract);
   if (!gov || !contratoIdValido(gov.contratoId)) return contract;
   const completo = mesclarContratosGov(contract, gov);

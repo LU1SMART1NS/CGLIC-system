@@ -18,6 +18,8 @@ const itemGov = {
   numero_item_compra: '00004'
 };
 
+const gov = (itens: any[]) => async () => itens;
+
 describe('lerItensDoContrato', () => {
   const fetchMock = vi.fn();
   beforeEach(() => {
@@ -28,21 +30,23 @@ describe('lerItensDoContrato', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('com o id do Contratos.gov.br, lê os itens direto, sem a consulta que descobre o id', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => [itemGov] });
+  it('não consulta o Contratos.gov.br (a rota de itens saiu do ar e a página pública não tem o número do item)', async () => {
     const r = await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026', contratoId: 924668 } as any);
-    expect(fetchMock).toHaveBeenCalledWith('/api-contratos-gov/api/contrato/924668/itens', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(fetchContratosGovData).not.toHaveBeenCalled();
+    expect(r).toEqual({ fonte: null, itens: [] });
+  });
+
+  it('com um leitor do Contratos.gov.br (API v1, quando houver acesso), usa os itens dele', async () => {
+    const r = await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026', contratoId: 924668 } as any, { itensContratosGov: gov([itemGov]) });
     expect(r).toEqual({
       fonte: 'CONTRATOS_GOV',
       itens: [{ numeroItem: 4, descricao: 'CARRETA REBOQUE CAPACIDADE 500 KG', tipo: 'Material', codigoItem: null, quantidade: 27, valorUnitario: 21357.95, valorTotal: 576664.65 }]
     });
   });
 
-  it('sem o id, descobre o contrato pelo número e ano; sem descrição complementar usa o nome do catálogo', async () => {
-    vi.mocked(fetchContratosGovData).mockResolvedValue({ items: [{ ...itemGov, descricao_complementar: '' }] });
-    const r = await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026' } as any);
-    expect(fetchMock).not.toHaveBeenCalled();
+  it('sem descrição complementar usa o nome do catálogo', async () => {
+    const r = await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026' } as any, { itensContratosGov: gov([{ ...itemGov, descricao_complementar: '' }]) });
     expect(r.itens[0].descricao).toBe('CARRETA REBOQUE');
   });
 
@@ -59,35 +63,31 @@ describe('lerItensDoContrato', () => {
   });
 
   it('as telas não pagam a consulta ao Compras.gov.br quando o Contratos.gov.br responde', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => [itemGov] });
-    await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026', contratoId: 924668, numeroControlePncp: 'X-1' } as any);
+    await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026', contratoId: 924668, numeroControlePncp: 'X-1' } as any, { itensContratosGov: gov([itemGov]) });
     expect(fetchContratoItensComprasGov).not.toHaveBeenCalled();
   });
 
   it('com comCodigo, junta o código CATMAT/CATSER do Compras.gov.br pelo número do item e pelo tipo', async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => [itemGov, { ...itemGov, tipo_id: 'Serviço', numero_item_compra: '7' }, { ...itemGov, numero_item_compra: '9' }]
-    });
+    const leitor = gov([itemGov, { ...itemGov, tipo_id: 'Serviço', numero_item_compra: '7' }, { ...itemGov, numero_item_compra: '9' }]);
     vi.mocked(fetchContratoItensComprasGov).mockResolvedValue([
       { numeroItem: '00004', codigoItem: 606413, tipoItem: 'Material' },
       // Mesmo número, outro catálogo: não junta.
       { numeroItem: '00007', codigoItem: 25631, tipoItem: 'Material' }
     ] as any);
-    const r = await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026', contratoId: 924668, numeroControlePncp: 'X-1' } as any, { comCodigo: true });
+    const r = await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026', contratoId: 924668, numeroControlePncp: 'X-1' } as any, { comCodigo: true, itensContratosGov: leitor });
     expect(fetchContratoItensComprasGov).toHaveBeenCalledWith('X-1');
     expect(r.fonte).toBe('CONTRATOS_GOV');
     expect(r.itens.map((i) => [i.numeroItem, i.codigoItem])).toEqual([[4, 606413], [7, null], [9, null]]);
   });
 
   it('com comCodigo e o Compras.gov.br sem resposta, segue com os itens e sem código', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => [{ ...itemGov, tipo_id: 'SERVICO' }] });
+    const leitor = gov([{ ...itemGov, tipo_id: 'SERVICO' }]);
     vi.mocked(fetchContratoItensComprasGov).mockResolvedValue([{ numeroItem: '4', codigoItem: 25631, tipoItem: 'Serviço' }] as any);
-    const r = await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026', contratoId: 924668, numeroControlePncp: 'X-1' } as any, { comCodigo: true });
+    const r = await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026', contratoId: 924668, numeroControlePncp: 'X-1' } as any, { comCodigo: true, itensContratosGov: leitor });
     // "SERVICO" e "Serviço" são o mesmo tipo.
     expect(r.itens[0].codigoItem).toBe(25631);
     vi.mocked(fetchContratoItensComprasGov).mockResolvedValue([]);
-    const sem = await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026', contratoId: 924668, numeroControlePncp: 'X-1' } as any, { comCodigo: true });
+    const sem = await lerItensDoContrato({ uasg: '200331', numero: '00173', ano: '2026', contratoId: 924668, numeroControlePncp: 'X-1' } as any, { comCodigo: true, itensContratosGov: leitor });
     expect(sem.itens).toHaveLength(1);
     expect(sem.itens[0].codigoItem).toBeNull();
   });
@@ -97,8 +97,11 @@ describe('lerItensDoContrato', () => {
   });
 
   it('a leitura resumida dos vínculos sai da mesma leitura (número do item -> quantidade e preço)', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => [itemGov, { ...itemGov, numero_item_compra: null }] });
-    const detalhes = await fetchContractItemDetails({ uasg: '200331', numero: '00173', ano: '2026', contratoId: '924668' } as any);
+    vi.mocked(fetchContratoItensComprasGov).mockResolvedValue([
+      { numeroItem: '00004', quantidadeItem: 27, valorUnitarioItem: 21357.95 },
+      { numeroItem: null, quantidadeItem: 1, valorUnitarioItem: 1 }
+    ] as any);
+    const detalhes = await fetchContractItemDetails({ uasg: '200331', numero: '00173', ano: '2026', contratoId: '924668', numeroControlePncp: 'X-1' } as any);
     expect(Array.from(detalhes)).toEqual([[4, { quantidade: 27, valorUnitario: 21357.95 }]]);
   });
 });

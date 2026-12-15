@@ -59,6 +59,11 @@ export interface FaturaParaGravar {
   referencia: string | null;
   processo: string | null;
   empenhos: Array<{ id_empenho_gov: string; numero_empenho: string | null; valor: number }>;
+  /**
+   * Lida da busca pública do Contratos.gov.br (desde 15/12/2026), que não informa NP, data de liquidação, tipo do
+   * documento nem os empenhos: a gravação mantém o que já estava gravado nesses campos (migration 340).
+   */
+  parcial: boolean;
 }
 
 const texto = (v: unknown): string | null => {
@@ -105,7 +110,8 @@ export function normalizarFatura(raw: any, contratoIdGov?: string | number | nul
         id_empenho_gov: String(d.id_empenho).trim(),
         numero_empenho: texto(d.numero_empenho),
         valor: parseMoneyValue(d.valor_empenho)
-      }))
+      })),
+    parcial: raw?.fonte_publica === true
   };
 }
 

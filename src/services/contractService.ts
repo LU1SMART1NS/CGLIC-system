@@ -5,6 +5,7 @@ import { parseDateBRT, differenceInDays } from './temporalEngineService';
 import { codigoOrgaoDaUasg } from '../config/unidadesGestoras';
 import { VIGENCIA_RULES } from '../config/alertRules';
 import { STATUS_A_VENCER } from '../utils/statusVigencia';
+import { buscarContratosPorInicioDeVigencia } from './contratosGovTransparenciaService';
 
 const BASE_URL = '/api-arp/modulo-contratos';
 
@@ -145,24 +146,22 @@ export function mapContratosGovRecord(c: any, uasgPadrao: string): ContractDashb
   return record;
 }
 
+/** Janela dos contratos novos na busca pública: início de vigência de 90 dias atrás até um ano à frente. */
+export const JANELA_CONTRATOS_NOVOS_DIAS = { antes: 90, depois: 365 };
+
 /**
- * Lista da UG no Contratos.gov.br (fonte completa). `ok = false` quando não respondeu a tempo,
- * respondeu erro ou não devolveu JSON: a lista fica incompleta.
+ * Contratos novos da UG no Contratos.gov.br, pela busca pública filtrada pelo início de vigência (a lista aberta
+ * `/api/contrato/ug/{uasg}` saiu do ar em 09/12/2026, e a lista pública inteira pesa ~20 MB). Os demais contratos
+ * continuam na base (banco) e no Compras.gov.br; os dados de cada um se atualizam pela página dele, na
+ * sincronização dos empenhos. `ok = false` quando a busca falhou: a lista fica incompleta.
  */
-async function fetchContratosGovList(uasg: string): Promise<{ list: any[]; ok: boolean }> {
+async function fetchContratosGovList(uasg: string, hoje: Date = new Date()): Promise<{ list: any[]; ok: boolean }> {
+  const dia = (d: number) => new Date(hoje.getTime() + d * 86_400_000).toISOString().slice(0, 10);
   try {
-    const res = await fetchWithTimeout(`/api-contratos-gov/api/contrato/ug/${uasg}`, CONTRATOS_GOV_TIMEOUT_MS);
-    const contentType = res.headers.get('content-type') || '';
-    if (res.ok && contentType.includes('application/json')) {
-      const list = await res.json();
-      if (Array.isArray(list)) return { list, ok: true };
-      console.warn(`[contractService] Contratos.gov.br retornou formato inesperado para a UG ${uasg}.`);
-      return { list: [], ok: false };
-    }
-    console.warn(`[contractService] Contratos.gov.br indisponível para a UG ${uasg} (status ${res.status}, tipo ${contentType || 'desconhecido'}).`);
-    return { list: [], ok: false };
+    const list = await buscarContratosPorInicioDeVigencia(uasg, dia(-JANELA_CONTRATOS_NOVOS_DIAS.antes), dia(JANELA_CONTRATOS_NOVOS_DIAS.depois));
+    return { list, ok: true };
   } catch (err) {
-    console.warn(`[contractService] Falha ao consultar Contratos.gov.br para UG ${uasg}:`, err);
+    console.warn(`[contractService] Falha na busca pública de contratos do Contratos.gov.br para a UG ${uasg}:`, err);
     return { list: [], ok: false };
   }
 }
@@ -213,6 +212,25 @@ async function fetchComprasGovList(uasg: string): Promise<{ list: any[]; ok: boo
     ok = false;
   }
   return { list, ok };
+}
+
+const vazio = (v: unknown) => v === undefined || v === null || v === '';
+
+/**
+ * O Contratos.gov.br manda nos campos que informa; o que ele não traz fica com o registro de base. Identidade (`id`,
+ * `uasg`) sempre a da base, para a tela não mudar de endereço. 0 não é valor (o mapeamento devolve 0 se vier vazio).
+ */
+export function juntarComContratosGov(base: ContractDashboardRecord, gov: ContractDashboardRecord): ContractDashboardRecord {
+  const definidos = Object.fromEntries(Object.entries(gov).filter(([, v]) => !vazio(v)));
+  return {
+    ...base,
+    ...definidos,
+    id: base.id,
+    uasg: base.uasg,
+    valorGlobal: gov.valorGlobal || base.valorGlobal,
+    valorInicial: gov.valorInicial || base.valorInicial,
+    raw: { ...(base.raw ?? {}), ...(gov.raw ?? {}) }
+  };
 }
 
 /** Compras.gov.br: completa o registro vindo do Contratos.gov.br ou cria o contrato que só existe nele. */
@@ -328,7 +346,10 @@ function montarContratos(
   for (const record of base) contractsMap.set(record.id, { ...record });
   for (const c of resposta.contratosGov.list) {
     const record = mapContratosGovRecord(c, cleanUasg);
-    if (record) contractsMap.set(record.id, record);
+    if (!record) continue;
+    const existente = contractsMap.get(record.id);
+    // A busca pública não traz PNCP nem a compra completa: o que ela não informa fica com o registro já conhecido.
+    contractsMap.set(record.id, existente ? juntarComContratosGov(existente, record) : record);
   }
   for (const c of resposta.comprasGov.list) {
     mergeComprasGovRecord(contractsMap, c, cleanUasg);

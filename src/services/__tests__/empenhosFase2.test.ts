@@ -163,11 +163,31 @@ describe('alvo da sincronização a partir do registro', () => {
 describe('completarIdContratosGov', () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it('com id, não consulta nada', async () => {
+  it('com id, não procura o id; lê a página e, sem mudança, não grava', async () => {
     const busca = vi.spyOn(govService, 'fetchContratoContratosGov');
     const c = contrato({ contratoId: 1 });
+    const pagina = vi.spyOn(govService, 'fetchContratoPelaPagina').mockResolvedValue({ ...c, contratoId: 1 });
+    const grava = vi.spyOn(oficiaisService, 'persistirContratoCompletado');
     expect(await completarIdContratosGov(c)).toBe(c);
     expect(busca).not.toHaveBeenCalled();
+    expect(pagina).toHaveBeenCalledWith(1, '200331');
+    expect(grava).not.toHaveBeenCalled();
+  });
+
+  it('com id e termo aditivo na página (vigência nova), regrava o contrato', async () => {
+    const c = contrato({ contratoId: 1, dataVigenciaFim: '2026-12-31' });
+    vi.spyOn(govService, 'fetchContratoPelaPagina').mockResolvedValue({ ...c, id: 'x', uasg: '200330', dataVigenciaFim: '2027-12-31' });
+    const grava = vi.spyOn(oficiaisService, 'persistirContratoCompletado').mockResolvedValue();
+    const r = await completarIdContratosGov(c);
+    expect(r).toMatchObject({ id: c.id, uasg: c.uasg, dataVigenciaFim: '2027-12-31' });
+    expect(grava).toHaveBeenCalledWith(expect.objectContaining({ id: c.id, dataVigenciaFim: '2027-12-31' }));
+  });
+
+  it('com id e a página fora do ar, segue com o registro como veio (os empenhos dizem se a fonte falhou)', async () => {
+    const c = contrato({ contratoId: 1 });
+    vi.spyOn(govService, 'fetchContratoPelaPagina').mockRejectedValue(new Error('Contratos.gov.br respondeu 503'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await completarIdContratosGov(c)).toBe(c);
   });
 
   it('sem id, busca o contrato avulso, grava o registro completado e devolve com o id', async () => {

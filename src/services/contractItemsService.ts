@@ -1,5 +1,4 @@
-import { fetchContratosGovData, fetchContratoItensComprasGov } from './api';
-import { fetchComTempoLimite, TEMPO_LIMITE_ITENS_MS } from './fetchComTempoLimite';
+import { fetchContratoItensComprasGov } from './api';
 import { parseMoneyValue } from './balanceService';
 import type { ContractDashboardRecord } from '../types';
 
@@ -70,26 +69,13 @@ const textoOuNulo = (v: unknown): string | null => {
 };
 const numeroOuNulo = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Itens do contrato no Contratos.gov.br; pelo id do contrato quando já se sabe, sem a consulta que o descobre. */
-async function itensContratosGov(
-  contract: Pick<ContractDashboardRecord, 'uasg' | 'numero' | 'ano' | 'contratoId'>
-): Promise<any[]> {
-  const contratoId = String(contract.contratoId ?? '').trim();
-  if (/^\d+$/.test(contratoId)) {
-    try {
-      const res = await fetchComTempoLimite(`/api-contratos-gov/api/contrato/${contratoId}/itens`, TEMPO_LIMITE_ITENS_MS, 'Contratos.gov.br');
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) return data;
-      }
-    } catch (err) {
-      console.warn(`[contractItems] itens do contrato ${contratoId} indisponíveis no Contratos.gov.br:`, err);
-    }
-  }
-  if (!contract.uasg || !contract.numero) return [];
-  const gov = await fetchContratosGovData(contract.uasg, contract.numero, contract.ano);
-  return gov.items || [];
-}
+/**
+ * Itens do contrato no Contratos.gov.br. A rota aberta (`/api/contrato/{id}/itens`) saiu do ar em 09/12/2026 e a
+ * página pública não traz o número do item da compra, sem o qual o item não se liga à ata: nada vem daqui até o
+ * acesso à API v1 (docs/estudos/contratos-gov-fontes-publicas.md). Os itens vêm do Compras.gov.br.
+ */
+export type LeitorItensContratosGov = (contract: Pick<ContractDashboardRecord, 'uasg' | 'numero' | 'ano' | 'contratoId'>) => Promise<any[]>;
+const semItensDoContratosGov: LeitorItensContratosGov = async () => [];
 
 /**
  * Itens de um contrato nas APIs oficiais: Contratos.gov.br e, se ele não devolver nada, Compras.gov.br
@@ -102,10 +88,10 @@ async function itensContratosGov(
  */
 export async function lerItensDoContrato(
   contract: Pick<ContractDashboardRecord, 'uasg' | 'numero' | 'ano' | 'numeroControlePncp' | 'contratoId'>,
-  opts: { comCodigo?: boolean } = {}
+  opts: { comCodigo?: boolean; itensContratosGov?: LeitorItensContratosGov } = {}
 ): Promise<LeituraItensContrato> {
-  // 1. Contratos.gov.br
-  const gov = await itensContratosGov(contract);
+  // 1. Contratos.gov.br (no formato da API: `numero_item_compra`, `descricao_complementar`...). Hoje nada vem daqui.
+  const gov = await (opts.itensContratosGov ?? semItensDoContratosGov)(contract);
   if (gov.length > 0) {
     const itens: ItemContratoLido[] = gov.map((i) => ({
       numeroItem: toIntOrNull(i.numero_item_compra),

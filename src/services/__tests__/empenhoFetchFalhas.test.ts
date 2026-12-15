@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fetchContratosGovEmpenhos, fetchPncpContractEmpenhos, TempoEsgotadoError, TEMPO_LIMITE_EMPENHOS_MS } from '../api';
+import { limparPaginasGuardadas } from '../contratosGovTransparenciaService';
 
 const resposta = (status: number, body: unknown) =>
   ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response;
@@ -9,20 +10,38 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('fetchContratosGovEmpenhos: falha da fonte não vira "sem empenho"', () => {
-  it('lista vazia só quando o Contratos.gov.br responde 200 com []', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => resposta(200, [])));
+const PAGINAS = import.meta.glob('./fixtures/contratosGovTransparencia/*.html', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const PAGINA = PAGINAS['./fixtures/contratosGovTransparencia/contrato-475876.html'];
+const PAGINA_SEM_EMPENHOS = PAGINA.replace(/(<strong>Empenhos<\/strong>[\s\S]*?<tbody>)[\s\S]*?(<\/tbody>)/, '$1$2');
+const html = (status: number, corpo: string) => new Response(corpo, { status });
+const notaDoTesouro = (url: string) => {
+  const numero = url.match(/(\d{4}NE\d{6})$/)?.[1] ?? '';
+  return new Response(JSON.stringify({ numero, emissao: '2026-01-02', nome: 'FORNECEDOR', cpfcnpjugidgener: '00.000.000/0001-00' }));
+};
+
+describe('fetchContratosGovEmpenhos (página pública): falha da fonte não vira "sem empenho"', () => {
+  afterEach(() => limparPaginasGuardadas());
+
+  it('lista vazia só quando a página mostra o contrato sem empenho', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => html(200, PAGINA_SEM_EMPENHOS)));
     await expect(fetchContratosGovEmpenhos(977042)).resolves.toEqual([]);
   });
 
-  it('devolve os empenhos quando a fonte responde', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => resposta(200, [{ id: 1, numero: '2026NE000001' }])));
-    await expect(fetchContratosGovEmpenhos(1)).resolves.toHaveLength(1);
+  it('devolve os empenhos da página, com emissão e credor do Tesouro', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api-sta/') ? notaDoTesouro(url) : html(200, PAGINA))));
+    const empenhos = await fetchContratosGovEmpenhos(475876);
+    expect(empenhos).toHaveLength(9);
+    expect(empenhos[0]).toMatchObject({ unidade_gestora: '200330', numero: '2024NE000268', data_emissao: '2026-01-02', empenhado: 24500, credor: 'FORNECEDOR' });
   });
 
-  it('HTTP de erro (ex.: 500 para id inválido) lança com o status', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => resposta(500, '<html>')));
-    await expect(fetchContratosGovEmpenhos('200331-00052-2018')).rejects.toThrow(/respondeu 500/);
+  it('nota que o Tesouro ainda não tem fica de fora (não é inventada)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api-sta/') ? new Response('{}') : html(200, PAGINA))));
+    await expect(fetchContratosGovEmpenhos(475876)).resolves.toEqual([]);
+  });
+
+  it('HTTP de erro lança com o status', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => html(500, '<html>')));
+    await expect(fetchContratosGovEmpenhos(1)).rejects.toThrow(/respondeu 500/);
   });
 
   it('falha de rede lança com mensagem legível', async () => {
@@ -30,9 +49,13 @@ describe('fetchContratosGovEmpenhos: falha da fonte não vira "sem empenho"', ()
     await expect(fetchContratosGovEmpenhos(1)).rejects.toThrow(/Falha de rede ao consultar o Contratos\.gov\.br/);
   });
 
-  it('formato inesperado lança', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => resposta(200, { erro: 'x' })));
-    await expect(fetchContratosGovEmpenhos(1)).rejects.toThrow(/formato inesperado/);
+  it('página fora do formato lança', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => html(200, '<html><body>Em manutenção</body></html>')));
+    await expect(fetchContratosGovEmpenhos(1)).rejects.toThrow(/formato pode ter mudado/);
+  });
+
+  it('id que não é do Contratos.gov.br lança', async () => {
+    await expect(fetchContratosGovEmpenhos('200331-00052-2018')).rejects.toThrow(/inválido/);
   });
 
   it('desiste depois do tempo limite (o contrato 22571 não respondia em 300 s)', async () => {

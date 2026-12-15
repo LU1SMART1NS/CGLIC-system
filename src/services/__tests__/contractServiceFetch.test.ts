@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+vi.mock('../contratosGovTransparenciaService', () => ({ buscarContratosPorInicioDeVigencia: vi.fn() }));
+
 import { buscarContratosNasFontes, deriveIdCompraContratosGov, FONTE_COMPRAS_GOV, FONTE_CONTRATOS_GOV } from '../contractService';
+import { buscarContratosPorInicioDeVigencia } from '../contratosGovTransparenciaService';
 
 const UASG = '200331';
 
@@ -37,11 +41,10 @@ function jsonResponse(body: unknown, init: { ok?: boolean; status?: number } = {
 
 type Handlers = { gov?: () => Promise<Response>; compras?: () => Promise<Response> };
 
+/** O Contratos.gov.br vem da busca pública (contratos novos); o Compras.gov.br, do fetch. */
 function mockFetch({ gov, compras }: Handlers) {
-  const spy = vi.fn((url: string) => {
-    if (String(url).includes('/api-contratos-gov/')) return (gov ?? (async () => jsonResponse([])))();
-    return (compras ?? (async () => jsonResponse({ resultado: [], paginasRestantes: 0 })))();
-  });
+  vi.mocked(buscarContratosPorInicioDeVigencia).mockReset().mockImplementation(async () => (await (gov ?? (async () => jsonResponse([])))()).json());
+  const spy = vi.fn(() => (compras ?? (async () => jsonResponse({ resultado: [], paginasRestantes: 0 })))());
   vi.stubGlobal('fetch', spy);
   return spy;
 }
@@ -80,37 +83,31 @@ describe('buscarContratosNasFontes — fontes e lista incompleta', () => {
 
     const pending = buscarContratosNasFontes(UASG);
     await vi.waitFor(() => {
-      const urls = spy.mock.calls.map((c) => String(c[0]));
-      expect(urls.some((u) => u.includes('/api-contratos-gov/'))).toBe(true);
-      expect(urls.some((u) => u.includes('1_consultarContratos'))).toBe(true);
+      expect(buscarContratosPorInicioDeVigencia).toHaveBeenCalled();
+      expect(spy.mock.calls.map((c: unknown[]) => String(c[0])).some((u) => u.includes('1_consultarContratos'))).toBe(true);
     });
 
     resolveGov(jsonResponse([govContrato('00001/2022')]));
     expect((await pending).contracts).toHaveLength(2);
   });
 
-  it('espera mais de 40s pelo Contratos.gov.br (a UASG 200331 leva ~20s) e depois desiste', async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal('fetch', vi.fn((url: string, init?: { signal?: AbortSignal }) => {
-      if (String(url).includes('/api-contratos-gov/')) {
-        return new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
-        });
-      }
-      return Promise.resolve(jsonResponse({ resultado: [], paginasRestantes: 0 }));
-    }));
+  it('procura no Contratos.gov.br só os contratos novos: início de vigência de 90 dias atrás a um ano à frente', async () => {
+    mockFetch({});
+    await buscarContratosNasFontes(UASG);
+    const [unidade, de, ate] = vi.mocked(buscarContratosPorInicioDeVigencia).mock.calls[0];
+    expect(unidade).toBe(UASG);
+    const dias = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+    expect(dias(de, ate)).toBe(455);
+  });
 
-    const pending = buscarContratosNasFontes(UASG);
-    let settled = false;
-    pending.then(() => { settled = true; });
-
-    await vi.advanceTimersByTimeAsync(40_000);
-    expect(settled).toBe(false);
-
-    await vi.advanceTimersByTimeAsync(10_000);
-    const { fontesComFalha } = await pending;
-    expect(settled).toBe(true);
-    expect(fontesComFalha).toEqual([FONTE_CONTRATOS_GOV]);
+  it('o Contratos.gov.br manda no que informa, mas não apaga o que só a base tem (PNCP)', async () => {
+    mockFetch({ gov: async () => jsonResponse([govContrato('00001/2022', '2031-01-31')]) });
+    const { contracts: [c] } = await buscarContratosNasFontes(UASG, [
+      { id: `${UASG}-00001-2022`, uasg: UASG, numero: '00001/2022', ano: '2022', numeroControlePncp: 'PNCP-1', dataVigenciaFim: '2030-12-31' } as any
+    ]);
+    expect(c.dataVigenciaFim).toBe('2031-01-31');
+    expect(c.numeroControlePncp).toBe('PNCP-1');
+    expect(c.contratoId).toBe(1);
   });
 
   it('fonte completa fora do ar: devolve o que veio e lista a fonte que falhou', async () => {
