@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ContractPagamentosSection } from '../ContractPagamentosSection';
+import { ContractPagamentosSection, etapaDaFatura, procuradaNoPortal } from '../ContractPagamentosSection';
 import { PaymentCyclePanel } from '../payment/PaymentCyclePanel';
 import { formatCurrencyInputBR, maskDateInputBR, parseDateInputBR } from '../payment/paymentFormUtils';
 import { useFaturasDoContrato } from '../../../hooks/useFaturasDoContrato';
@@ -247,6 +247,51 @@ describe('ContractPagamentosSection', () => {
     expect(html).toMatch(/Liquidadas aguardando OB[\s\S]{0,400}?>0</);
     expect(html).toContain('sem NP');
     expect(html).not.toContain('>aguardando<');
+  });
+
+  describe('faturas sem NP (consulta pública do Contratos.gov.br, migration 350)', () => {
+    const recente = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
+    const semNp = (over: any = {}) =>
+      fatura({ idFatura: 2, numero: '13701', valor: 1000, emissao: recente, paga: false, ordensBancarias: null, obEmissao: null, np: null,
+        dataLiquidacao: null, empenhos: null, situacao: 'Pendente', ...over });
+
+    it('procura no Portal só a fatura não paga, não cancelada e emitida há até um ano', () => {
+      expect(procuradaNoPortal(semNp({ emissao: '2026-01-10' }), '2026-12-15')).toBe(true);
+      expect(procuradaNoPortal(semNp({ emissao: '2025-12-01' }), '2026-12-15')).toBe(false);
+      expect(procuradaNoPortal(semNp({ emissao: '2026-12-01', cancelada: true }), '2026-12-15')).toBe(false);
+      expect(procuradaNoPortal(semNp({ emissao: '2026-12-01', np: '2026NP000001' }), '2026-12-15')).toBe(false);
+      expect(procuradaNoPortal(semNp({ emissao: '2026-12-01', paga: true }), '2026-12-15')).toBe(false);
+    });
+
+    it('liquidada sem NP dentro do prazo é "Liquidada"; fora do prazo, "Sem como confirmar"', () => {
+      expect(etapaDaFatura(semNp({ emissao: '2026-11-01', dataLiquidacao: '2026-11-20' }), '2026-12-15').label).toBe('Liquidada');
+      expect(etapaDaFatura(semNp({ emissao: '2024-11-01', dataLiquidacao: '2024-11-20' }), '2026-12-15').label).toBe('Sem como confirmar');
+    });
+
+    it('avisa que a fonte pública não traz NP e mostra que o pagamento é procurado no Portal', () => {
+      faturas({ faturas: [fatura(), semNp()], resumo, sincronizadoEm: '2026-12-15T15:22:00Z' });
+      const html = renderSection();
+      expect(html).toContain('contract-faturas-sem-np');
+      expect(html).toContain('1 fatura está sem NP');
+      expect(html).toContain('procurando no Portal');
+      expect(html).toContain('do Portal da Transparência');
+    });
+
+    it('OB achada no Portal aparece com a origem; mais de uma OB fica a conferir', () => {
+      faturas({
+        faturas: [
+          semNp({ paga: true, ordensBancarias: '2026OB160756', obEmissao: '2026-11-19' }),
+          semNp({ idFatura: 3, numero: '900/2', pagamentoAConferir: true, obsAConferir: '2026OB148226 (CAESB), 2026OB159674 (CAESB)' })
+        ],
+        resumo,
+        sincronizadoEm: '2026-12-15T15:22:00Z'
+      });
+      const html = renderSection();
+      expect(html).toContain('2026OB160756');
+      expect(html).toContain('achada no Portal da Transparência');
+      expect(html).toContain('mais de uma OB cita a fatura: 2026OB148226 (CAESB), 2026OB159674 (CAESB)');
+      expect(html).not.toContain('de outra despesa');
+    });
   });
 
   it('OB da NP de outra despesa: "sem como confirmar", coluna de OB indica a OB e não conta como aguardando', () => {

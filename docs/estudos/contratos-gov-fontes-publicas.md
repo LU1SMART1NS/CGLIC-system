@@ -307,3 +307,14 @@ Teste em produção dentro de transação desfeita, com os dados reais do Portal
 Limites:
 - Telas e relatórios que leem `ordens_bancarias` diretamente (por exemplo, OBs por data) não veem as OBs do Portal.
 - Estorno ou cancelamento de OB no Portal não é tratado.
+
+### 10.3 Avisos nas telas (etapa 7)
+
+Na aba Pagamentos do contrato:
+- aviso de que as faturas sem NP vêm da consulta pública, que não informa NP, data de liquidação nem empenho, e de que o pagamento delas é procurado no Portal;
+- na coluna da ordem bancária: "procurando no Portal" e, quando achada, "achada no Portal da Transparência"; mais de uma OB citando a fatura aparece como "mais de uma OB cita a fatura";
+- a fatura liquidada sem NP conta como "aguardando OB" enquanto é procurada no Portal (até um ano depois da emissão). Depois disso volta a "sem como confirmar".
+
+No cabeçalho do contrato não há mudança: os fiscais aparecem pelo nome e pela situação, que a página pública traz.
+
+Mudança de layout das páginas: a leitura falha com a mensagem do campo que mudou. A sincronização fica "parcial" com essa mensagem no painel de sincronização, sem apagar dados.
