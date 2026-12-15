@@ -96,6 +96,23 @@ describe('interpretarPaginaDoContrato', () => {
     expect(() => interpretarPaginaDoContrato(1, comValor)).toThrow(/fora do formato/);
   });
 
+  it('completa com zeros o número de nota que a página mostra curto', () => {
+    const curta = '<tr><td> 200331 </td><td> 2024NE0248 </td><td> - </td><td> 339039 - SERVICOS </td>' + '<td> 10,00 </td>'.repeat(8) + '</tr>';
+    const pagina = PAGINA_475876.replace(/(<strong>Empenhos<\/strong>[\s\S]*?<tbody>)/, `$1${curta}`);
+    const lidos = interpretarPaginaDoContrato(1, pagina).empenhos;
+    expect(lidos[0]).toMatchObject({ ug: '200331', numero: '2024NE000248', empenhado: 10 });
+    const longa = PAGINA_475876.replace(/(<strong>Empenhos<\/strong>[\s\S]*?<tbody>)/, `$1${curta.replace('2024NE0248', '2024NE0000248')}`);
+    expect(() => interpretarPaginaDoContrato(1, longa)).toThrow(/fora do formato/);
+  });
+
+  it('junta numa nota só as linhas repetidas da mesma nota, somando os valores', () => {
+    const linha = (n: string, v: string) => `<tr><td> 200331 </td><td> ${n} </td><td> - </td><td> 339039 - SERVICOS </td>` + `<td> ${v} </td>`.repeat(8) + '</tr>';
+    const pagina = PAGINA_475876.replace(/(<strong>Empenhos<\/strong>[\s\S]*?<tbody>)/, `$1${linha('2024NE000248', '24.597,62')}${linha('2024NE0248', '0,00')}${linha('2024ne000248', '1,00')}`);
+    const lidos = interpretarPaginaDoContrato(1, pagina).empenhos.filter((e) => e.numero === '2024NE000248');
+    expect(lidos).toHaveLength(1);
+    expect(lidos[0]).toMatchObject({ empenhado: 24598.62, pago: 24598.62 });
+  });
+
   it('falha quando o cabeçalho de uma seção muda', () => {
     const mudou = PAGINA_475876.replace('<th>RP Pg</th>', '<th>RP Pago</th>');
     expect(() => interpretarPaginaDoContrato(1, mudou)).toThrow(/mudou de formato/);

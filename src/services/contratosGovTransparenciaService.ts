@@ -288,13 +288,16 @@ export function interpretarPaginaDoContrato(id: string | number, html: string): 
   const linhasDeEmpenho = tabelas['Empenhos'].linhas.filter(
     (c) => !(textoDoHtml(c[0]) === '' && textoDoHtml(c[1]) === '' && c.slice(4).every((v) => valorEmReais(textoDoHtml(v)) === 0))
   );
-  const empenhos = linhasDeEmpenho.map((c, i) => {
+  const linhas = linhasDeEmpenho.map((c, i) => {
     const onde = `empenho ${i + 1} do contrato ${id}`;
     const ug = textoDoHtml(c[0]);
-    const numeroNe = textoDoHtml(c[1]).toUpperCase();
-    if (!/^\d{6}$/.test(ug) || !/^\d{4}NE\d{6}$/.test(numeroNe)) {
-      throw new LeituraPublicaError(`Empenho fora do formato na página do contrato ${id}: ${ug} ${numeroNe}.`);
+    const lido = textoDoHtml(c[1]).toUpperCase();
+    // A página às vezes mostra a nota sem os zeros (contrato 92017: "2024NE0248" é a 2024NE000248).
+    const curto = /^(\d{4})NE(\d{1,6})$/.exec(lido);
+    if (!/^\d{6}$/.test(ug) || !curto) {
+      throw new LeituraPublicaError(`Empenho fora do formato na página do contrato ${id}: ${ug} ${lido}.`);
     }
+    const numeroNe = `${curto[1]}NE${curto[2].padStart(6, '0')}`;
     return {
       ug,
       numero: numeroNe,
@@ -310,6 +313,19 @@ export function interpretarPaginaDoContrato(id: string | number, html: string): 
       rpPago: valorObrigatorio(c[11], onde)
     };
   });
+  // A mesma nota pode vir em mais de uma linha, digitada de outro jeito (contrato 92017: "2024NE0248" e
+  // "2024ne000372" ao lado das linhas certas, zeradas). Uma nota é uma só: os valores se somam.
+  const VALORES = ['empenhado', 'aLiquidar', 'liquidado', 'pago', 'rpInscrito', 'rpALiquidar', 'rpLiquidado', 'rpPago'] as const;
+  const porNota = new Map<string, (typeof linhas)[number]>();
+  for (const l of linhas) {
+    const chave = `${l.ug}|${l.numero}`;
+    const ja = porNota.get(chave);
+    if (!ja) { porNota.set(chave, { ...l }); continue; }
+    for (const v of VALORES) ja[v] = Math.round((ja[v] + l[v]) * 100) / 100;
+    ja.planoInterno ??= l.planoInterno;
+    ja.naturezaDespesa ??= l.naturezaDespesa;
+  }
+  const empenhos = [...porNota.values()];
 
   return {
     id: String(id),

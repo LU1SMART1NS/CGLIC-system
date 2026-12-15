@@ -210,3 +210,51 @@ Etapas 1 e 2 são só leitura e podem começar já; elas confirmam ou derrubam a
 2. Abrir o pedido formal do token da API v1 (usuário institucional, só leitura, órgão 30911, UASGs 200330 e 200331).
 3. Aceitar as perdas da seção 5: NP das faturas novas, valor por empenho em faturas com mais de um empenho, descrição completa de itens novos sem número no PNCP.
 4. Ordem das etapas (sugerida: 1 e 2, depois 3, que destrava o PCA).
+
+## 9. Implementação (15/12/2026)
+
+As etapas 1, 3, 4 e 5 foram feitas num só PR, a pedido da coordenação. A API antiga (`/api/contrato/...`) deixa de ser chamada para contratos, empenhos, histórico, responsáveis, garantias e faturas.
+
+### 9.1 O que passou a vir das páginas públicas
+
+| Dado | Fonte nova | Observação |
+|---|---|---|
+| id do contrato no Contratos.gov.br | busca pública de contratos (por UASG e número) | Número ambíguo não é usado |
+| Contratos novos | busca pública por início de vigência (90 dias para trás, 365 para frente) | |
+| Mudança de vigência, valor, objeto e fornecedor | página do contrato | Grava só quando algo mudou |
+| Empenhos do contrato | página do contrato | Data de emissão e credor vêm do banco ou do Tesouro (STA); nota que nenhum dos dois conhece fica para a próxima rodada |
+| Histórico, responsáveis, garantias | página do contrato | Responsáveis: só os atuais, sem portaria e datas |
+| Faturas | busca pública de faturas, com todas as situações no filtro | Sem NP, data de liquidação, tipo e empenhos: a gravação **mantém** o que já estava no banco (migração 340) |
+| Itens | Compras.gov.br (já era a fonte principal) | A leitura de itens do Contratos.gov.br ficou desligada |
+
+A leitura falha em vez de devolver vazio quando o cabeçalho de uma tabela muda, uma linha vem com colunas a mais ou a menos, ou a busca termina antes do total que ela mesma anuncia. Assim, uma mudança de layout não apaga vínculos nem marca faturas como ausentes.
+
+Casos que a página traz e o leitor trata:
+- linha de empenho vazia (sem UG, sem número, tudo zerado) é ignorada;
+- nota mostrada sem zeros ("2024NE0248") é completada (2024NE000248);
+- a mesma nota em mais de uma linha vira uma nota só, com os valores somados;
+- contrato que é uma NE ("2025NE000441") é buscado pelo próprio número.
+
+### 9.2 Comparação com o banco, sem gravar (427 contratos vigentes)
+
+Tempo: 326 s com 2 leituras em paralelo. Mediana de 0,5 s por contrato para empenhos e 0,8 s para faturas.
+
+| | Igual ao banco | Página traz mais | Banco tem mais |
+|---|---|---|---|
+| Empenhos | 401 contratos | 11 contratos (17 notas) | 15 contratos (34 vínculos) |
+| Faturas | 404 contratos | 22 contratos (61 faturas novas) | 0 |
+
+- Os 34 vínculos que só o banco tem são de origem EMENDA (30) e MANUAL (4). A sincronização remove apenas vínculos de origem FONTE, então eles ficam.
+- 3 notas aguardam o Tesouro: nem o banco nem o STA as conhecem ainda.
+- O contrato 92017, que falhou na primeira rodada, é lido depois das correções da seção 9.1.
+
+### 9.3 O que ainda não foi feito
+
+1. **Etapa 6 – pagamento das faturas novas.** As faturas novas entram sem NP, e as OBs são ligadas pela NP. Elas aparecem sem pagamento até a etapa 6 (Portal da Transparência) ou o token.
+2. **Contratos participantes.** A sincronização precisa do número do item, que a página não mostra. Continua na API antiga: falha sem apagar nada e espera o token.
+3. **Etapa 7 – avisos nas telas** sobre dado não informado pela fonte nova.
+4. **Etapa 0 – pedido do token da API v1.** Segue necessário para voltar a ter NP, empenhos por fatura e responsáveis completos.
+
+Para aplicar: migração `20261215000340_faturas_da_busca_publica.sql` e nova versão da Edge Function `sincronizar-fontes`. A migração foi testada em produção dentro de uma transação desfeita:
+- com fatura parcial, manteve NP, tipo, liquidação e os 4 empenhos;
+- com fatura completa, manteve o comportamento antigo.
