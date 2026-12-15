@@ -258,3 +258,52 @@ Tempo: 326 s com 2 leituras em paralelo. Mediana de 0,5 s por contrato para empe
 Para aplicar: migração `20261215000349_faturas_da_busca_publica.sql` e nova versão da Edge Function `sincronizar-fontes`. A migração foi testada em produção dentro de uma transação desfeita:
 - com fatura parcial, manteve NP, tipo, liquidação e os 4 empenhos;
 - com fatura completa, manteve o comportamento antigo.
+
+### 9.4 Primeiro ciclo em produção (15/12/2026)
+
+Migração 349 aplicada e função publicada às 15:05 GMT; primeiro ciclo completo de faturas e empenhos às 19:01 GMT.
+
+| | Antes (15:05) | Depois do ciclo |
+|---|---|---|
+| Faturas | 7.437 | 7.502 |
+| Faturas com NP / com liquidação / ligações fatura–empenho | 7.311 / 7.141 / 7.657 | iguais |
+| Vínculos contrato–empenho | 2.388 | 2.409 (22 novos, R$ 6,54 mi; 1 removido) |
+
+- As 17 notas que as páginas mostravam e o banco não tinha ligado foram ligadas.
+- 31 vínculos de emenda viraram FONTE porque a fonte passou a listar a nota (regra da migration 255).
+- O vínculo removido era uma cópia da nota 2025NE000278 com "HPE" no número, que contava R$ 478 mil em dobro no contrato 00111/2025.
+- O próprio Contratos.gov.br lista as notas 2026NE000479 (contratos 00092 e 00334/2026) e 2026NE000483 (00333 e 00337/2026) em dois contratos cada.
+
+## 10. Etapas 2 e 6: pagamento das faturas sem NP pelo Portal (15/12/2026)
+
+### 10.1 Teste (etapa 2), só leitura
+
+Caminho: empenho do contrato → documentos ligados ao empenho no Portal (pagamentos) → documento de cada OB (observação). Regra de ligação: OB de empenho do contrato, emitida entre a emissão da fatura e um ano depois, cuja observação cita o número da fatura. Uma OB só: confirmada; mais de uma: a conferir.
+
+| Teste | Faturas | Acerto | A conferir | Não achou | Erro |
+|---|---|---|---|---|---|
+| Só dados do Portal (função temporária, apagada no mesmo dia) | 40 pagas em out–nov/2026 | 40 | 0 | 0 | 0 |
+| OBs do Tesouro (mesmo texto da observação), base inteira | 5.509 pagas desde 2024 | 90,7% | 1,3% | 8,1% | 0 |
+
+- A citação aceita, além do número inteiro (regra da migration 123), número curto ("NF 117"), número sem acento ("OFICIO Nº 12708") e faixas ("455798 A 455832"). É segura porque as candidatas já são só as OBs dos empenhos do contrato.
+- Boa parte dos "não achou" na base inteira são ligações duvidosas da regra antiga pela NP (OB de outro contrato ou anterior à fatura).
+- Fatos do Portal: `documentos-relacionados` ignora a página e devolve a lista toda; o documento da OB não traz a NP.
+- A situação da fatura no Contratos.gov.br não serve de filtro: 8 faturas "Pendente" sem NP já tinham OB.
+
+### 10.2 Implementação (etapa 6)
+
+- Migração `20261215000350_pagamento_pelo_portal.sql`:
+  - tabelas `ordens_bancarias_portal` (OBs lidas no Portal) e `empenho_portal_consultas` (quando cada empenho foi lido);
+  - `gravar_pagamentos_do_empenho_portal()`, `ob_cita_fatura_do_contrato()`;
+  - `recalcular_pagamento_faturas()` com um segundo bloco para as faturas sem NP. O bloco das faturas com NP não muda.
+- A sincronização de OBs (recurso `ordens_bancarias`, de hora em hora) usa o tempo que sobra depois do Tesouro para ler no Portal os empenhos dos contratos com fatura sem NP e sem pagamento, emitida no último ano. Cada empenho é relido no máximo a cada 6 horas.
+- A conferência do pagamento da fatura passa a mostrar a OB do Portal quando a fatura não tem NP.
+
+Teste em produção dentro de transação desfeita, com os dados reais do Portal:
+- 39 das 40 faturas voltaram com a mesma OB; a outra dependia de um empenho de 2024 fora dos dados do teste;
+- nenhuma fatura com NP mudou;
+- 8 faturas antigas sem NP ganharam OB (conferidas no texto das OBs).
+
+Limites:
+- Telas e relatórios que leem `ordens_bancarias` diretamente (por exemplo, OBs por data) não veem as OBs do Portal.
+- Estorno ou cancelamento de OB no Portal não é tratado.

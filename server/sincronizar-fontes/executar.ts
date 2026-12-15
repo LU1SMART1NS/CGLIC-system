@@ -395,7 +395,11 @@ export async function executarPedido(
   } else if (pedido.recurso === 'faturas') {
     resultado = await deps.sincronizarFaturasDaCarteira(uasg as string, { forcar: pedido.forcar, orcamentoMs: ORCAMENTO_DE_TEMPO_MS });
   } else if (pedido.recurso === 'ordens_bancarias') {
-    resultado = await deps.sincronizarOrdensBancariasDaCarteira(uasg as string, { forcar: pedido.forcar, orcamentoMs: ORCAMENTO_DE_TEMPO_MS });
+    resultado = await deps.sincronizarOrdensBancariasDaCarteira(uasg as string, {
+      forcar: pedido.forcar,
+      orcamentoMs: ORCAMENTO_DE_TEMPO_MS,
+      chavePortal: deps.chaveDoPortal()
+    });
   } else resultado = await deps.sincronizarSaldosItens({ forcar: pedido.forcar });
   return { ...base, dry: false, duracaoMs: deps.agora() - inicio, resultado };
 }
