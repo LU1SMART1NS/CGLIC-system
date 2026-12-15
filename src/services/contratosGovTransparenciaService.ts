@@ -292,8 +292,9 @@ export function interpretarPaginaDoContrato(id: string | number, html: string): 
     const onde = `empenho ${i + 1} do contrato ${id}`;
     const ug = textoDoHtml(c[0]);
     const lido = textoDoHtml(c[1]).toUpperCase();
-    // A página às vezes mostra a nota sem os zeros (contrato 92017: "2024NE0248" é a 2024NE000248).
-    const curto = /^(\d{4})NE(\d{1,6})$/.exec(lido);
+    // A página às vezes mostra a nota sem os zeros (contrato 92017: "2024NE0248" é a 2024NE000248) ou com
+    // uma anotação depois do número (contrato 641614: "2025NE000278 HPE"): vale o número.
+    const curto = /^(\d{4})NE(\d{1,6})(?:\s+\S.*)?$/.exec(lido);
     if (!/^\d{6}$/.test(ug) || !curto) {
       throw new LeituraPublicaError(`Empenho fora do formato na página do contrato ${id}: ${ug} ${lido}.`);
     }
