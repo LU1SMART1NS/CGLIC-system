@@ -9,7 +9,7 @@ import { ErrorState } from '../../design-system/components/ErrorState';
 import { SkeletonLoader } from '../../design-system/components/SkeletonLoader';
 import { ActionButton } from '../../design-system/components/ActionButton';
 import { useToast } from '../../design-system/components/Toast';
-import { AppSelect, COR_DA_SITUACAO, NoticeBar, StatusBadge, useConfirmDialog, type StatusBadgeVariant } from '../../design-system';
+import { AppSelect, COR_DA_SITUACAO, NoticeBar, StatusBadge, Tabs, useConfirmDialog, type StatusBadgeVariant } from '../../design-system';
 import { AdminListShell } from '../admin/shared/AdminListShell';
 import { CarteiraSegmentTabs } from '../carteira/CarteiraSegmentTabs';
 import { CarteiraFilterBar, carteiraCounter } from '../carteira/CarteiraFilterBar';
@@ -35,7 +35,7 @@ import {
   type SituacaoDoPlanejamento
 } from '../../utils/pcaConsolidacao';
 import { PlanejamentoContratacaoModal } from './PlanejamentoContratacaoModal';
-import { COR_NO_PUBLICADO, fraco, plural } from './pcaTriagem';
+import { COR_NO_PUBLICADO, fraco, plural, orientacaoSemCarga } from './pcaTriagem';
 import {
   ROTULO_NO_PUBLICADO,
   chaveDoItemPublicado,
@@ -46,7 +46,7 @@ import {
 } from '../../utils/pcaPublicado';
 
 const POR_PAGINA = 25;
-type Segmento = SituacaoDoPlanejamento | 'TODAS' | 'POR_MES';
+type Segmento = SituacaoDoPlanejamento | 'TODAS';
 
 const COR_PLANEJAMENTO: Record<SituacaoDoPlanejamento, StatusBadgeVariant> = {
   A_DEFINIR: COR_DA_SITUACAO.NEUTRO,
@@ -102,6 +102,8 @@ export const PcaContratacoesPage: React.FC = () => {
   const { currentPage, setPage, pageItems } = useCarteiraPagination(filtradas, (l: ContratacaoNaConsolidacao) => l.contratacao.numero, POR_PAGINA);
   const linhaAberta = aberta ? t.linhas.find((l) => l.contratacao.numero === aberta) ?? null : null;
 
+  // Abas da tela (padrão da Previsão e dos Modelos): a lista com o trilho de situações e a visão por mês.
+  const visao: 'lista' | 'mes' = params.get('aba') === 'mes' ? 'mes' : 'lista';
   const mudar = (mudancas: Record<string, string | null>) => {
     const p = new URLSearchParams(params);
     for (const [k, v] of Object.entries(mudancas)) {
@@ -219,6 +221,13 @@ export const PcaContratacoesPage: React.FC = () => {
           </div>
         }
       />
+      <Tabs
+        tabs={[{ id: 'lista', label: 'Contratações' }, { id: 'mes', label: 'Por mês' }]}
+        activeTabId={visao}
+        onTabChange={(id) => mudar({ aba: id === 'mes' ? 'mes' : null })}
+        ariaLabel="Visão das contratações"
+        testId="pca-contratacoes-visao"
+      />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 220px))', gap: '0.75rem' }}>
         <AppSelect label="UASG" value={uasg} onChange={(e) => mudar({ uasg: e.target.value, pca: null })} data-testid="pca-contratacoes-uasg">
           {UASGS_CGLIC.map((u) => <option key={u} value={u}>{u}</option>)}
@@ -228,7 +237,7 @@ export const PcaContratacoesPage: React.FC = () => {
             {t.anos.map((a) => <option key={a} value={a}>PCA {a}</option>)}
           </AppSelect>
         )}
-        {conferencia.lidoEm && (
+        {visao === 'lista' && conferencia.lidoEm && (
           <AppSelect label="No PCA publicado" value={filtroPublicado} onChange={(e) => setFiltroPublicado(e.target.value as SituacaoNoPublicado | '')} data-testid="pca-contratacoes-filtro-publicado">
             <option value="">Todas</option>
             {(['DIFERENTE', 'NAO_PUBLICADA', 'IGUAL'] as SituacaoNoPublicado[]).map((k) => (
@@ -237,7 +246,7 @@ export const PcaContratacoesPage: React.FC = () => {
           </AppSelect>
         )}
       </div>
-      {!t.carregando && !t.erro && t.linhas.length > 0 && (
+      {visao === 'lista' && !t.carregando && !t.erro && t.linhas.length > 0 && (
         falhaPublicado ? (
           <NoticeBar tone="warning" testId="pca-contratacoes-publicado-falha">Não foi possível ler o PCA publicado: a coluna "Publicado" ficou vazia.</NoticeBar>
         ) : !pub.leituras.isLoading && (
@@ -251,7 +260,7 @@ export const PcaContratacoesPage: React.FC = () => {
       {conferencia.soNoPublicado.length > 0 && (
         <NoticeBar tone="warning" testId="pca-contratacoes-so-publicado">
           {plural(conferencia.soNoPublicado.length, 'contratação está', 'contratações estão')} no PCA publicado e não na última carga do CSV:{' '}
-          {conferencia.soNoPublicado.map((c) => `${c.numero}${c.titulo ? ` (${c.titulo})` : ''}`).join('; ')}. Importe um CSV novo do PGC em Ajustes › Cargas.
+          {conferencia.soNoPublicado.map((c) => `${c.numero}${c.titulo ? ` (${c.titulo})` : ''}`).join('; ')}.{podeGravar ? ' Importe um CSV novo do PGC em Ajustes › Cargas.' : ''}
         </NoticeBar>
       )}
       {t.limite?.desatualizado && (
@@ -262,6 +271,14 @@ export const PcaContratacoesPage: React.FC = () => {
       ) : t.erro ? (
         <ErrorState title="Não foi possível carregar as contratações" message={mensagemDaLeitura(t.erro)} onRetry={() => void t.recarregar()} testId="pca-contratacoes-erro" />
       ) : (
+        visao === 'mes' ? (
+          <>
+              <p style={{ ...fraco, fontSize: '0.85rem', margin: 0 }}>
+                Lado a lado, por mês do PCA {t.ano}: quando as áreas pediram a contratação concluída (data do DFD), quando o PGC prevê a conclusão e os prazos de ETP+TR já gravados. Mostra onde a CGLIC vai ter mais trabalho.
+              </p>
+              <DataTable<LinhaDoMes> testId="pca-contratacoes-meses" className="data-table-container--flush" data={t.meses} keyExtractor={(m) => m.mes} columns={colunasMes} />
+          </>
+        ) : (
         <>
           <CarteiraSegmentTabs<Segmento>
             testIdPrefix="pca-contratacoes"
@@ -272,19 +289,9 @@ export const PcaContratacoesPage: React.FC = () => {
               { id: 'A_DEFINIR', label: 'A definir', count: conta('A_DEFINIR') },
               { id: 'COM_AVISO', label: 'Com aviso', count: conta('COM_AVISO'), dot: conta('COM_AVISO') ? 'var(--color-warning-solid)' : undefined },
               { id: 'DEFINIDA', label: 'Definidas', count: conta('DEFINIDA') },
-              { id: 'TODAS', label: 'Todas', count: conta('TODAS') },
-              { id: 'POR_MES', label: 'Por mês' }
+              { id: 'TODAS', label: 'Todas', count: conta('TODAS') }
             ]}
           />
-          {segmento === 'POR_MES' ? (
-            <>
-              <p style={{ ...fraco, fontSize: '0.85rem', margin: 0 }}>
-                Lado a lado, por mês do PCA {t.ano}: quando as áreas pediram a contratação concluída (data do DFD), quando o PGC prevê a conclusão e os prazos de ETP+TR já gravados. Mostra onde a CGLIC vai ter mais trabalho.
-              </p>
-              <DataTable<LinhaDoMes> testId="pca-contratacoes-meses" className="data-table-container--flush" data={t.meses} keyExtractor={(m) => m.mes} columns={colunasMes} />
-            </>
-          ) : (
-            <>
               <CarteiraFilterBar
                 busca={busca}
                 searchPlaceholder="Buscar por contratação, título, área ou DFD..."
@@ -300,15 +307,14 @@ export const PcaContratacoesPage: React.FC = () => {
                 isError={false}
                 isEmpty={filtradas.length === 0}
                 emptyTitle={t.linhas.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca || filtroPublicado ? 'Nenhuma contratação atende à busca e ao filtro.' : 'Nenhuma contratação nesta situação.'}
-                emptyDescription={t.linhas.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca || filtroPublicado ? 'Ajuste a busca ou o filtro.' : 'Escolha outra aba.'}
+                emptyDescription={t.linhas.length === 0 ? orientacaoSemCarga(podeGravar) : busca || filtroPublicado ? 'Ajuste a busca ou o filtro.' : 'Escolha outra aba.'}
               >
                 <DataTable<ContratacaoNaConsolidacao> testId="pca-contratacoes-tabela" className="data-table-container--flush" data={pageItems}
                   keyExtractor={(l) => l.contratacao.numero} columns={colunas} rowOpen={(l) => () => setAberta(l.contratacao.numero)} />
                 <CarteiraPagination page={currentPage} pageSize={POR_PAGINA} total={filtradas.length} onChange={setPage} testIdPrefix="pca-contratacoes" />
               </AdminListShell>
-            </>
-          )}
         </>
+        )
       )}
       {linhaAberta && (
         <PlanejamentoContratacaoModal

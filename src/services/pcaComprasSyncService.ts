@@ -109,6 +109,18 @@ export function anosDasCompras(agoraMs: number): number[] {
   return brasilia.getUTCMonth() + 1 <= ULTIMO_MES_COM_ANO_ANTERIOR ? [ano, ano - 1] : [ano];
 }
 
+/**
+ * Ordem das leituras de UASG e ano. Uma execução só cabe duas leituras (cerca de 35 s cada no orçamento de 90 s): com
+ * o ano anterior (janeiro a março) são quatro, e a ordem fixa deixaria o ano anterior pendente todos os dias. A ordem
+ * começa duas posições adiante a cada dia, então o agendamento diário cobre todas em dois dias.
+ */
+export function leiturasDoDia(agoraMs: number): { ano: number; uasg: string }[] {
+  const todas = anosDasCompras(agoraMs).flatMap((ano) => UASGS_CGLIC.map((uasg) => ({ ano, uasg })));
+  const dia = Math.floor((agoraMs - 3 * 3600_000) / 86_400_000);
+  const inicio = (dia * 2) % todas.length;
+  return [...todas.slice(inicio), ...todas.slice(0, inicio)];
+}
+
 export function compraParaGravar(c: CompraDaFonte): CompraParaGravar | null {
   const id = texto(c.idCompra);
   if (!id) return null;
@@ -181,19 +193,17 @@ async function processar(opts: OpcoesPcaCompras): Promise<{ feitas: LeituraFeita
   const restaMs = () => (opts.orcamentoMs ?? ORCAMENTO_PCA_COMPRAS_MS) - (agora() - inicio);
   const banco = opts.banco ?? bancoDeVerdade;
   const c = { feitas: [] as LeituraFeita[], pendentes: 0, falhas: [] as string[] };
-  for (const ano of anosDasCompras(inicio)) {
-    for (const uasg of UASGS_CGLIC) {
-      if (restaMs() < TEMPO_MINIMO_POR_LEITURA_MS) {
-        c.pendentes++;
-        continue;
-      }
-      try {
-        const compras = await lerCompras(uasg, ano, { fetcher, esperar });
-        const r = await banco.gravar({ uasg, ano, compras });
-        c.feitas.push({ uasg, ano, ...r });
-      } catch (err) {
-        c.falhas.push(`${ano} ${uasg}: ${mensagemDeErro(err)}`);
-      }
+  for (const { ano, uasg } of leiturasDoDia(inicio)) {
+    if (restaMs() < TEMPO_MINIMO_POR_LEITURA_MS) {
+      c.pendentes++;
+      continue;
+    }
+    try {
+      const compras = await lerCompras(uasg, ano, { fetcher, esperar });
+      const r = await banco.gravar({ uasg, ano, compras });
+      c.feitas.push({ uasg, ano, ...r });
+    } catch (err) {
+      c.falhas.push(`${ano} ${uasg}: ${mensagemDeErro(err)}`);
     }
   }
   return c;

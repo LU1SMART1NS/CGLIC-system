@@ -202,8 +202,11 @@ export function detectarAchadosPca(itens: ItemDoDfd[], atas: AtaDoItemPca[] = []
       if (comAta?.length) {
         const [primeira] = [...comAta].sort((a, b) => b.saldoDisponivel - a.saldoDisponivel);
         const outras = comAta.length - 1;
+        // A chave do aceito usa a ata de menor identidade, não a de maior saldo: o saldo muda com o consumo, e a troca
+        // de ata na chave faria o achado aceito voltar sem nada novo no PCA.
+        const [daChave] = [...comAta].map((a) => `${a.numeroAta}-${a.uasgAta}-${a.numeroItemAta}`).sort();
         achados.push({
-          chave: chave(uasg, numeroDfd, 'Q8', item, `${primeira.numeroAta}-${primeira.uasgAta}-${primeira.numeroItemAta}`),
+          chave: chave(uasg, numeroDfd, 'Q8', item, daChave),
           regra: 'Q8', gravidade: 'ALERTA', uasg, numeroDfd, item,
           detalhe: `tem item ${Number(primeira.numeroItemAta) || primeira.numeroItemAta} da ata ${primeira.numeroAta}, vigente no ano do PCA e com saldo${outras > 0 ? ` (e mais ${outras} ${outras === 1 ? 'ata' : 'atas'})` : ''}`
         });

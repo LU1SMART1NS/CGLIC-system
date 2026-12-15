@@ -18,7 +18,8 @@ import { PainelCartao, PainelCartoes } from '../instrumentos/PainelCartao';
 import { PainelComFaixa, PainelFaixa, type PainelFaixaChip } from '../instrumentos/PainelFaixa';
 import { scrollToDock } from '../instrument360/instrument360Dock';
 import { useNavigateWithOrigin } from '../../hooks/useDetailOrigin';
-import { usePcaAreas, usePcaCargas, usePcaDfdsDaUasg } from '../../hooks/usePca';
+import { podeImportarPca, usePcaAreas, usePcaDfdsDaUasg, usePcaUltimaCarga } from '../../hooks/usePca';
+import { useAuth } from '../../context/AuthContext';
 import type { DfdDoPca } from '../../services/pcaService';
 import { UASGS_CGLIC, UASG_DO_PCA } from '../../config/unidadesGestoras';
 import { etapaDoCiclo } from '../../utils/pcaCiclo';
@@ -53,7 +54,6 @@ export const PcaInicioPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const uasg = UASGS_CGLIC.includes(params.get('uasg') ?? '') ? (params.get('uasg') as string) : UASG_DO_PCA;
   const dfdsQ = usePcaDfdsDaUasg(uasg);
-  const cargasQ = usePcaCargas();
   const areasQ = usePcaAreas();
   const dockRef = useRef<HTMLDivElement>(null);
   const [segmentoEscolhido, setSegmento] = useState<Segmento | null>(null);
@@ -67,8 +67,13 @@ export const PcaInicioPage: React.FC = () => {
   const anos = useMemo(() => [...new Set(todos.map((d) => d.anoPca))].sort((a, b) => b - a), [todos]);
   const anoEscolhido = Number(params.get('ano')) || anos[0] || null;
   const dfds = useMemo(() => todos.filter((d) => d.anoPca === anoEscolhido), [todos, anoEscolhido]);
+  // Só a carga desta UASG e ano: a lista geral das últimas cargas pode não trazê-la.
+  const cargasQ = usePcaUltimaCarga(uasg, anoEscolhido);
+  // A consulta só lê: não recebe "importe" nem "exporte de novo", que são tarefas da gestora.
+  const { role } = useAuth();
+  const podeImportar = podeImportarPca(role);
 
-  const ultimaCarga = (cargasQ.data ?? []).find((c) => c.uasg === uasg && c.anoPca === anoEscolhido) ?? null;
+  const ultimaCarga = cargasQ.data ?? null;
   const idadeDaCarga = ultimaCarga ? Math.max(0, Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(ultimaCarga.importadoEm)) / 86_400_000)) : null;
   const cargaVelha = idadeDaCarga !== null && idadeDaCarga > DIAS_CARGA_VELHA;
 
@@ -104,7 +109,7 @@ export const PcaInicioPage: React.FC = () => {
     { id: 'etapa', rotulo: 'Próximo marco', valor: dataBR(ciclo.proximoMarco.data), onClick: () => scrollToDock(dockRef.current) },
     { id: 'so-genericos', rotulo: 'DFDs só genéricos', valor: String(soGenericos), ativo: segmento === 'SO_GENERICOS', onClick: () => irPara('SO_GENERICOS') },
     { id: 'sem-contratacao', rotulo: 'Sem contratação', valor: String(semContratacao), ativo: segmento === 'SEM_CONTRATACAO', onClick: () => irPara('SEM_CONTRATACAO') },
-    { id: 'areas', rotulo: 'Áreas sem unidade', valor: areasQ.isLoading ? '…' : String(areasSemUnidade), onClick: () => navigate('/pca/areas') }
+    { id: 'areas', rotulo: 'Áreas sem unidade', valor: areasQ.isLoading ? '…' : areasQ.isError ? 'Não carregou' : String(areasSemUnidade), onClick: () => navigate('/pca/areas') }
   ];
 
   const colunas: Column<DfdDoPca>[] = [
@@ -161,15 +166,17 @@ export const PcaInicioPage: React.FC = () => {
                 <PainelCartao
                   rotulo="Última carga"
                   icone={<Upload size={16} />}
-                  tom={!ultimaCarga ? 'amber' : cargaVelha ? 'amber' : 'success'}
-                  valor={cargasQ.isLoading ? '…' : idadeDaCarga === null ? 'Nenhuma' : idadeDaCarga === 0 ? 'Hoje' : `há ${plural(idadeDaCarga, 'dia', 'dias')}`}
+                  tom={cargasQ.isError || !ultimaCarga ? 'amber' : cargaVelha ? 'amber' : 'success'}
+                  valor={cargasQ.isLoading ? '…' : cargasQ.isError ? 'Não carregou' : idadeDaCarga === null ? 'Nenhuma' : idadeDaCarga === 0 ? 'Hoje' : `há ${plural(idadeDaCarga, 'dia', 'dias')}`}
                   linhas={ultimaCarga
                     ? [
                         { rotulo: 'PCA', valor: `${ultimaCarga.anoPca} · UASG ${ultimaCarga.uasg}` },
                         { rotulo: 'Conteúdo', valor: `${plural(ultimaCarga.itens, 'item', 'itens')} · ${plural(ultimaCarga.dfds, 'DFD', 'DFDs')}` },
-                        ...(cargaVelha ? [{ rotulo: 'Exporte de novo do PGC', valor: '', tom: 'warning' as const }] : [])
+                        ...(cargaVelha && podeImportar ? [{ rotulo: 'Exporte de novo do PGC', valor: '', tom: 'warning' as const }] : [])
                       ]
-                    : [{ rotulo: 'Importe o CSV do PCA exportado do PGC', valor: '' }]}
+                    : cargasQ.isError
+                      ? [{ rotulo: 'Recarregue a página', valor: '' }]
+                      : podeImportar ? [{ rotulo: 'Importe o CSV do PCA exportado do PGC', valor: '' }] : []}
                   onClick={() => navigate('/pca/cargas')}
                   testId="pca-cartao-carga"
                 />
@@ -234,7 +241,7 @@ export const PcaInicioPage: React.FC = () => {
             isError={false}
             isEmpty={filtrados.length === 0}
             emptyTitle={dfds.length === 0 ? `Nenhum PCA carregado da UASG ${uasg}.` : busca ? 'Nenhum DFD atende à busca.' : 'Nenhum DFD aqui.'}
-            emptyDescription={dfds.length === 0 ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : busca ? 'Ajuste a busca.' : 'Escolha outra aba para ver os demais DFDs.'}
+            emptyDescription={dfds.length === 0 ? (podeImportar ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : 'A gestora de PCA importa o CSV do PGC.') : busca ? 'Ajuste a busca.' : 'Escolha outra aba para ver os demais DFDs.'}
           >
             <DataTable<DfdDoPca> testId="pca-inicio-tabela" className="data-table-container--flush" data={pageItems}
               keyExtractor={(d) => `${d.numeroDfd}|${d.anoPca}`} columns={colunas} rowOpen={(d) => () => abrirDfd(d)} />

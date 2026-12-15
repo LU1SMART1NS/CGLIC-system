@@ -29,6 +29,9 @@ export function rotaDoDfd(uasg: string, numeroDfd: string, anoPca?: number | nul
 
 export const fraco: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)' };
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+/** Orientação da tela vazia: só quem importa recebe "importe"; a consulta só lê. */
+export const orientacaoSemCarga = (podeImportar: boolean) =>
+  podeImportar ? 'Importe o CSV do PCA exportado do PGC em Ajustes › Cargas.' : 'A gestora de PCA importa o CSV do PGC.';
 
 /** Situação da contratação no PCA publicado (entrega 4). */
 export const COR_NO_PUBLICADO: Record<SituacaoNoPublicado, StatusBadgeVariant> = {

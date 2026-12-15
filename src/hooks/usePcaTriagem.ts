@@ -74,7 +74,10 @@ export function usePcaTriagem(uasg: string, anoPedido: number | null) {
     [precosQ.data]
   );
 
-  const carregando = dfdsQ.isLoading || itensQ.isLoading || devQ.isLoading || avisos.consulta.isLoading;
+  // Atas, contratos e preços entram nos achados (Q8, Q10): sem esperar por eles, o DFD apareceria "Apto" e o despacho
+  // sairia sem essas regras enquanto carregam. A falha deles não segura a tela: vira aviso (falhaAtas, falhaPrecos).
+  const carregando = dfdsQ.isLoading || itensQ.isLoading || devQ.isLoading || avisos.consulta.isLoading
+    || atasQ.isLoading || contratosQ.isLoading || precosQ.isLoading;
   const erro = dfdsQ.error ?? itensQ.error ?? devQ.error ?? avisos.consulta.error ?? null;
 
   return {
@@ -95,8 +98,8 @@ export function usePcaTriagem(uasg: string, anoPedido: number | null) {
     falhaAtas: atasQ.isError,
     /** A leitura dos contratos falhou: Atas e contratos segue sem eles, com aviso na tela. */
     falhaContratos: contratosQ.isError,
-    atualizando: dfdsQ.isFetching || itensQ.isFetching || atasQ.isFetching || contratosQ.isFetching || devQ.isFetching,
+    atualizando: dfdsQ.isFetching || itensQ.isFetching || atasQ.isFetching || contratosQ.isFetching || precosQ.isFetching || devQ.isFetching,
     atualizadoEm: itensQ.dataUpdatedAt || null,
-    recarregar: () => Promise.all([dfdsQ.refetch(), itensQ.refetch(), atasQ.refetch(), contratosQ.refetch(), devQ.refetch(), avisos.consulta.refetch()])
+    recarregar: () => Promise.all([dfdsQ.refetch(), itensQ.refetch(), atasQ.refetch(), contratosQ.refetch(), precosQ.refetch(), devQ.refetch(), avisos.consulta.refetch()])
   };
 }

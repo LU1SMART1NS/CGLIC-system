@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Building } from 'lucide-react';
 import { PageContainer } from '../../design-system/components/PageContainer';
 import { PageHeader } from '../../design-system/components/PageHeader';
 import { HeaderRefreshAction } from '../../design-system/components/HeaderRefreshAction';
 import { DataTable, type Column } from '../../design-system/components/DataTable';
-import { ActionButton, AppSelect, StatusBadge, useToast } from '../../design-system';
+import { ActionButton, AppSelect, StatusBadge, Tabs, useToast } from '../../design-system';
 import { AdminListShell } from '../admin/shared/AdminListShell';
 import { CarteiraSegmentTabs } from '../carteira/CarteiraSegmentTabs';
 import { useAuth } from '../../context/AuthContext';
@@ -16,7 +17,7 @@ import { formatDataHoraBR } from '../../utils/format';
 import { mensagemDaLeitura } from '../../utils/mensagemDaLeitura';
 import { QualidadeDasAreas } from './QualidadeDasAreas';
 
-type Segmento = 'SEM_UNIDADE' | 'LIGADAS' | 'TODAS' | 'QUALIDADE';
+type Segmento = 'SEM_UNIDADE' | 'LIGADAS' | 'TODAS';
 
 const fraco: React.CSSProperties = { fontSize: '0.75rem', color: 'var(--text-muted)' };
 
@@ -36,6 +37,15 @@ export const PcaAreasPage: React.FC = () => {
   const [salvando, setSalvando] = useState<string | null>(null);
   const [segmentoEscolhido, setSegmento] = useState<Segmento | null>(null);
   const pode = podeImportarPca(role);
+  // Abas da tela (padrão da Previsão e dos Modelos): a ligação das áreas e a qualidade por ciclo.
+  const [params, setParams] = useSearchParams();
+  const visao: 'unidades' | 'qualidade' = params.get('aba') === 'qualidade' ? 'qualidade' : 'unidades';
+  const trocarVisao = (id: string) => {
+    const p = new URLSearchParams(params);
+    if (id === 'qualidade') p.set('aba', 'qualidade');
+    else p.delete('aba');
+    setParams(p, { replace: true });
+  };
 
   const areas = useMemo(() => areasQ.data ?? [], [areasQ.data]);
   const unidades = useMemo(() => unidadesQ.data ?? [], [unidadesQ.data]);
@@ -100,6 +110,15 @@ export const PcaAreasPage: React.FC = () => {
         icon={<Building size={26} color="var(--primary)" aria-hidden="true" />}
         actions={<HeaderRefreshAction onRefresh={() => areasQ.refetch()} isRefreshing={areasQ.isFetching} lastUpdated={areasQ.dataUpdatedAt || null} dataTestId="pca-areas-atualizar" tooltipTitle="Recarregar as áreas" />}
       />
+      <Tabs
+        tabs={[{ id: 'unidades', label: 'Unidades' }, { id: 'qualidade', label: 'Qualidade por ciclo' }]}
+        activeTabId={visao}
+        onTabChange={trocarVisao}
+        ariaLabel="Visão das áreas"
+        testId="pca-areas-visao"
+      />
+      {visao === 'qualidade' ? <QualidadeDasAreas /> : (
+      <>
       <CarteiraSegmentTabs<Segmento>
         testIdPrefix="pca-areas"
         ariaLabel="Áreas requisitantes"
@@ -108,11 +127,9 @@ export const PcaAreasPage: React.FC = () => {
         segments={[
           { id: 'SEM_UNIDADE', label: 'Sem unidade', count: semUnidade.length, dot: semUnidade.length ? 'var(--color-warning-solid)' : undefined },
           { id: 'LIGADAS', label: 'Ligadas', count: areas.length - semUnidade.length },
-          { id: 'TODAS', label: 'Todas', count: areas.length },
-          { id: 'QUALIDADE', label: 'Qualidade por ciclo' }
+          { id: 'TODAS', label: 'Todas', count: areas.length }
         ]}
       />
-      {segmento === 'QUALIDADE' ? <QualidadeDasAreas /> : (
       <AdminListShell
         testId="pca-areas-lista"
         isLoading={areasQ.isLoading}
@@ -122,11 +139,12 @@ export const PcaAreasPage: React.FC = () => {
         onRetry={() => void areasQ.refetch()}
         isEmpty={!areasQ.isLoading && lista.length === 0}
         emptyTitle={areas.length === 0 ? 'Nenhuma área ainda.' : segmento === 'SEM_UNIDADE' ? 'Todas as áreas estão ligadas a uma unidade.' : 'Nenhuma área aqui.'}
-        emptyDescription={areas.length === 0 ? 'As áreas aparecem com a carga do CSV do PCA, em Ajustes › Cargas.' : 'Escolha outra aba para ver as demais.'}
+        emptyDescription={areas.length === 0 ? 'As áreas aparecem com a carga do CSV do PCA, em Ajustes › Cargas.' : 'Escolha outra situação para ver as demais.'}
       >
         <DataTable<AreaDoPca> testId="pca-areas-tabela" className="data-table-container--flush" data={lista}
           keyExtractor={(a) => a.areaPgc} columns={colunas} />
       </AdminListShell>
+      </>
       )}
     </PageContainer>
   );

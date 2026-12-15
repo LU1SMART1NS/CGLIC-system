@@ -200,6 +200,27 @@ Decisões de 14/12/2026:
 - **6b, Q11 (migration 347):** a fonte de compras (`1_consultarContratacoes_PNCP_14133`) não traz campo que ligue a compra ao PCA. Decisão: o servidor lê todo dia as compras da UASG (recurso `pca_compras`; ano corrente, e de janeiro a março também o anterior) e a gestora, em Execução › "Compras sem ligação", liga cada uma a uma contratação do PCA ou a marca como fora do PCA, com justificativa. A compra ligada com resultado no PNCP conclui a contratação; só publicada, tira a contratação da fase interna (sai do "em risco", mas não da vencida). O relatório de riscos ganha as seções "Contratações fora do PCA" (com a justificativa) e "Compras ainda não ligadas ao PCA". Medição: a consulta exige a modalidade (sem ela, 404), cada uma responde em menos de 1 s, e a fonte devolve 429 depois de umas 28 consultas seguidas; com pausa de 2 s, a leitura de um ano (14 modalidades × 2 UASGs) leva cerca de 55 s. Em 2026 a 200331 publicou 14 compras e a 200330 nenhuma.
 - **6c, Q10 (migration 348):** pelo endpoint 2, só 201 dos 590 itens com código do PCA 2027 da 200331 têm o mesmo item em pelo menos 3 outros órgãos, e 116 deles estão a mais do dobro ou a menos da metade da mediana. Decisão: mostrar a referência (mediana e número de órgãos) no DFD 360 e em Itens, e virar achado (alerta) só acima de 5× ou abaixo de 1/5. O servidor (recurso `pca_precos`) lê as classes dos itens com código das UASGs da CGLIC no PCA do ano corrente e do seguinte, tira as linhas das UASGs da CGLIC e grava só os códigos que a CGLIC usa; cada execução lê o que cabe em 90 s, a cada 2 horas, e a classe é relida depois de 7 dias. Fila medida em 14/12/2026: 304 classes (159 no PCA 2026, 145 no 2027) e 1.012 códigos; o ciclo inteiro fecha em menos de um dia.
 
+**Revisão do módulo (15/12/2026, pedida no lugar de uma entrega 7):**
+- **Abas no padrão do sistema:** o trilho fica só com situações. O DFD 360 usa as abas das telas 360, como Ata, Contrato e Pedido. Contratações (Contratações · Por mês), Execução (Contratações · Compras) e Áreas (Unidades · Qualidade por ciclo) usam as abas da Previsão e dos Modelos, com `?aba=` no endereço.
+- **Importação:** recusa a linha com número da contratação que não é nº/ano, como num arquivo salvo de novo numa planilha. Em 14/12/2026 uma carga entrou assim com 0 contratações, sem aviso. A prévia também avisa quando nenhum item está em contratação.
+- **Dados:**
+  - de janeiro a março, a leitura das compras alterna a ordem de UASG e ano a cada dia, para o ano anterior não ficar sempre pendente;
+  - a chave do aceito da Q8 não depende mais do saldo das atas;
+  - as leituras da tela leem todas as páginas, com ordem única, em vez de `limit` acima de 1.000;
+  - as ligações das compras são lidas só para as compras da tela;
+  - a última carga é lida pela UASG e pelo ano.
+- **Falhas que a tela escondia:**
+  - o Início mostra "Não carregou" no lugar de "Nenhuma";
+  - a Execução avisa quando não carregou os itens, o PCA seguinte ou a data da carga, e o relatório só fala do PCA seguinte quando ele foi lido;
+  - Itens avisa quando os preços de referência não carregaram;
+  - a triagem espera atas, contratos e preços antes de chamar o DFD de "Apto".
+- **Perfil Consulta:** não recebe "importe o CSV".
+- **Fica para decisão:**
+  - Contratações tem 9 colunas e a aba Itens do DFD 360 tem 8; a régua pede até 7;
+  - devoluções e aceites não guardam o ano do PCA.
+
+  A chave da contratação sem o ano não foi mudada: no PCA publicado, o número da contratação sempre termina no ano do próprio PCA (13 de 13 em 2026 e 80 de 80 em 2027).
+
 ## 9. Testes
 
 - **Funções puras:** leitura do CSV, nível do item, cada regra do detector, diferença entre cargas, texto do despacho. Usam o CSV real do PCA 2027 com os dados pessoais trocados.

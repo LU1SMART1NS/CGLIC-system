@@ -53,7 +53,7 @@ export const PcaCargasPage: React.FC = () => {
         onRetry={() => void q.refetch()}
         isEmpty={!q.isLoading && (q.data ?? []).length === 0}
         emptyTitle="Nenhuma carga ainda."
-        emptyDescription="Importe o CSV do PCA exportado do PGC para consultar os DFDs."
+        emptyDescription={podeImportarPca(role) ? 'Importe o CSV do PCA exportado do PGC para consultar os DFDs.' : 'A gestora de PCA importa o CSV do PGC.'}
       >
         <DataTable<CargaRegistrada> testId="pca-cargas-tabela" className="data-table-container--flush" data={q.data ?? []} keyExtractor={(c) => c.id} columns={colunas} />
       </AdminListShell>

@@ -12,7 +12,7 @@ vi.mock('../../../hooks/usePca', () => ({
   podeImportarPca: (r: string) => r === 'admin' || r === 'gestor_pca',
   usePcaExecucaoGravada: vi.fn(() => ({ ajustes: consulta([]), vinculos: consulta([]) })),
   usePcaItensDoPca: vi.fn(() => consulta([])),
-  usePcaCargas: vi.fn(() => consulta([{ id: 'c', anoPca: 2026, uasg: '200331', importadoEm: '2026-12-11T15:00:00Z' }])),
+  usePcaUltimaCarga: vi.fn(() => consulta({ id: 'c', anoPca: 2026, uasg: '200331', importadoEm: '2026-12-11T15:00:00Z' })),
   useAjustarExecucaoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useVincularContratacaoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useDesvincularContratacaoPca: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
@@ -64,7 +64,8 @@ describe('Planejamento › Execução', () => {
     const html = render(<PcaExecucaoPage />);
     expect(html).toContain('data-testid="pca-execucao-VENCIDA" class="segment-pill"');
     expect(html).toContain('3 contratações');
-    expect(html).toContain('1 concluída, 0 em dia, 1 em risco');
+    expect(html).toContain('data-testid="pca-execucao-CONCLUIDA"');
+    expect(html).toMatch(/Concluídas.*?>1</s);
     expect(html).toContain('importado em');
     expect(html).toContain('Preparação');
     expect(html).toContain('A conclusão prevista em 31/10/2026 já passou');
@@ -111,8 +112,10 @@ describe('Planejamento › Execução', () => {
       compra('solta1'), compra('solta2'), compra('apagada', { excluida: true })
     ]), isSuccess: true } as never);
     const html = render(<PcaExecucaoPage />);
-    expect(html).toContain('2 concluídas, 0 em dia, 1 em risco');
-    expect(html).toMatch(/Compras sem ligação.*?>2</s);
+    expect(html).toMatch(/Concluídas.*?>2</s);
+    // Abas no padrão da tela (Contratações · Compras), com o número das compras sem ligação na aba.
+    expect(html).toContain('data-testid="pca-execucao-visao"');
+    expect(html).toMatch(/Compras.*?>2</s);
   });
 
   it('janela da compra: escolhe a contratação ou "Fora do PCA"; a consulta só lê', () => {
