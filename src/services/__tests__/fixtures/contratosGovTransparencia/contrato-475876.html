@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="pt_br">
+<head>
+    <meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="csrf-token" content="XeiCvHAKDJvxXD7IS2JMLUXJY5qGa8s0bD5Th4sA" />
+<title>
+  Visualizar Consulta Contrato :: Contratos.gov.br
+</title>
+<meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+<!-- Bootstrap 3.3.7 -->
+<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/adminlte/bower_components/bootstrap/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/adminlte/bower_components/font-awesome/css/font-awesome.min.css">
+<link rel="stylesheet" href="https://code.ionicframework.com/ionicons/2.0.1/css/ionicons.min.css">
+<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/adminlte/dist/css/AdminLTE.min.css">
+<!-- AdminLTE Skins. Choose a skin from the css/skins folder instead of downloading all of them to reduce the load. -->
+<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/adminlte/dist/css/skins/_all-skins.min.css">
+<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/adminlte/plugins/pace/pace.min.css">
+<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/backpack/pnotify/pnotify.custom.min.css">
+<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/adminlte/bower_components/fullcalendar/dist/fullcalendar.min.css"/>
+<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/css/backpack-custom.css?v=1">
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.19/css/dataTables.bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.2.3/css/responsive.bootstrap.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,600,700,300italic,400italic,600italic">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.3/css/select2.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2-bootstrap-theme/0.1.0-beta.10/select2-bootstrap.css">
+<!-- Fonte Rawline -->
+<link href="https://fonts.googleapis.com/css2?family=Rawline:wght@400;700&display=swap" rel="stylesheet">
+<!-- BackPack Base CSS -->
+<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/backpack/base/backpack.base.css?v=3">
+        <link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/backpack/base/backpack.bold.css">
+	<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/backpack/crud/css/crud.css">
+	<link rel="stylesheet" href="https://contratos.comprasnet.gov.br/vendor/backpack/crud/css/show.css">
+<!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
+<!-- WARNING: Respond.js doesn't work if you view the page via file:// -->
+<!--[if lt IE 9]>
+<![endif]-->
+</head>
+<body class="hold-transition skin-blue sidebar-mini">
+    <!-- Site wrapper -->
+    <div class="wrapper">
+      <header class="main-header">
+  <!-- Logo -->
+      <a href="#" class="logo">
+    <!-- mini logo for sidebar mini 50x50 pixels -->
+    <span class="logo-mini"><img src="/img/logo-branco-2.png" alt="{!! env('APP_NAME') !!}" height="40" width="40"></span>
+    <!-- logo for regular state and mobile devices -->
+    <span class="logo-lg"><img src="/img/logo-branco-2.png" alt="{!! env('APP_NAME') !!}" height="40" width="40">&nbsp;<img src="/img/Logo_Contratos.gov.br-branca-01.png" alt="{!! env('APP_NAME') !!}" height="40"></span>
+  </a>
+  <!-- Header Navbar: style can be found in header.less -->
+  <nav class="navbar navbar-static-top" role="navigation">
+      <div class="navbar-header">
+        <!-- Sidebar toggle button-->
+        <a href="#" class="sidebar-toggle" data-toggle="push-menu" role="button">
+          <span class="sr-only">Alternar navegação</span>
+          <span class="icon-bar"></span>
+          <span class="icon-bar"></span>
+          <span class="icon-bar"></span>
+        </a>
+      </div>
+      <div class="collapse navbar-collapse pull-left" id="navbar-collapse">
+    <ul class="nav navbar-nav">
+        <!-- =================================================== -->
+        <!-- ========== Top menu items (ordered left) ========== -->
+        <!-- =================================================== -->
+    <!-- ========== End of top menu left items ========== -->
+    </ul>
+</div>
+<div class="navbar-custom-menu pull-right">
+    <ul class="nav navbar-nav">
+        <!-- ========================================================= -->
+        <!-- ========= Top menu right items (ordered right) ========== -->
+        <!-- ========================================================= -->
+                                    <li>
+                    <a href="https://contratos.comprasnet.gov.br/login">Entrar</a>
+                </li>
+            <li>
+                <button type="button" href="#" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse">
+                    <i class="fa fa-ellipsis-h"></i>
+                </a>
+            </li>
+    <!-- ========== End of top menu right items ========== -->
+    </ul>
+</div>
+  </nav>
+</header>
+      <!-- =============================================== -->
+      <aside class="main-sidebar">
+        <!-- sidebar: style can be found in sidebar.less -->
+        <section class="sidebar">
+            <!-- Sidebar user panel -->
+            <!-- sidebar menu: : style can be found in sidebar.less -->
+            <ul class="sidebar-menu" data-widget="tree">
+            <!-- ================================================ -->
+                <!-- ==== Recommended place for admin menu items ==== -->
+                <!-- ================================================ -->
+            <!-- This file is used to store sidebar items, starting with Backpack\Base 0.9.0 -->
+    <li><a href="https://contratos.comprasnet.gov.br/transparencia"><i class="fa fa-indent"></i> <span>Transparência</span></a></li>
+<li class="treeview">
+    <a href="#">
+        <i class="fa fa-table"></i>
+        <span>Consulta</span>
+        <i class="fa fa-angle-left pull-right"></i>
+    </a>
+    <ul class="treeview-menu">
+        <li>
+            <a href="https://contratos.comprasnet.gov.br/transparencia/contratos">
+                <i class="fa fa-table"></i>
+                <span> Contratos</span>
+            </a>
+        </li>
+        <li>
+            <a href="https://contratos.comprasnet.gov.br/transparencia/faturas">
+                <i class="fa fa-table"></i>
+                <span> Instrumentos de Cobrança</span>
+            </a>
+        </li>
+        <li>
+            <a href="https://contratos.comprasnet.gov.br/transparencia/terceirizados">
+                <i class="fa fa-table"></i>
+                <span> Terceirizados</span>
+            </a>
+        </li>
+    </ul>
+</li>
+            <!-- ======================================= -->
+            </ul>
+        </section>
+        <!-- /.sidebar -->
+    </aside>
+      <!-- =============================================== -->
+      <!-- Content Wrapper. Contains page content -->
+      <div class="content-wrapper">
+        <!-- Content Header (Page header) -->
+         	<section class="content-header">
+	  <h1>
+        <span class="text-capitalize">Consulta Contratos</span>
+        <small>Visualizar Consulta Contrato.</small>
+      </h1>
+	  <ol class="breadcrumb">
+	    <li><a href="https://contratos.comprasnet.gov.br/dashboard">Contratos.gov.br</a></li>
+	    <li><a href="https://contratos.comprasnet.gov.br/transparencia/contratos" class="text-capitalize">Consulta Contratos</a></li>
+	    <li class="active">Visualizar</li>
+	  </ol>
+	</section>
+        <!-- Main content -->
+        <section class="content">
+            <a href="https://contratos.comprasnet.gov.br/transparencia/contratos" class="hidden-print"><i class="fa fa-angle-double-left"></i> Voltar para todos  <span>Consulta Contratos</span></a>
+	<a href="javascript: window.print();" class="pull-right hidden-print"><i class="fa fa-print"></i></a>
+<div class="row">
+	<div class="col-md-8 col-md-offset-2">
+	<!-- Default box -->
+	  <div class="m-t-20">
+	  		    	    <div class="box no-padding no-border">
+			<table class="table table-striped">
+		        <tbody>
+		        		            <tr>
+		                <td>
+		                    <strong>Órgão</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="30911 - SECRETARIA NACIONAL DE SEGURANCA PUBLICA">
+                30911 - SECRETARIA NACIONAL DE SEGURANCA PUBLICA
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Unidade da Prestação do Serviço</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="200331 - SENASP">
+                200331 - SENASP
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Unidade Gestora Origem do Contrato</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="200331 - SENASP">
+                200331 - SENASP
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Unidades Descentralizadas</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>
+	<table class="table table-bordered table-condensed table-striped m-b-0">
+		<thead>
+			<tr>
+				<th>UASG</th>
+				<th>Nome</th>
+			</tr>
+		</thead>
+		<tbody>
+                                            <tr>
+                    <td>200330</td>
+                    <td>SECRETARIA NACIONAL DE SEG. PUBLICA - SENASP</td>
+                </tr>
+                            		</tbody>
+	</table>
+</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Receita / Despesa</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="Despesa">
+                Despesa
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Número Contrato</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="00002/2025">
+	00002/2025
+</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Unidade Realizadora da Compra</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="200331 - SENASP">
+                200331 - SENASP
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Número da Compra</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="00002/2023">
+                00002/2023
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Modalidade da Compra</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="Pregão">
+                Pregão
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Amparo Legal</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="DECRETO 10.024/2019">
+                DECRETO 10.024/2019
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Unidades Requisitantes</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="">
+</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Tipo</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="Contrato">
+                Contrato
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Categoria</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="Compras">
+                Compras
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Subcategoria</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="">
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Fornecedor</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="26.836.227/0001-65 - INBRA-TECNOLOGIA E DEFESA INDUSTRIA E COMERCIO LTDA.">
+                26.836.227/0001-65 - INBRA-TECNOLOGIA E DEFESA INDUSTRIA E COMERCIO LTDA.
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Processo</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="08106.000451/2021-11">
+	08106.000451/2021-11
+</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Objeto</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="O OBJETO DO PRESENTE INSTRUMENTO É A  AQUISIÇÃO DE MATERIAIS E EQUIPAMENTOS BALÍSTICOS (COLETE, ESCUDO, CAPACETE) PARA ATENDER AS DEMANDAS DA DIRETORIA DA FORÇA NACIONAL DE SEGURANÇA PÚBLICA - DFNSP, DA DIRETORIA DE OPERAÇÕES E INTELIGÊNCIA - DIOPI E DA DIRETORIA DE GESTÃO DO FUNDO NACIONAL DE SEGURANÇA PÚBLICA - DGFNSP, QUE SERÃO PRESTADOS NAS CONDIÇÕES ESTABELECIDAS NO TERMO DE REFERÊNCIA (24407723), ANEXO DO EDITAL.">
+	O OBJETO DO PRESENTE INSTRUMENTO É A  AQUISIÇÃO DE MATERIAIS E EQUIPAMENTOS BALÍSTICOS (COLETE, ESCUDO, CAPACETE) PARA ATENDER AS DEMANDAS DA DIRETORIA DA FORÇA NACIONAL DE SEGURANÇA PÚBLICA - DFNSP, DA DIRETORIA DE OPERAÇÕES E INTELIGÊNCIA - DIOPI E DA DIRETORIA DE GESTÃO DO FUNDO NACIONAL DE SEGURANÇA PÚBLICA - DGFNSP, QUE SERÃO PRESTADOS NAS CONDIÇÕES ESTABELECIDAS NO TERMO DE REFERÊNCIA (24407723), ANEXO DO EDITAL.
+</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Informações Complementares</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="">
+</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Vig. Início</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span data-order="2025-02-12">
+    	12/02/2025
+    </span>		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Vig. Fim</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="08/02/2027">
+                08/02/2027
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Situação</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="Ativo">
+                Ativo
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Valor Global</strong>
+                                                            <i class="fa fa-info-circle" title="Valor total contratado para o período do último termo vigente."></i>
+                            		                </td>
+                        <td>
+									                      		                        <span title="R$ 1.706.600,00">
+                R$ 1.706.600,00
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Núm. Parcelas</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="1">
+                1
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Valor Parcela</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="R$ 1.706.600,00">
+                R$ 1.706.600,00
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Valor Acumulado</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="R$ 0,00">
+                R$ 0,00
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Total Despesas Acessórias</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="R$ 0,00">
+                R$ 0,00
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Histórico</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>
+	        <table class="table table-bordered table-condensed table-striped m-b-0">
+		<thead>
+			<tr>
+				                    <th>Data Assinatura</th>
+                                    <th>Número</th>
+                                    <th>Tipo</th>
+                                    <th>Observação</th>
+                                    <th>Data Início</th>
+                                    <th>Data Fim</th>
+                                    <th>Vlr. Global</th>
+                                    <th>Parcelas</th>
+                                    <th>Vlr. Parcela</th>
+                			</tr>
+		</thead>
+		<tbody>
+			                <tr>
+				                        <td>
+                                                                            12/02/2025
+                            					</td>
+                                            <td>
+                                                                            00002/2025
+                            					</td>
+                                            <td>
+                                                            Contrato
+                            					</td>
+                                            <td>
+                                                                            CELEBRAÇÃO DO CONTRATO: 00002/2025 DE ACORDO COM PROCESSO NÚMERO: 08106.000451/2021-11
+                            					</td>
+                                            <td>
+                                                                            12/02/2025
+                            					</td>
+                                            <td>
+                                                                            12/02/2026
+                            					</td>
+                                            <td>
+                                                                    1.706.600,00
+                            					</td>
+                                            <td>
+                                                                            1
+                            					</td>
+                                            <td>
+                                                                    1.706.600,00
+                            					</td>
+                    			</tr>
+                            <tr>
+				                        <td>
+                                                                            10/02/2026
+                            					</td>
+                                            <td>
+                                                                            00001/2026
+                            					</td>
+                                            <td>
+                                                            Termo Aditivo
+                            					</td>
+                                            <td>
+                                                                            PRORROGAR O PRAZO DE VIGÊNCIA DO CONTRATO Nº 2/2025 (30726131), POR 180 (CENTO E OITENTA) DIAS, CONTEMPLANDO-SE, NESTA OCASIÃO, O PERÍODO DE 13/02/2026 A 12/08/2026, NOS TERMOS DO ART. 57, §1º, II, DA LEI Nº 8.666, DE 1993.
+                            					</td>
+                                            <td>
+                                                                            13/02/2026
+                            					</td>
+                                            <td>
+                                                                            12/08/2026
+                            					</td>
+                                            <td>
+                                                                    1.706.600,00
+                            					</td>
+                                            <td>
+                                                                            1
+                            					</td>
+                                            <td>
+                                                                    1.706.600,00
+                            					</td>
+                    			</tr>
+                            <tr>
+				                        <td>
+                                                                            09/08/2026
+                            					</td>
+                                            <td>
+                                                                            00002/2026
+                            					</td>
+                                            <td>
+                                                            Termo Aditivo
+                            					</td>
+                                            <td>
+                                                                            PRORROGAR O PRAZO DE VIGÊNCIA DO CONTRATO Nº 2/2025 (30726131), POR 180 (CENTO E OITENTA) DIAS, CONTEMPLANDO-SE, NESTA OCASIÃO, O PERÍODO DE 13/08/2026 A 08/02/2027, NOS TERMOS DO  INCISO II, DO § 1º, DO ART. 57, DA LEI Nº 8.666, DE 1993.
+                            					</td>
+                                            <td>
+                                                                            13/08/2026
+                            					</td>
+                                            <td>
+                                                                            08/02/2027
+                            					</td>
+                                            <td>
+                                                                    1.706.600,00
+                            					</td>
+                                            <td>
+                                                                            1
+                            					</td>
+                                            <td>
+                                                                    1.706.600,00
+                            					</td>
+                    			</tr>
+            		</tbody>
+	</table>
+    </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Despesas Acessórias</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>
+		<table class="table table-bordered table-condensed table-striped m-b-0">
+		<thead>
+			<tr>
+								<th>Descrição</th>
+								<th>Vencimento</th>
+								<th>Valor</th>
+							</tr>
+		</thead>
+		<tbody>
+					</tbody>
+	</table>
+	</span>		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Empenhos</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>
+	        <table class="table table-bordered table-condensed table-striped m-b-0">
+		<thead>
+			<tr>
+				                    <th>UG</th>
+                                    <th>Número</th>
+                                    <th>PI</th>
+                                    <th>ND</th>
+                                    <th>Emp.</th>
+                                    <th>A liq.</th>
+                                    <th>Liquid.</th>
+                                    <th>Pg</th>
+                                    <th>RP Inscr.</th>
+                                    <th>RP A Liq.</th>
+                                    <th>RP Liq.</th>
+                                    <th>RP Pg</th>
+                			</tr>
+		</thead>
+		<tbody>
+			                <tr>
+				                        <td>
+                                                                                                200330
+                            					</td>
+                                            <td>
+                                                                                                2024NE000268
+                            					</td>
+                                            <td>
+                                                                                                SP999S94351 - 202443510006 - DELEGADO RAMAGEM
+                            					</td>
+                                            <td>
+                                                                                                449052 - EQUIPAMENTOS E MATERIAL PERMANENTE
+                            					</td>
+                                            <td>
+                                                                                                24.500,00
+                            					</td>
+                                            <td>
+                                                                                                24.500,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                49.000,00
+                            					</td>
+                                            <td>
+                                                                                                24.500,00
+                            					</td>
+                                            <td>
+                                                                                                24.500,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                    			</tr>
+                            <tr>
+				                        <td>
+                                                                                                200330
+                            					</td>
+                                            <td>
+                                                                                                2024NE000301
+                            					</td>
+                                            <td>
+                                                                                                SP999S94319 - 202443190009 - CAPITAO ALDEN
+                            					</td>
+                                            <td>
+                                                                                                449052 - EQUIPAMENTOS E MATERIAL PERMANENTE
+                            					</td>
+                                            <td>
+                                                                                                127.400,00
+                            					</td>
+                                            <td>
+                                                                                                127.400,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                254.800,00
+                            					</td>
+                                            <td>
+                                                                                                127.400,00
+                            					</td>
+                                            <td>
+                                                                                                127.400,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                    			</tr>
+                            <tr>
+				                        <td>
+                                                                                                200330
+                            					</td>
+                                            <td>
+                                                                                                2024NE000320
+                            					</td>
+                                            <td>
+                                                                                                SP999S97111 - 202471110011 - BANCADA DO MARANHAO
+                            					</td>
+                                            <td>
+                                                                                                449052 - EQUIPAMENTOS E MATERIAL PERMANENTE
+                            					</td>
+                                            <td>
+                                                                                                24.500,00
+                            					</td>
+                                            <td>
+                                                                                                24.500,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                49.000,00
+                            					</td>
+                                            <td>
+                                                                                                24.500,00
+                            					</td>
+                                            <td>
+                                                                                                24.500,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                    			</tr>
+                            <tr>
+				                        <td>
+                                                                                                200330
+                            					</td>
+                                            <td>
+                                                                                                2024NE000328
+                            					</td>
+                                            <td>
+                                                                                                SP999S97103 - BANCADA DE MINAS GERAIS/202571140003
+                            					</td>
+                                            <td>
+                                                                                                449052 - EQUIPAMENTOS E MATERIAL PERMANENTE
+                            					</td>
+                                            <td>
+                                                                                                14.700,00
+                            					</td>
+                                            <td>
+                                                                                                14.700,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                29.400,00
+                            					</td>
+                                            <td>
+                                                                                                14.700,00
+                            					</td>
+                                            <td>
+                                                                                                14.700,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                    			</tr>
+                            <tr>
+				                        <td>
+                                                                                                200330
+                            					</td>
+                                            <td>
+                                                                                                2024NE000330
+                            					</td>
+                                            <td>
+                                                                                                SP999S97126 - BANCADA DE SANTA CATARINA / 202471260003
+                            					</td>
+                                            <td>
+                                                                                                449052 - EQUIPAMENTOS E MATERIAL PERMANENTE
+                            					</td>
+                                            <td>
+                                                                                                147.000,00
+                            					</td>
+                                            <td>
+                                                                                                147.000,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                539.000,00
+                            					</td>
+                                            <td>
+                                                                                                269.500,00
+                            					</td>
+                                            <td>
+                                                                                                122.500,00
+                            					</td>
+                                            <td>
+                                                                                                147.000,00
+                            					</td>
+                    			</tr>
+                            <tr>
+				                        <td>
+                                                                                                200330
+                            					</td>
+                                            <td>
+                                                                                                2024NE000337
+                            					</td>
+                                            <td>
+                                                                                                SP999S99215 - 202492190005 - FLAVIO BOLSONARO
+                            					</td>
+                                            <td>
+                                                                                                449052 - EQUIPAMENTOS E MATERIAL PERMANENTE
+                            					</td>
+                                            <td>
+                                                                                                1.197.000,00
+                            					</td>
+                                            <td>
+                                                                                                1.197.000,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                2.394.000,00
+                            					</td>
+                                            <td>
+                                                                                                1.197.000,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                1.197.000,00
+                            					</td>
+                    			</tr>
+                            <tr>
+				                        <td>
+                                                                                                200330
+                            					</td>
+                                            <td>
+                                                                                                2024NE000344
+                            					</td>
+                                            <td>
+                                                                                                SP999S94347 - DELEGADO FABIO COSTA - EMENDA 43470008
+                            					</td>
+                                            <td>
+                                                                                                449052 - EQUIPAMENTOS E MATERIAL PERMANENTE
+                            					</td>
+                                            <td>
+                                                                                                49.000,00
+                            					</td>
+                                            <td>
+                                                                                                49.000,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                98.000,00
+                            					</td>
+                                            <td>
+                                                                                                49.000,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                49.000,00
+                            					</td>
+                    			</tr>
+                            <tr>
+				                        <td>
+                                                                                                200331
+                            					</td>
+                                            <td>
+                                                                                                2026NE000742
+                            					</td>
+                                            <td>
+                                                                                                SP999S9NMAN - DGFNSP-DIARIAS, PASSAGENS E OUTRAS DESPESAS
+                            					</td>
+                                            <td>
+                                                                                                449052 - EQUIPAMENTOS E MATERIAL PERMANENTE
+                            					</td>
+                                            <td>
+                                                                                                49.000,00
+                            					</td>
+                                            <td>
+                                                                                                49.000,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                    			</tr>
+                            <tr>
+				                        <td>
+                                                                                                200331
+                            					</td>
+                                            <td>
+                                                                                                2026NE000743
+                            					</td>
+                                            <td>
+                                                                                                SP999S9NMAN - DGFNSP-DIARIAS, PASSAGENS E OUTRAS DESPESAS
+                            					</td>
+                                            <td>
+                                                                                                449052 - EQUIPAMENTOS E MATERIAL PERMANENTE
+                            					</td>
+                                            <td>
+                                                                                                98.000,00
+                            					</td>
+                                            <td>
+                                                                                                98.000,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                                            <td>
+                                                                                                0,00
+                            					</td>
+                    			</tr>
+            		</tbody>
+	</table>
+    </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Faturas</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>
+		<table class="table table-bordered table-condensed table-striped m-b-0">
+		<thead>
+			<tr>
+								<th>Número</th>
+								<th>Data Emissão</th>
+								<th>Processo</th>
+								<th>Data Ateste</th>
+								<th>Valor</th>
+							</tr>
+		</thead>
+		<tbody>
+						<tr>
+									<td>
+						1974
+					</td>
+									<td>
+						2025-11-17
+					</td>
+									<td>
+						08106.000451/2021-11
+					</td>
+									<td>
+						2026-01-05
+					</td>
+									<td>
+						122500.00
+					</td>
+							</tr>
+						<tr>
+									<td>
+						1976
+					</td>
+									<td>
+						2025-11-17
+					</td>
+									<td>
+						08106.000451/2021-11
+					</td>
+									<td>
+						2026-01-05
+					</td>
+									<td>
+						1197000.00
+					</td>
+							</tr>
+						<tr>
+									<td>
+						2207
+					</td>
+									<td>
+						2026-03-05
+					</td>
+									<td>
+						08106.000451/2021-11
+					</td>
+									<td>
+						2026-06-08
+					</td>
+									<td>
+						49000.00
+					</td>
+							</tr>
+						<tr>
+									<td>
+						2384
+					</td>
+									<td>
+						2026-05-11
+					</td>
+									<td>
+						08106.000451/2021-11
+					</td>
+									<td>
+						2026-06-08
+					</td>
+									<td>
+						147000.00
+					</td>
+							</tr>
+					</tbody>
+	</table>
+	</span>		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Garantias</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>
+		<table class="table table-bordered table-condensed table-striped m-b-0">
+		<thead>
+			<tr>
+								<th>Tipo</th>
+								<th>Vencimento</th>
+								<th>Valor</th>
+							</tr>
+		</thead>
+		<tbody>
+					</tbody>
+	</table>
+	</span>		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Itens</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>
+		<table class="table table-bordered table-condensed table-striped m-b-0">
+		<thead>
+			<tr>
+								<th>Tipo</th>
+								<th>Item</th>
+								<th>Quantidade</th>
+								<th>Valor Unitário</th>
+								<th>Valor Total</th>
+							</tr>
+		</thead>
+		<tbody>
+						<tr>
+									<td>
+						Material
+					</td>
+									<td>
+						PLACA
+					</td>
+									<td>
+						79
+					</td>
+									<td>
+						4900
+					</td>
+									<td>
+						387100.0000
+					</td>
+							</tr>
+						<tr>
+									<td>
+						Material
+					</td>
+									<td>
+						CAPACETE MILITAR
+					</td>
+									<td>
+						342
+					</td>
+									<td>
+						3500
+					</td>
+									<td>
+						1197000.0000
+					</td>
+							</tr>
+						<tr>
+									<td>
+						Material
+					</td>
+									<td>
+						CAPACETE MILITAR
+					</td>
+									<td>
+						35
+					</td>
+									<td>
+						3500
+					</td>
+									<td>
+						122500.0000
+					</td>
+							</tr>
+					</tbody>
+	</table>
+	</span>		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Prepostos</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>
+		<table class="table table-bordered table-condensed table-striped m-b-0">
+		<thead>
+			<tr>
+								<th>CPF</th>
+								<th>Nome</th>
+							</tr>
+		</thead>
+		<tbody>
+						<tr>
+									<td>
+						***.000.000-**
+					</td>
+									<td>
+						PESSOA 1
+					</td>
+							</tr>
+					</tbody>
+	</table>
+	</span>		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Responsáveis</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>
+		<table class="table table-bordered table-condensed table-striped m-b-0">
+		<thead>
+			<tr>
+								<th>CPF</th>
+								<th>Nome</th>
+								<th>Tipo</th>
+							</tr>
+		</thead>
+		<tbody>
+						<tr>
+									<td>
+						***.000.000-**
+					</td>
+									<td>
+						PESSOA 2
+					</td>
+									<td>
+						Fiscal Titular
+					</td>
+							</tr>
+						<tr>
+									<td>
+						***.000.000-**
+					</td>
+									<td>
+						PESSOA 3
+					</td>
+									<td>
+						Fiscal Titular
+					</td>
+							</tr>
+						<tr>
+									<td>
+						***.000.000-**
+					</td>
+									<td>
+						PESSOA 4
+					</td>
+									<td>
+						Fiscal Titular
+					</td>
+							</tr>
+						<tr>
+									<td>
+						***.000.000-**
+					</td>
+									<td>
+						PESSOA 5
+					</td>
+									<td>
+						Fiscal Titular
+					</td>
+							</tr>
+						<tr>
+									<td>
+						***.000.000-**
+					</td>
+									<td>
+						PESSOA 6
+					</td>
+									<td>
+						Gestor
+					</td>
+							</tr>
+					</tbody>
+	</table>
+	</span>		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Instrumentos de Cobrança</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="<a href='/transparencia/faturas?unidade=200331&numerocontrato=00002/2025' target='__blank'>Clique aqui para acessar</a>">
+                <a href='/transparencia/faturas?unidade=200331&numerocontrato=00002/2025' target='__blank'>Clique aqui para acessar</a>
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Terceirizados</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="<a href='/transparencia/terceirizados?unidade=200331&numerocontrato=00002/2025' target='__blank'>Clique aqui para acessar</a>">
+                <a href='/transparencia/terceirizados?unidade=200331&numerocontrato=00002/2025' target='__blank'>Clique aqui para acessar</a>
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Arquivos</strong>
+                            		                </td>
+                        <td>
+									                      		                        <table class="table table-bordered table-condensed table-striped m-b-0">
+    <thead>
+        <tr>
+            <th>Tipo</th>
+            <th>Nome</th>
+            <th>Tamanho</th>
+            <th>Criado</th>
+        </tr>
+    </thead>
+    <tbody>
+    </tbody>
+</table>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Decreto 11.430</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span data-order="">
+	                    Não
+            </span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Contrata mais brasil</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="">
+</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Numero contratacao</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="">
+</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Mao obra exclusiva</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="">
+</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Percentual reserva vagas</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>0</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Total postos contrato decreto</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>0</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Total vagas reservadas</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span>0</span>
+		                      		                                            </td>
+		            </tr>
+		        		            <tr>
+		                <td>
+		                    <strong>Codigo unidade pncp externo</strong>
+                            		                </td>
+                        <td>
+									                      		                        <span title="">
+</span>
+		                      		                                            </td>
+		            </tr>
+		        			    </tbody>
+			</table>
+	    </div><!-- /.box-body -->
+	  </div><!-- /.box -->
+	</div>
+</div>
+        </section>
+        <!-- /.content -->
+      </div>
+      <!-- /.content-wrapper -->
+      <footer class="main-footer text-sm">
+        <div class="pull-right hidden-xs" style="font-size: 15px">
+        Ambiente Produção <br>
+        SERVIDOR | v. 1.27.0-r17:20261215-0609
+    </div>
+<br>
+<div style="font-size: 15px">
+    &nbsp;Copyright &copy; 2026 
+    <strong><a href="#">Contratos.gov.br</a> </strong>- Todos direitos reservados. Software Livre (GPL).
+</div>      </footer>
+    </div>
+    <!-- ./wrapper -->
+    <!-- jQuery 3.3.1 -->
+<!-- Global site tag (gtag.js) - Google Analytics -->
+<!-- Bootstrap 3.3.7 -->
+<!-- page script -->
+    <!-- JavaScripts -->
+</body>
+</html>

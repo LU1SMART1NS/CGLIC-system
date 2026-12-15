@@ -1,5 +1,5 @@
 /**
- * Contrato avulso no Contratos.gov.br (CGLIC)
+ * Contrato avulso no Contratos.gov.br (CGLIC), pela busca pública desde 15/12/2026 (a API aberta saiu do ar em 09/12).
  *
  * A lista de contratos da UG (`/contrato/ug/{uasg}`) pesa ~3 MB e o servidor leva de 18 a 37 s para
  * respondê-la, mais que o limite do painel (12 s): na prática ela quase sempre falha, e o contrato chega
@@ -13,9 +13,10 @@
 import type { ContractDashboardRecord } from '../types';
 import { UASGS_CGLIC } from '../config/unidadesGestoras';
 import { formatNumeroAnoContrato } from './api';
-import { mapContratosGovRecord } from './contractService';
+import { juntarComContratosGov, mapContratosGovRecord } from './contractService';
+import { contratoPeloNumero } from './contratosGovPelaTransparencia';
+import { contratoNoFormatoDaApi, lerPaginaDoContrato } from './contratosGovTransparenciaService';
 
-const TIMEOUT_MS = 10000;
 
 /**
  * UASGs em que o Contratos.gov.br pode guardar o contrato, da mais provável para a menos: a de origem
@@ -31,58 +32,46 @@ export function uasgsCandidatasContratosGov(contract: Pick<ContractDashboardReco
   return todas.filter((u, i) => todas.indexOf(u) === i);
 }
 
-/** Resposta da consulta: lista com o contrato; vazia quando a UASG não é a de origem. */
-async function getLista(url: string): Promise<any[]> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    // 429 e erros do servidor não são "contrato não achado": quem chama não deve guardar isso como resposta.
-    if (res.status === 429 || res.status >= 500) throw new Error(`Contratos.gov.br respondeu ${res.status}`);
-    if (!res.ok) return [];
-    const data = await res.json();
-    return Array.isArray(data) ? data : [];
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /**
- * Contrato do Contratos.gov.br pelo número e pela UASG de origem. Retorna null quando não acha ou quando
- * há mais de um com o mesmo número (não adivinha). Lança erro se o servidor falhar.
+ * Contrato do Contratos.gov.br pelo número, nas UASGs candidatas, pela busca pública (a API aberta saiu do ar em
+ * 09/12/2026): a busca dá o id e a página do contrato, os dados. Retorna null quando não acha ou quando há mais de
+ * um com o mesmo número (não adivinha). Lança erro se a fonte falhar.
  */
 export async function fetchContratoContratosGov(
   contract: Pick<ContractDashboardRecord, 'numero' | 'ano' | 'uasg' | 'raw'>
 ): Promise<ContractDashboardRecord | null> {
   const numeroAno = formatNumeroAnoContrato(contract.numero, contract.ano);
   if (!/^\d{9}$/.test(numeroAno)) return null;
-
-  for (const uasg of uasgsCandidatasContratosGov(contract)) {
-    const lista = await getLista(`/api-contratos-gov/api/contrato/ugorigem/${uasg}/numeroano/${numeroAno}`);
-    const iguais = lista.filter((c) => formatNumeroAnoContrato(String(c?.numero ?? '')) === numeroAno);
-    if (iguais.length === 1) return mapContratosGovRecord(iguais[0], contract.uasg);
-    if (iguais.length > 1) return null;
-  }
-  return null;
+  const c = await contratoPeloNumero(`${numeroAno.slice(0, 5)}/${numeroAno.slice(5)}`, null, uasgsCandidatasContratosGov(contract));
+  return c ? mapContratosGovRecord(c, contract.uasg) : null;
 }
 
-const vazio = (v: unknown) => v === undefined || v === null || v === '';
-
 /**
- * Junta o contrato do Contratos.gov.br ao registro que veio só do Compras.gov.br. O Contratos.gov.br
- * manda (mesma regra da lista da UG); o que ele não traz fica com o valor do registro de base.
- * Identidade (`id`, `uasg`) sempre a da base, para a tela não mudar de endereço.
+ * Junta o contrato do Contratos.gov.br ao registro de base (ver juntarComContratosGov): o Contratos.gov.br manda no
+ * que informa; o resto fica com a base.
  */
 export function mesclarContratosGov(base: ContractDashboardRecord, gov: ContractDashboardRecord): ContractDashboardRecord {
-  const definidos = Object.fromEntries(Object.entries(gov).filter(([, v]) => !vazio(v)));
-  return {
-    ...base,
-    ...definidos,
-    id: base.id,
-    uasg: base.uasg,
-    // 0 não é valor: o mapeamento devolve 0 quando o campo vem vazio.
-    valorGlobal: gov.valorGlobal || base.valorGlobal,
-    valorInicial: gov.valorInicial || base.valorInicial,
-    raw: { ...(base.raw ?? {}), ...(gov.raw ?? {}) }
-  };
+  return juntarComContratosGov(base, gov);
+}
+
+/**
+ * Contrato pela página pública, quando o id já é conhecido. Null se a página não permite montar o registro.
+ * Lança se a fonte falhar.
+ */
+export async function fetchContratoPelaPagina(
+  contratoId: string | number,
+  uasgPadrao: string
+): Promise<ContractDashboardRecord | null> {
+  return mapContratosGovRecord(contratoNoFormatoDaApi(await lerPaginaDoContrato(contratoId)), uasgPadrao);
+}
+
+/** Campos do contrato que mudam com os termos e que a página pública informa: os que justificam regravar. */
+export function contratoMudou(base: ContractDashboardRecord, gov: ContractDashboardRecord): boolean {
+  return (
+    (!!gov.dataVigenciaFim && gov.dataVigenciaFim !== base.dataVigenciaFim) ||
+    (!!gov.dataVigenciaInicio && gov.dataVigenciaInicio !== base.dataVigenciaInicio) ||
+    (!!gov.valorGlobal && Math.abs(gov.valorGlobal - (base.valorGlobal ?? 0)) >= 0.01) ||
+    (!!gov.objeto && gov.objeto !== base.objeto) ||
+    (!!gov.fornecedorCnpjCpf && gov.fornecedorCnpjCpf !== base.fornecedorCnpjCpf)
+  );
 }

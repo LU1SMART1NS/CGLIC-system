@@ -5,6 +5,8 @@ import type { ContratosGovHistoricoRecord } from '../types/contractHistorico';
 import type { ContratosGovResponsavelRecord, ContratosGovGarantiaRecord } from '../types/contractResponsaveis';
 import { CNPJ_SENASP, cnpjDaUasg, codigoOrgaoDaUasg } from '../config/unidadesGestoras';
 import { juntarUnidadesRepetidas } from '../utils/unidadesRepetidas';
+import { lerFaturasDoContrato, lerPaginaDoContrato, type PaginaDoContrato } from './contratosGovTransparenciaService';
+import { contratoPeloNumero, empenhosPelaPagina, garantiasDaPagina, historicoDaPagina, responsaveisDaPagina } from './contratosGovPelaTransparencia';
 
 const BASE_URL = '/api-arp/modulo-arp';
 
@@ -1527,96 +1529,51 @@ export function formatNumeroAnoContrato(numeroRaw: string, anoRaw?: string | num
 }
 
 /**
- * Consulta itens e dados do contrato no Contratos.gov.br (comprasnet)
- * Endpoints:
- * 1. GET /api/contrato/ugorigem/{uasg}/numeroano/{numeroAno}
- * 2. GET /api/contrato/{contratoId}/itens
+ * Id e órgão do contrato no Contratos.gov.br, pela busca pública por número (a API aberta saiu do ar em 09/12/2026).
+ * Os itens não vêm daqui: a página pública não traz o número do item da compra, e sem ele os itens não se ligam
+ * à ata. Quem chama lê os itens no Compras.gov.br (dados abertos). Falha da fonte vira resultado vazio.
  */
 export async function fetchContratosGovData(
   uasg: string,
   numeroContrato: string,
   anoContrato?: string | number
 ): Promise<{ contratoId?: number; orgaoNome?: string; items: any[] }> {
-  const numeroAno = formatNumeroAnoContrato(numeroContrato, anoContrato);
-  if (!numeroAno) return { items: [] };
-
-  const candidateUgs = Array.from(new Set([uasg, '200331', '200330'])).filter(Boolean);
-
-  for (const ug of candidateUgs) {
-    try {
-      const listRes = await fetchComTempoLimite(`/api-contratos-gov/api/contrato/ugorigem/${ug}/numeroano/${numeroAno}`, TEMPO_LIMITE_ITENS_MS, 'Contratos.gov.br');
-      if (listRes.ok) {
-        const data = await listRes.json();
-        const cObj = Array.isArray(data) ? data[0] : data;
-        const contratoId = cObj?.id || cObj?.contrato_id;
-        const orgaoNome = cObj?.contratante?.orgao?.nome || cObj?.contratante?.orgao_origem?.nome;
-
-        if (contratoId) {
-          const itemsRes = await fetchComTempoLimite(`/api-contratos-gov/api/contrato/${contratoId}/itens`, TEMPO_LIMITE_ITENS_MS, 'Contratos.gov.br');
-          const itemsData = itemsRes.ok ? await itemsRes.json() : [];
-          return {
-            contratoId,
-            orgaoNome,
-            items: Array.isArray(itemsData) ? itemsData : []
-          };
-        }
-      }
-    } catch (e) {
-      console.warn(`Falha na consulta ao Contratos.gov.br (ug=${ug}, numAno=${numeroAno})`, e);
+  const unidades = Array.from(new Set([uasg, '200331', '200330'])).filter(Boolean);
+  try {
+    const c = await contratoPeloNumero(numeroContrato, anoContrato, unidades);
+    if (c && Number(c.id) > 0) {
+      const orgao = (c.contratante as any)?.orgao;
+      return { contratoId: Number(c.id), orgaoNome: orgao?.nome ?? undefined, items: [] };
     }
+  } catch (e) {
+    console.warn(`Falha na consulta pública do Contratos.gov.br (contrato ${numeroContrato}/${anoContrato ?? ''})`, e);
   }
-
   return { items: [] };
 }
 
 export { TempoEsgotadoError, TEMPO_LIMITE_EMPENHOS_MS } from './fetchComTempoLimite';
 
 /**
- * Consulta empenhos do contrato no Contratos.gov.br (comprasnet)
- * Endpoint: GET /api/contrato/{contrato_id}/empenhos
+ * Empenhos do contrato no Contratos.gov.br, pela página pública do contrato (a API aberta saiu do ar em 09/12/2026).
+ * Lista vazia só quando a página mostra que o contrato não tem empenho. Falha de rede, tempo esgotado, HTTP de erro
+ * ou página fora do formato viram exceção: quem chama não pode confundir "a fonte falhou" com "o contrato não tem
+ * empenho" (a sincronização apagaria os vínculos). Nota que o banco e o Tesouro ainda não conhecem fica de fora até
+ * o Tesouro lê-la (contratosGovPelaTransparencia).
  */
 export async function fetchContratosGovEmpenhos(
   contratoId: string | number
 ): Promise<ContratosGovEmpenhoRecord[]> {
-  // Lista vazia só quando o Contratos.gov.br respondeu que o contrato não tem empenho (HTTP 200 com []).
-  // Falha de rede, tempo esgotado ou HTTP de erro viram exceção: quem chama não pode confundir
-  // "a fonte falhou" com "o contrato não tem empenho" (a sincronização do item apagaria os empenhos dele).
-  const res = await fetchComTempoLimite(
-    `/api-contratos-gov/api/contrato/${contratoId}/empenhos`,
-    TEMPO_LIMITE_EMPENHOS_MS,
-    'Contratos.gov.br'
-  );
-  if (!res.ok) {
-    throw new Error(`Contratos.gov.br respondeu ${res.status} ao listar os empenhos do contrato (id ${contratoId}).`);
-  }
-  const data = await res.json().catch(() => {
-    throw new Error(`Contratos.gov.br devolveu uma resposta ilegível para os empenhos do contrato (id ${contratoId}).`);
-  });
-  if (!Array.isArray(data)) {
-    throw new Error(`Contratos.gov.br devolveu um formato inesperado para os empenhos do contrato (id ${contratoId}).`);
-  }
-  return data;
+  return (await empenhosPelaPagina(contratoId)).empenhos;
 }
 
 /**
- * Faturas (instrumentos de cobrança) do contrato no Contratos.gov.br.
- * Endpoint aberto: GET /api/contrato/{contrato_id}/faturas. Lança erro se a fonte falhar; lista vazia só
- * quando ela responde que o contrato não tem fatura.
+ * Faturas (instrumentos de cobrança) do contrato no Contratos.gov.br, pela busca pública de faturas, em todas as
+ * situações. Lança erro se a fonte falhar ou se a busca trouxer menos faturas do que a página do contrato lista;
+ * lista vazia só quando o contrato não tem fatura. A busca pública não traz NP, data de liquidação, tipo do
+ * documento nem os empenhos da fatura: cada fatura vem marcada (`fonte_publica`) e a gravação mantém o já gravado.
  */
 export async function fetchContratosGovFaturas(contratoId: string | number): Promise<any[]> {
-  const res = await fetchComTempoLimite(
-    `/api-contratos-gov/api/contrato/${contratoId}/faturas`,
-    TEMPO_LIMITE_EMPENHOS_MS,
-    'Contratos.gov.br'
-  );
-  if (!res.ok) {
-    throw new Error(`Contratos.gov.br respondeu ${res.status} ao listar as faturas do contrato (id ${contratoId}).`);
-  }
-  const data = await res.json().catch(() => null);
-  if (!Array.isArray(data)) {
-    throw new Error(`Contratos.gov.br devolveu um formato inesperado para as faturas do contrato (id ${contratoId}).`);
-  }
-  return data;
+  return lerFaturasDoContrato(contratoId);
 }
 
 /**
@@ -1686,14 +1643,17 @@ export interface OpcoesLeituraContratosGov {
   falharSeErro?: boolean;
 }
 
-/** Lê uma lista do Contratos.gov.br. Sem `falharSeErro`, a falha vira lista vazia (comportamento antigo). */
-async function lerListaContratosGov<T>(url: string, descricao: string, opts: OpcoesLeituraContratosGov): Promise<T[]> {
+/**
+ * Lê um dado da página pública do contrato. Sem `falharSeErro`, a falha vira lista vazia (comportamento antigo).
+ */
+async function lerDaPaginaDoContrato<T>(
+  contratoId: string | number,
+  montar: (p: PaginaDoContrato) => T[],
+  descricao: string,
+  opts: OpcoesLeituraContratosGov
+): Promise<T[]> {
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`O Contratos.gov.br respondeu ${res.status} ao consultar ${descricao}.`);
-    const data = await res.json();
-    if (!Array.isArray(data)) throw new Error(`O Contratos.gov.br devolveu um formato inesperado para ${descricao}.`);
-    return data as T[];
+    return montar(await lerPaginaDoContrato(contratoId));
   } catch (e) {
     if (opts.falharSeErro) throw e;
     console.warn(`Falha na consulta de ${descricao} no Contratos.gov.br`, e);
@@ -1701,37 +1661,28 @@ async function lerListaContratosGov<T>(url: string, descricao: string, opts: Opc
   }
 }
 
-/**
- * Consulta o histórico do contrato (celebração, termos aditivos e apostilamentos) no Contratos.gov.br
- * Endpoint: GET /api/contrato/{contrato_id}/historico
- */
+/** Histórico do contrato (celebração, termos aditivos e apostilamentos), pela página pública do contrato. */
 export async function fetchContratosGovHistorico(
   contratoId: string | number,
   opts: OpcoesLeituraContratosGov = {}
 ): Promise<ContratosGovHistoricoRecord[]> {
-  return lerListaContratosGov(`/api-contratos-gov/api/contrato/${contratoId}/historico`, `histórico do contrato (id=${contratoId})`, opts);
+  return lerDaPaginaDoContrato(contratoId, historicoDaPagina, `histórico do contrato (id=${contratoId})`, opts);
 }
 
-/**
- * Consulta os responsáveis do contrato (gestor, fiscais e substitutos) no Contratos.gov.br
- * Endpoint: GET /api/contrato/{contrato_id}/responsaveis
- */
+/** Responsáveis atuais do contrato (gestor, fiscais e substitutos), pela página pública do contrato. */
 export async function fetchContratosGovResponsaveis(
   contratoId: string | number,
   opts: OpcoesLeituraContratosGov = {}
 ): Promise<ContratosGovResponsavelRecord[]> {
-  return lerListaContratosGov(`/api-contratos-gov/api/contrato/${contratoId}/responsaveis`, `responsáveis do contrato (id=${contratoId})`, opts);
+  return lerDaPaginaDoContrato(contratoId, responsaveisDaPagina, `responsáveis do contrato (id=${contratoId})`, opts);
 }
 
-/**
- * Consulta as garantias do contrato no Contratos.gov.br
- * Endpoint: GET /api/contrato/{contrato_id}/garantias
- */
+/** Garantias do contrato, pela página pública do contrato. */
 export async function fetchContratosGovGarantias(
   contratoId: string | number,
   opts: OpcoesLeituraContratosGov = {}
 ): Promise<ContratosGovGarantiaRecord[]> {
-  return lerListaContratosGov(`/api-contratos-gov/api/contrato/${contratoId}/garantias`, `garantias do contrato (id=${contratoId})`, opts);
+  return lerDaPaginaDoContrato(contratoId, garantiasDaPagina, `garantias do contrato (id=${contratoId})`, opts);
 }
 
 /**

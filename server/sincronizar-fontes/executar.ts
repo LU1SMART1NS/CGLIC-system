@@ -10,7 +10,7 @@ import { JANELA_VIGENCIA_ATAS, sincronizarAtas } from '../../src/services/syncSe
 import { sincronizarSaldosItens } from '../../src/services/saldosItensSyncService';
 import { sincronizarEmpenhosDaCarteira, selecionarContratos, contratosComEmpenhoAPagar } from '../../src/services/empenhosCarteiraService';
 import { fetchContratosOficiaisDoBanco } from '../../src/services/contratosOficiaisService';
-import { fetchContratosGovEmpenhos, fetchContratosGovFaturas, fetchOrdensBancariasDaNp } from '../../src/services/api';
+import { fetchContratosGovEmpenhos, fetchContratosGovFaturas } from '../../src/services/api';
 import { sincronizarFaturasDaCarteira, sincronizarOrdensBancariasDaCarteira } from '../../src/services/faturasService';
 import {
   contarItensContratosPendentes,
@@ -173,7 +173,10 @@ async function consultarEmpenhosDeTeste(uasg: string): Promise<Record<string, un
   return { carteira: carteira.length, elegiveis: elegiveis.length, amostra: amostra?.id ?? null, empenhosDaAmostra };
 }
 
-/** Teste de acesso de faturas e OBs, sem gravar: faturas de um contrato elegível e as OBs de uma NP delas. */
+/**
+ * Teste de acesso de faturas, sem gravar: faturas de um contrato elegível pela busca pública do Contratos.gov.br.
+ * A busca pública não traz a NP (desde 15/12/2026): as OBs continuam pelas NPs já gravadas (recurso ordens_bancarias).
+ */
 async function consultarFaturasDeTeste(uasg: string): Promise<Record<string, unknown>> {
   const carteira = await fetchContratosOficiaisDoBanco(uasg);
   const elegiveis = selecionarContratos([carteira], {
@@ -183,12 +186,10 @@ async function consultarFaturasDeTeste(uasg: string): Promise<Record<string, unk
   for (const c of elegiveis.slice(0, 20)) {
     if (!/^\d+$/.test(String(c.contratoId ?? ''))) continue;
     const faturas = await fetchContratosGovFaturas(c.contratoId as string | number);
-    const np = faturas.map((f) => String(f?.sfadrao_id ?? '')).find((n) => /^\d{4}NP\d{6}$/.test(n));
-    if (!np) continue;
-    const obs = await fetchOrdensBancariasDaNp(uasg, np);
-    return { elegiveis: elegiveis.length, amostra: c.id, faturas: faturas.length, np, ordensBancarias: obs.length };
+    if (faturas.length === 0) continue;
+    return { elegiveis: elegiveis.length, amostra: c.id, faturas: faturas.length, situacoes: [...new Set(faturas.map((f) => f?.situacao))] };
   }
-  return { elegiveis: elegiveis.length, amostra: null, observacao: 'Nenhum dos 20 primeiros contratos tem fatura com NP.' };
+  return { elegiveis: elegiveis.length, amostra: null, observacao: 'Nenhum dos 20 primeiros contratos tem fatura.' };
 }
 
 const PADRAO: DependenciasDeExecucao = {

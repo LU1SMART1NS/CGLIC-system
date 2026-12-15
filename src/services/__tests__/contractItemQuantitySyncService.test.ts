@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../api', () => ({
-  fetchContratosGovData: vi.fn(),
   fetchContratoItensComprasGov: vi.fn()
 }));
 vi.mock('../../adapters/arpContractLinkRpcAdapter', () => ({ syncContractItemQuantityRpc: vi.fn() }));
@@ -11,22 +10,20 @@ import * as rpcAdapter from '../../adapters/arpContractLinkRpcAdapter';
 import { fetchContractItemDetails } from '../contractItemsService';
 import { syncContractItemQuantity } from '../contractItemQuantitySyncService';
 
-const contract = { uasg: '200331', numero: '001602026', ano: 2026, numeroControlePncp: undefined };
+const contract = { uasg: '200331', numero: '001602026', ano: 2026, numeroControlePncp: '00394494000136-2-000126/2026' };
 
 describe('fetchContractItemDetails', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('lê quantidade e preço unitário dos itens do contrato (formato BR)', async () => {
-    vi.mocked(api.fetchContratosGovData).mockResolvedValueOnce({
-      contratoId: 928023,
-      items: [{ numero_item_compra: '00001', quantidade: '400', valorunitario: '1.394,00' }]
-    });
+    vi.mocked(api.fetchContratoItensComprasGov).mockResolvedValueOnce([
+      { numeroItem: '00001', quantidadeItem: 400, valorUnitarioItem: 1394 }
+    ] as any);
     const details = await fetchContractItemDetails(contract);
     expect(details.get(1)).toEqual({ quantidade: 400, valorUnitario: 1394 });
   });
 
-  it('cai no Compras.gov quando o Contratos.gov não devolve itens', async () => {
-    vi.mocked(api.fetchContratosGovData).mockResolvedValueOnce({ items: [] });
+  it('lê os itens do Compras.gov pelo número de controle do PNCP', async () => {
     vi.mocked(api.fetchContratoItensComprasGov).mockResolvedValueOnce([
       { numeroItem: '3', quantidadeItem: 60, valorUnitarioItem: 1394 } as any
     ]);
@@ -47,13 +44,10 @@ describe('syncContractItemQuantity', () => {
   };
 
   it('grava a quantidade contratada do item lida da API no vínculo', async () => {
-    vi.mocked(api.fetchContratosGovData).mockResolvedValueOnce({
-      contratoId: 928023,
-      items: [
-        { numero_item_compra: '00001', quantidade: '400', valorunitario: '1.394,00' },
-        { numero_item_compra: '00002', quantidade: '9', valorunitario: '10,00' }
-      ]
-    });
+    vi.mocked(api.fetchContratoItensComprasGov).mockResolvedValueOnce([
+      { numeroItem: '00001', quantidadeItem: 400, valorUnitarioItem: 1394 },
+      { numeroItem: '00002', quantidadeItem: 9, valorUnitarioItem: 10 }
+    ] as any);
     vi.mocked(rpcAdapter.syncContractItemQuantityRpc).mockResolvedValueOnce({} as any);
 
     const result = await syncContractItemQuantity(params);
@@ -68,10 +62,9 @@ describe('syncContractItemQuantity', () => {
   });
 
   it('registra nulo quando a API lista o contrato mas não lista o item', async () => {
-    vi.mocked(api.fetchContratosGovData).mockResolvedValueOnce({
-      contratoId: 1,
-      items: [{ numero_item_compra: '00005', quantidade: '2', valorunitario: '1,00' }]
-    });
+    vi.mocked(api.fetchContratoItensComprasGov).mockResolvedValueOnce([
+      { numeroItem: '00005', quantidadeItem: 2, valorUnitarioItem: 1 }
+    ] as any);
     vi.mocked(rpcAdapter.syncContractItemQuantityRpc).mockResolvedValueOnce({} as any);
 
     const result = await syncContractItemQuantity(params);
@@ -81,7 +74,6 @@ describe('syncContractItemQuantity', () => {
   });
 
   it('não marca como lido quando a API não devolve nenhum item', async () => {
-    vi.mocked(api.fetchContratosGovData).mockResolvedValueOnce({ items: [] });
     vi.mocked(api.fetchContratoItensComprasGov).mockResolvedValueOnce([]);
 
     await expect(syncContractItemQuantity(params)).rejects.toThrow(/não retornou os itens/);

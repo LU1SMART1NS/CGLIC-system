@@ -9,6 +9,11 @@ import {
 } from '../faturasService';
 import { fetchContratosGovFaturas, fetchOrdensBancariasDaNp } from '../api';
 import { RECONSULTA_HORAS } from '../empenhosCarteiraService';
+import { limparPaginasGuardadas } from '../contratosGovTransparenciaService';
+
+const FIXTURES = import.meta.glob('./fixtures/contratosGovTransparencia/*', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const PAGINA_475876 = FIXTURES['./fixtures/contratosGovTransparencia/contrato-475876.html'];
+const FATURAS_00002 = JSON.parse(FIXTURES['./fixtures/contratosGovTransparencia/faturas-00002-2025.json']);
 
 // Fatura real (contrato 00021/2017, id 22571), resumida.
 const faturaReal = {
@@ -57,7 +62,8 @@ describe('normalizarFatura', () => {
       ug_np: '200331',
       referencia: '12/2019',
       processo: '11397572',
-      empenhos: [{ id_empenho_gov: '8812290', numero_empenho: '2022NE000245', valor: 663.38 }]
+      empenhos: [{ id_empenho_gov: '8812290', numero_empenho: '2022NE000245', valor: 663.38 }],
+      parcial: false
     });
   });
 
@@ -159,13 +165,21 @@ describe('busca nas fontes', () => {
   afterEach(() => vi.unstubAllGlobals());
   const resposta = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body }) as unknown as Response;
 
-  it('faturas: lista quando 200, erro com o status quando falha', async () => {
-    const fetchMock = vi.fn(async (_url: string) => resposta(200, [faturaReal]));
+  it('faturas: pela busca pública (página do contrato + busca de faturas); erro com o status quando falha', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/transparencia/contratos/475876')) return new Response(PAGINA_475876);
+      if (!init?.method) return new Response('<meta name="csrf-token" content="T">');
+      return new Response(JSON.stringify(FATURAS_00002));
+    });
     vi.stubGlobal('fetch', fetchMock);
-    await expect(fetchContratosGovFaturas(22571)).resolves.toHaveLength(1);
-    expect(fetchMock.mock.calls[0][0]).toBe('/api-contratos-gov/api/contrato/22571/faturas');
-    vi.stubGlobal('fetch', vi.fn(async () => resposta(500, null)));
-    await expect(fetchContratosGovFaturas(22571)).rejects.toThrow(/respondeu 500/);
+    const faturas = await fetchContratosGovFaturas(475876);
+    expect(faturas).toHaveLength(4);
+    const normalizadas = faturas.map((f) => normalizarFatura(f));
+    expect(normalizadas.every((f) => f?.parcial === true && f.np === null && f.contrato_id_gov === '475876')).toBe(true);
+    limparPaginasGuardadas();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
+    await expect(fetchContratosGovFaturas(475876)).rejects.toThrow(/respondeu 500/);
+    limparPaginasGuardadas();
   });
 
   it('ordens bancárias: UG + gestão 00001 + NP no STA', async () => {
