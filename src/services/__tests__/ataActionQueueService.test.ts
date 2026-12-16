@@ -49,6 +49,21 @@ const plan = {
 } as unknown as AtaTaskPlan;
 
 describe('buildAtaActionQueue — fila única da Ata 360', () => {
+  it('título do saldo usa o nome do item lido da ata; sem ele, a descrição do catálogo', () => {
+    const queue = buildAtaActionQueue({
+      arp,
+      saldos: [
+        { numero_item: '1', descricao_item: 'RÁDIO RECEPTOR, TIPO PORTÁTIL DIGITAL', percentual_consumido: 100 },
+        { numero_item: '2', descricao_item: 'RÁDIO RECEPTOR, TIPO PORTÁTIL DIGITAL', percentual_consumido: 100 }
+      ],
+      nomeDoItem: (n) => (n === '1' ? 'Sistema Estacionário (Fixo) - Sistema de Proteção Contra Drones' : undefined),
+      currentDate: HOJE
+    });
+    const titulos = Object.fromEntries(queue.items.map((i) => [i.id, i.title]));
+    expect(titulos['ATA-SALDO-00059/2025-1']).toBe('Item 1 · Sistema Estacionário (Fixo) - Sistema de Proteção Contra Drones');
+    expect(titulos['ATA-SALDO-00059/2025-2']).toBe('Item 2 · Rádio receptor, tipo portátil digital');
+  });
+
   it('classifica saldo, tarefas e lembretes com as mesmas regras do Contrato 360', () => {
     const queue = buildAtaActionQueue({
       arp,

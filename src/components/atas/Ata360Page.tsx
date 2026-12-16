@@ -18,7 +18,8 @@ import { ROTULO_SALDO_ITENS } from '../../hooks/useAtasPortfolio';
 import { FontesComFalhaAviso } from '../fonte/FontesComFalhaAviso';
 import { naoCarregou, useLeiturasComFalha, type LeituraDaTela } from '../fonte/useLeiturasComFalha';
 import { EscopoNaoConferido, escopoNaoConferido } from '../instrument360/EscopoNaoConferido';
-import { chaveAtaGti } from '../../config/gruposGti';
+import { chaveAtaGti, chaveItemGti } from '../../config/gruposGti';
+import { ROTULO_NOMES_CURTOS, useNomesCurtosItensLeitura } from '../../hooks/useNomesCurtosItens';
 import { AtaActionQueue, type Ata360Tab } from './AtaActionQueue';
 import { useAtaActionQueue } from '../../hooks/useAtaActionQueue';
 import { Instrument360Head } from '../instrument360/Instrument360Head';
@@ -84,6 +85,8 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
   const carteira = arp ? carteiraDaAta(arp) : uasg;
   const chaveGestao = arp ? chaveGestaoDaArp(arp) : '';
   const { linkedContracts, isLoading: loadingLinks, leituras: leiturasDosContratos } = useAtaLinkedContracts(arp?.numeroAtaRegistroPreco, uasg, carteira);
+  // Um contrato ligado a dois itens da ata vem em duas linhas (item × contrato): o cartão e a aba contam contratos.
+  const qtdContratosVinculados = React.useMemo(() => new Set(linkedContracts.map((l) => l.contractKey)).size, [linkedContracts]);
   const taskPlanQuery = useAtaTaskPlan(chaveGestao, Boolean(arp));
   const { data: taskPlan = null, isLoading: loadingTaskPlan } = taskPlanQuery;
   // Mesmas consultas (e o mesmo cache) do cabeçalho e da fila de ações: aqui só para a faixa "não carregou".
@@ -99,7 +102,15 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
   // Escopo ASSIGNED do perfil "gestor" (ata_managers/arp_item_contract_links —
   // ver useAssignedManagementScope.ts), mesma guarda de deep-link já aplicada
   // no Contract360Page para /contratos/:contractKey.
-  const queue = useAtaActionQueue(arp, saldos, taskPlan, { registro: registroFornecedor, itensNoBanco: itens.length });
+  // Nome do item lido da ata assinada (ou dado pela CAEP): a descrição do catálogo às vezes é outra coisa
+  // (Ata 3/2025 da UASG 200334: sistema contra drones cadastrado no CATMAT de rádio receptor).
+  const { nomes: nomesCurtos, consulta: nomesCurtosQuery } = useNomesCurtosItensLeitura();
+  const nomeDoItemPorNumero = React.useCallback(
+    (numeroItem: string | number) =>
+      arp ? nomesCurtos.get(chaveItemGti(arp.numeroAtaRegistroPreco, String(arp.codigoUnidadeGerenciadora), numeroItem)) : undefined,
+    [arp, nomesCurtos]
+  );
+  const queue = useAtaActionQueue(arp, saldos, taskPlan, { registro: registroFornecedor, itensNoBanco: itens.length, nomeDoItem: nomeDoItemPorNumero });
 
   const { role, user } = useAuth();
   // Prazo de entrega do TR (migrations 301 e 302): o gestor da ata ou o coordenador confirmam; nas atas de outro órgão
@@ -141,6 +152,7 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
   const leiturasDaTela: LeituraDaTela[] = [
     { rotulo: ROTULO_SALDO_ITENS, query: saldosQuery },
     { rotulo: ROTULO_GTI_ATAS, query: fatiasGtiQuery },
+    { rotulo: ROTULO_NOMES_CURTOS, query: nomesCurtosQuery },
     ...(saldosOnly
       ? []
       : [
@@ -295,7 +307,7 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
     { id: 'acoes', label: filaComPrazo.items.length > 0 ? `Ações (${filaComPrazo.items.length})` : 'Ações' },
     { id: 'plano', label: 'Plano de gestão' },
     { id: 'itens', label: `Itens (${itens.length})` },
-    { id: 'contratos', label: linkedContracts.length > 0 ? `Contratos vinculados (${linkedContracts.length})` : 'Contratos vinculados' },
+    { id: 'contratos', label: qtdContratosVinculados > 0 ? `Contratos vinculados (${qtdContratosVinculados})` : 'Contratos vinculados' },
     ...(comReajuste && reajusteQuery.data.parametros
       ? [{ id: 'reajuste' as const, label: contarComAcao(reajusteQuery.data.itens) > 0 ? `Reajuste (${contarComAcao(reajusteQuery.data.itens)})` : 'Reajuste' }]
       : [])
@@ -310,7 +322,7 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
         itens={itens}
         saldos={saldos}
         actionItems={filaComPrazo.items}
-        linkedContractsCount={linkedContracts.length}
+        linkedContractsCount={qtdContratosVinculados}
         isLoadingSaldos={loadingSaldos}
         saldoNaoCarregou={saldoNaoCarregou}
         onOpenActions={() => goToTab('acoes')}
@@ -391,6 +403,7 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
               itens={itens}
               saldos={saldos}
               saldoNaoCarregou={saldoNaoCarregou}
+              nomeDoItem={(item) => nomeDoItemPorNumero(item.numeroItem)}
               onSelectItem={(item) =>
                 navigate(buildAtaItemPath(arp.numeroAtaRegistroPreco, arp.codigoUnidadeGerenciadora, item.numeroItem))
               }

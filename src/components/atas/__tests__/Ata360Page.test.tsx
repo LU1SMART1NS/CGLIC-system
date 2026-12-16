@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Ata360Page } from '../Ata360Page';
+import * as nomesCurtosModule from '../../../hooks/useNomesCurtosItens';
 import * as useAtaModule from '../../../hooks/useAta';
 import * as useAssignedManagementScopeModule from '../../../hooks/useAssignedManagementScope';
 import * as authContextModule from '../../../context/AuthContext';
@@ -189,6 +190,51 @@ describe('Ata360Page — Visão 360° da Ata de Registro de Preços', () => {
     expect(html).toContain('Colete Balístico Nível III-A');
     expect(html).toContain('carteira-row-link');
     expect(html).toContain('Ver o saldo do item');
+  });
+
+  it('1c. aba "Itens" e fila de Ações usam o nome do item lido da ata; o cartão conta contratos distintos', () => {
+    mockSearch = 'aba=itens';
+    vi.spyOn(authContextModule, 'useAuth').mockReturnValue({
+      user: { id: 'admin-user' } as any,
+      session: null,
+      loading: false,
+      role: 'admin',
+      roleStatus: 'ready',
+      signOut: vi.fn()
+    });
+    vi.spyOn(useAssignedManagementScopeModule, 'useAssignedManagementScope').mockReturnValue({
+      contractKeys: undefined,
+      ataKeys: undefined,
+      isLoading: false
+    });
+    // Ata 3/2025 da UASG 200334: sistema contra drones cadastrado no CATMAT de rádio receptor.
+    vi.spyOn(nomesCurtosModule, 'useNomesCurtosItensLeitura').mockReturnValue({
+      nomes: new Map([['00011/2026-200331-00001', 'Sistema Móvel - Sistema de Proteção Contra Drones']]),
+      nomesCaep: new Map(),
+      consulta: { data: undefined, isError: false, error: null, refetch: vi.fn() }
+    } as any);
+    vi.spyOn(useAtaModule, 'useAtaItemSaldos').mockReturnValue({
+      consulta: { data: [], isError: false, error: null, refetch: vi.fn() },
+      saldos: [{ numero_item: '1', descricao_item: 'RÁDIO RECEPTOR, TIPO PORTÁTIL', quantidade_homologada: 5, quantidade_consumida: 5, saldo_disponivel: 0, percentual_consumido: 100 }],
+      isLoading: false
+    } as any);
+    vi.spyOn(useAtaModule, 'useAtaLinkedContracts').mockReturnValue({
+      leituras: [],
+      linkedContracts: [
+        { itemKey: '00011/2026-200331-00001', contractKey: '200331-00327-2026' },
+        { itemKey: '00011/2026-200331-00002', contractKey: '200331-00327-2026' }
+      ],
+      isLoading: false
+    } as any);
+
+    const html = renderPage();
+
+    expect(html).toContain('data-testid="ata-item-nome-1"');
+    expect(html).toContain('Sistema Móvel - Sistema de Proteção Contra Drones');
+    expect(html).toContain('Colete Balístico Nível III-A'); // a descrição do catálogo continua, embaixo
+    expect(html).toContain('Item 1 · Sistema Móvel');
+    expect(html).toContain('Contratos vinculados (1)');
+    expect(html).toContain('1 contrato vinculado');
   });
 
   it('2. bloqueia o acesso quando o gestor logado não é o gestor titular da Ata', () => {

@@ -16,15 +16,15 @@ export function useAtaActionQueue(
   arp: ArpRecord | null | undefined,
   saldos: AtaItemSaldoInput[],
   plan: AtaTaskPlan | null,
-  fornecedor: { registro?: RegistroFornecedorPncp | null; itensNoBanco?: number } = {}
+  fornecedor: { registro?: RegistroFornecedorPncp | null; itensNoBanco?: number; nomeDoItem?: (numeroItem: string) => string | undefined } = {}
 ): AtaActionQueue {
   const { porChave } = useAvisosResolvidos();
   const resolvidos = useMemo(() => new Set(porChave.keys()), [porChave]);
-  const { registro = null, itensNoBanco = 0 } = fornecedor;
+  const { registro = null, itensNoBanco = 0, nomeDoItem } = fornecedor;
   const { vinculos } = useVinculosAConferir();
 
   return useMemo(
-    () => (arp ? buildAtaActionQueue({ arp, saldos, plan, avisosResolvidos: resolvidos, fornecedorPncp: registro, itensNoBanco, vinculosAConferir: vinculos }) : EMPTY_QUEUE),
-    [arp, saldos, plan, resolvidos, registro, itensNoBanco, vinculos]
+    () => (arp ? buildAtaActionQueue({ arp, saldos, plan, avisosResolvidos: resolvidos, fornecedorPncp: registro, itensNoBanco, vinculosAConferir: vinculos, nomeDoItem }) : EMPTY_QUEUE),
+    [arp, saldos, plan, resolvidos, registro, itensNoBanco, vinculos, nomeDoItem]
   );
 }

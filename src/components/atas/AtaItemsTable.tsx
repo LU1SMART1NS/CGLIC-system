@@ -9,6 +9,7 @@ import { saldoBarColor } from './ataSaldoStats';
 import type { ArpItemRecord } from '../../types';
 import { quantidadeBaseSenasp } from '../../utils/quantitativoSenasp';
 import { formatCurrencyOrDash } from '../../utils/format';
+import { toSentenceCaseIfAllCaps } from '../../utils/textCase';
 
 interface AtaItemsTableProps {
   itens: ArpItemRecord[];
@@ -28,6 +29,8 @@ interface AtaItemsTableProps {
   emptyAction?: React.ReactNode;
   /** O saldo dos itens não carregou: Qtd. SENASP, consumido, saldo e saldo usado ficam em "—", e não 0% e saldo cheio. */
   saldoNaoCarregou?: boolean;
+  /** Nome do item lido da ata assinada ou dado pela CAEP; com ele, a descrição do catálogo vai para baixo, menor. */
+  nomeDoItem?: (item: ArpItemRecord) => string | undefined;
 }
 
 
@@ -50,7 +53,7 @@ const SORT_COLUMNS: Record<string, CarteiraSortColumn<ItemRow>> = {
   usado: { value: (r) => r.percentualConsumido, firstDir: 'desc' }
 };
 
-export const AtaItemsTable: React.FC<AtaItemsTableProps> = ({ itens, saldos, onSelectItem, emptyDescription, emptyAction, saldoNaoCarregou = false }) => {
+export const AtaItemsTable: React.FC<AtaItemsTableProps> = ({ itens, saldos, onSelectItem, emptyDescription, emptyAction, saldoNaoCarregou = false, nomeDoItem }) => {
   const rows = useMemo<ItemRow[]>(() => {
     const saldoByItem = new Map(saldos.map((s) => [String(Number(s.numero_item)), s]));
     return itens.map((item) => {
@@ -113,12 +116,30 @@ export const AtaItemsTable: React.FC<AtaItemsTableProps> = ({ itens, saldos, onS
                       ) : (
                         <span style={{ fontWeight: 800, flexShrink: 0 }}>{item.numeroItem}</span>
                       )}
-                      <span
-                        title={item.descricaoItem}
-                        style={{ fontWeight: 600, color: '#334155', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-                      >
-                        {item.descricaoItem}
-                      </span>
+                      {nomeDoItem?.(item)?.trim() ? (
+                        <span style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', minWidth: 0 }}>
+                          <span
+                            data-testid={`ata-item-nome-${item.numeroItem}`}
+                            title={nomeDoItem(item)}
+                            style={{ fontWeight: 700, color: '#0f172a', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                          >
+                            {toSentenceCaseIfAllCaps(nomeDoItem(item)!.trim())}
+                          </span>
+                          <span
+                            title={item.descricaoItem}
+                            style={{ fontSize: '0.75rem', color: '#64748b', display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                          >
+                            {item.descricaoItem}
+                          </span>
+                        </span>
+                      ) : (
+                        <span
+                          title={item.descricaoItem}
+                          style={{ fontWeight: 600, color: '#334155', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                        >
+                          {item.descricaoItem}
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td data-label="Valor unitário" style={{ ...carteiraTd, textAlign: 'right', whiteSpace: 'nowrap' }}>{formatCurrencyOrDash(item.valorUnitario)}</td>
