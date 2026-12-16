@@ -52,6 +52,8 @@ function deps(extra: Partial<DependenciasDeExecucao> = {}): DependenciasDeExecuc
     consultarEmpenhosDeTeste: vi.fn(async () => ({ carteira: 10, elegiveis: 6, amostra: '200331-00296-2026', empenhosDaAmostra: 1 })),
     sincronizarFaturasDaCarteira: vi.fn(async () => sucesso(13)),
     sincronizarOrdensBancariasDaCarteira: vi.fn(async () => sucesso(15)),
+    sincronizarPagamentoPeloPortal: vi.fn(async () => sucesso(60)),
+    contarPagamentoPeloPortal: vi.fn(async () => ({ faturasSemNp: 123, contratos: 40, empenhosNaFila: 7 })),
     consultarFaturasDeTeste: vi.fn(async () => ({ elegiveis: 6, faturas: 14, np: '2025NP000545', ordensBancarias: 1 })),
     buscarContratosNasFontes: vi.fn(async () => ({ contracts: [{}, {}] as any, fontesComFalha: ['Compras.gov.br'] })),
     fetchArpsDasFontes: vi.fn(async () => [{}, {}, {}] as any),
@@ -98,8 +100,19 @@ describe('recursos faturas e ordens_bancarias', () => {
     await executarPedido({ recurso: 'faturas', uasg: '200331' }, d);
     await executarPedido({ recurso: 'ordens_bancarias', uasg: '200330', forcar: true }, d);
     expect(d.sincronizarFaturasDaCarteira).toHaveBeenCalledWith('200331', { forcar: undefined, orcamentoMs: 100_000 });
-    // a chave do Portal vai junto: as faturas sem NP têm o pagamento procurado no Portal (migration 350)
-    expect(d.sincronizarOrdensBancariasDaCarteira).toHaveBeenCalledWith('200330', { forcar: true, orcamentoMs: 100_000, chavePortal: d.chaveDoPortal() });
+    expect(d.sincronizarOrdensBancariasDaCarteira).toHaveBeenCalledWith('200330', { forcar: true, orcamentoMs: 100_000 });
+  });
+
+  it('pagamento_portal: recurso próprio, com a chave do Portal e o orçamento de tempo (migration 351)', async () => {
+    const d = deps();
+    expect(validarPedido({ recurso: 'pagamento_portal', uasg: '200331' })).toMatchObject({ ok: true });
+    expect(validarPedido({ recurso: 'pagamento_portal' })).toMatchObject({ ok: false });
+    await executarPedido({ recurso: 'pagamento_portal', uasg: '200331' }, d);
+    expect(d.sincronizarPagamentoPeloPortal).toHaveBeenCalledWith('200331', { forcar: undefined, orcamentoMs: 100_000, chave: 'chave-de-teste' });
+    expect(d.sincronizarOrdensBancariasDaCarteira).not.toHaveBeenCalled();
+    const r = await executarPedido({ recurso: 'pagamento_portal', uasg: '200331', dry: true }, d);
+    expect(r).toMatchObject({ dry: true, consulta: { faturasSemNp: 123, empenhosNaFila: 7 } });
+    expect(d.sincronizarPagamentoPeloPortal).toHaveBeenCalledTimes(1);
   });
 
   it('dry: só consulta, sem gravar', async () => {

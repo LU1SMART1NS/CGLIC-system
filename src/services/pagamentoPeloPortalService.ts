@@ -232,6 +232,20 @@ export const dadosDoBanco: DadosDoPagamentoPeloPortal = {
   }
 };
 
+/** Modo de teste (dry): quantas faturas esperam pagamento e quantos empenhos estão na fila, sem consultar o Portal. */
+export async function contarPagamentoPeloPortal(
+  uasg: string,
+  opts: { agora?: number; dados?: DadosDoPagamentoPeloPortal } = {}
+): Promise<{ faturasSemNp: number; contratos: number; empenhosNaFila: number }> {
+  const agora = opts.agora ?? Date.now();
+  const dados = opts.dados ?? dadosDoBanco;
+  const faturas = await dados.faturasSemNp(uasg, somarDias(new Date(agora).toISOString().slice(0, 10), -JANELA_DA_FATURA_DIAS));
+  const contratos = [...new Set(faturas.map((f) => f.contract_key))];
+  if (contratos.length === 0) return { faturasSemNp: 0, contratos: 0, empenhosNaFila: 0 };
+  const [notas, consultas] = await Promise.all([dados.notasDosContratos(contratos), dados.consultas()]);
+  return { faturasSemNp: faturas.length, contratos: contratos.length, empenhosNaFila: filaDeEmpenhos(faturas, notas, consultas, { agora }).length };
+}
+
 // -----------------------------------------------------------------------------------------------------
 // Execução
 // -----------------------------------------------------------------------------------------------------
@@ -249,6 +263,8 @@ export interface ResultadoPagamentoPeloPortal {
   partes: string[];
   erros: string[];
   adiados: number;
+  /** Empenhos lidos no Portal nesta execução. */
+  lidos: number;
 }
 
 /**
@@ -260,19 +276,20 @@ export async function buscarPagamentosPeloPortal(uasg: string, opts: OpcoesPagam
   const inicio = agora();
   const dados = opts.dados ?? dadosDoBanco;
   if (!opts.chave && !opts.consultor) {
-    return { partes: ['pagamento das faturas sem NP não consultado (falta a chave do Portal da Transparência)'], erros: [], adiados: 0 };
+    return { partes: ['pagamento das faturas sem NP não consultado (falta a chave do Portal da Transparência)'], erros: [], adiados: 0, lidos: 0 };
   }
   const consultar = opts.consultor ?? criarConsultorDoPortal({ chave: opts.chave! });
 
   const hoje = new Date(inicio).toISOString().slice(0, 10);
   const faturas = await dados.faturasSemNp(uasg, somarDias(hoje, -JANELA_DA_FATURA_DIAS));
-  if (faturas.length === 0) return { partes: ['nenhuma fatura sem NP à espera de pagamento'], erros: [], adiados: 0 };
+  if (faturas.length === 0) return { partes: ['nenhuma fatura sem NP à espera de pagamento'], erros: [], adiados: 0, lidos: 0 };
   const contratos = [...new Set(faturas.map((f) => f.contract_key))];
   const [notas, consultas] = await Promise.all([dados.notasDosContratos(contratos), dados.consultas()]);
   const fila = filaDeEmpenhos(faturas, notas, consultas, { agora: inicio, forcar: opts.forcar });
 
   let lidos = 0;
   let obsNovas = 0;
+  const obsSemDados: string[] = [];
   const erros: string[] = [];
   for (const empenho of fila) {
     if (opts.orcamentoMs !== undefined && agora() - inicio > opts.orcamentoMs - RESERVA_MS) break;
@@ -285,7 +302,12 @@ export async function buscarPagamentosPeloPortal(uasg: string, opts: OpcoesPagam
       for (const p of pagamentos) {
         if (conhecidas.has(p.codigo)) continue;
         const ob = ordemBancariaDoPortal(await consultar(`/documentos/${p.codigo}`));
-        if (!ob) throw new Error(`documento da OB ${p.codigo} sem data, valor ou número`);
+        // OB que o Portal devolve sem data ou valor (vista em 16/12/2026: 2026OB141431) fica de fora; o empenho
+        // não trava por causa dela e ela é tentada de novo na próxima leitura do empenho.
+        if (!ob) {
+          obsSemDados.push(p.codigo.slice(11));
+          continue;
+        }
         novas.push(ob);
       }
       obsNovas += await dados.gravar(empenho.ug, empenho.numero, novas, [...conhecidas]);
@@ -306,5 +328,6 @@ export async function buscarPagamentosPeloPortal(uasg: string, opts: OpcoesPagam
     `${lidos} de ${fila.length} empenho(s) lidos no Portal`,
     `${obsNovas} OB(s) do Portal gravada(s)`
   ];
-  return { partes, erros, adiados };
+  if (obsSemDados.length) partes.push(`${obsSemDados.length} OB(s) sem data ou valor no Portal (ex.: ${obsSemDados[0]})`);
+  return { partes, erros, adiados, lidos };
 }
