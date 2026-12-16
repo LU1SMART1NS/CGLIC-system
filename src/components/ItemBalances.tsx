@@ -26,6 +26,8 @@ import { useArpItemContractLinks } from '../hooks/useAtaManagers';
 import { useContratosSemAta } from '../hooks/useContratosSemAta';
 import { useSyncContractItemQuantity } from '../hooks/useSyncContractItemQuantity';
 import { useEmpenhoDoItem } from '../hooks/useEmpenhoDoItem';
+import { useRenovadoDoItem } from '../hooks/useRenovacaoContrato';
+import { nomeDoTermo, renovadoPorUnidade } from '../utils/renovacaoContrato';
 import { useContratadoDoItem } from '../hooks/useContratadoDoItem';
 import { alocacoesPorContrato, contratadoPorNomeDaUnidade } from '../utils/contratadoPorUnidade';
 import { UNIDADE_DAS_EMENDAS, normUnidade, reservaForaDoContratado } from '../utils/alocacaoEdicao';
@@ -311,6 +313,11 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
   // Empenho do item: as parcelas deste item nas notas vinculadas aos itens dos contratos (migration 94) e as notas que
   // ainda faltam vincular. As notas dos contratos chegam pela sincronização do servidor, de hora em hora.
   const { data: empenhoDoItem, isLoading: vinculosLoading, isReady: empenhoDoItemPronto, leituras: leiturasDoEmpenho } = useEmpenhoDoItem(canonicalItemKey);
+  // Renovação na prorrogação (migration 349): o renovado deste item em cada contrato vinculado. Soma no a empenhar
+  // do contrato e das unidades, nunca no consumo da ata.
+  const numeroDoItem = parseInt(String(item.numeroItem), 10);
+  const { data: renovadoDoItem } = useRenovadoDoItem(contratadoDoItem.contratos.map((c) => c.contractKey), numeroDoItem);
+  const renovadoDoContrato = (contractKey: string | null | undefined) => (contractKey ? renovadoDoItem.get(contractKey)?.quantidade ?? 0 : 0);
   const [notaParaVincular, setNotaParaVincular] = useState<DistribuicaoDoEmpenho | null>(null);
   // Quantidade da nota no item (migration 104): gravar, conferir e, se a nova quantidade não cabe na unidade, tirar a
   // nota de lá e avisar.
@@ -538,9 +545,10 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
     () => summarizeItemExecution({
       homologado: baseSaldo,
       contratados: enrichedOfficialLinks.map((l) => l.quantidadeContratada ?? null),
-      empenho: empenhoDoItem
+      empenho: empenhoDoItem,
+      renovado: [...renovadoDoItem.values()].reduce((soma, r) => soma + r.quantidade, 0)
     }),
-    [baseSaldo, enrichedOfficialLinks, empenhoDoItem]
+    [baseSaldo, enrichedOfficialLinks, empenhoDoItem, renovadoDoItem]
   );
   // Abre a filos Vínculos › Empenhos aos itens; com um contrato só, já filtrada por ele.
   const abrirVinculacaoDoItem = () => {
@@ -584,9 +592,21 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
   const contratadoPorUnidade = useMemo(() => contratadoPorNomeDaUnidade(contratadoDoItem.unidades), [contratadoDoItem.unidades]);
   // Reserva a parlamentares (só com a CAEP no item): na CAEP, o que ainda não está no contratado sai do livre.
   const reservaDoItem = useReservaDoItem(canonicalItemKey, { enabled: temCaep });
+  const renovadoNasUnidades = useMemo(
+    () =>
+      renovadoPorUnidade(
+        contratadoDoItem.contratos.map((c) => ({
+          renovado: renovadoDoItem.get(c.contractKey)?.quantidade ?? 0,
+          quantidadeUsada: c.quantidadeContratada ?? 0,
+          unidades: c.unidades
+        }))
+      ),
+    [contratadoDoItem.contratos, renovadoDoItem]
+  );
   const allocationRows: AllocationRow[] = React.useMemo(
     () => allocations.map((a) => {
       const exec = allocationExecution.porAlocacao.get(a.id);
+      const renovado = renovadoNasUnidades.get(a.unitName.trim().toLowerCase()) ?? 0;
       const contratado = contratadoPorUnidade.get(a.unitName.trim().toLowerCase()) ?? 0;
       const reserva =
         reservaDoItem.data && normUnidade(a.unitName) === normUnidade(UNIDADE_DAS_EMENDAS)
@@ -598,11 +618,12 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
         allocatedQty: a.allocatedQty,
         contratado,
         empenhado: exec?.empenhado ?? 0,
+        ...(renovado > 0 ? { renovado } : {}),
         vinculados: exec?.vinculados ?? 0,
         ...(reserva ? { reservado: reserva.reservado, reservadoEmContratoSemUnidade: reserva.emContratoSemUnidade } : {})
       };
     }),
-    [allocations, allocationExecution, contratadoPorUnidade, reservaDoItem.data]
+    [allocations, allocationExecution, contratadoPorUnidade, reservaDoItem.data, renovadoNasUnidades]
   );
   const contratadoSemUnidade = useMemo(() => {
     const comFalta = contratadoDoItem.contratos.filter((c) => c.quantidadeSemUnidade > 0);
@@ -1125,9 +1146,29 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                                             N/D (Aguardando sincronização)
                                           </span>
                                         )}
+                                        {c.contractKey && renovadoDoItem.get(c.contractKey) && (
+                                          <div
+                                            data-testid={`vinculado-renovado-${idx}`}
+                                            title="Renovado na prorrogação do contrato: entra no a empenhar, não consome a ata"
+                                            style={{ fontFamily: 'var(--font-family)', fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-main)', marginTop: '0.15rem' }}
+                                          >
+                                            {renovadoDoItem.get(c.contractKey)!.termos.map((t) => (
+                                              <div key={t.numeroTermo}>
+                                                + <b>{formatNumber(t.quantidade)}</b> no {nomeDoTermo(t.numeroTermo)} (SEI {t.numeroSei})
+                                              </div>
+                                            ))}
+                                            {c.quantidadeContratada != null && (
+                                              <div style={{ color: 'var(--text-muted)' }}>Total do contrato: {formatNumber(c.quantidadeContratada + renovadoDoContrato(c.contractKey))}</div>
+                                            )}
+                                          </div>
+                                        )}
                                       </td>
                                       {(() => {
-                                        const exec = summarizeContractExecution(c.quantidadeContratada ?? null, empenhoDoItem.porContrato.get(c.contractKey || ''));
+                                        const renovado = renovadoDoContrato(c.contractKey);
+                                        const exec = summarizeContractExecution(
+                                          c.quantidadeContratada == null ? null : c.quantidadeContratada + renovado,
+                                          empenhoDoItem.porContrato.get(c.contractKey || '')
+                                        );
                                         return (
                                           <>
                                             <td data-label="Empenhado" style={{ fontFamily: 'monospace', fontSize: '0.88rem', fontWeight: 700 }}>
@@ -1203,7 +1244,7 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                                           <div className="item-expanded-panel" style={{ padding: '1rem', marginLeft: '2.5rem', marginRight: '1rem', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
                                             <ContractEmpenhosPanel
                                               numeroItem={parseInt(String(item.numeroItem), 10)}
-                                              contratado={c.quantidadeContratada ?? null}
+                                              contratado={c.quantidadeContratada == null ? null : c.quantidadeContratada + renovadoDoContrato(c.contractKey)}
                                               execucao={empenhoDoItem.porContrato.get(c.contractKey || '')}
                                               loading={vinculosLoading}
                                               canLinkEmpenhos={canLinkEmpenhos}
@@ -1215,7 +1256,12 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
                                               unidadesDoContrato={(unidadesPorContrato.get(c.contractKey || '') ?? []).map((id) => {
                                                 const unitName = allocations.find((a) => a.id === id)?.unitName ?? '';
                                                 const parte = quantidadePorContrato.get(c.contractKey || '')?.unidades.find((u) => u.unidade.trim().toLowerCase() === unitName.trim().toLowerCase());
-                                                return { id, unitName, contratado: parte?.quantidade ?? 0 };
+                                                // A renovação segue a divisão do contrato (D5): a parte da unidade cresce na mesma proporção.
+                                                const qc = quantidadePorContrato.get(c.contractKey || '');
+                                                const extra = qc
+                                                  ? renovadoPorUnidade([{ renovado: renovadoDoContrato(c.contractKey), quantidadeUsada: qc.quantidadeContratada ?? 0, unidades: qc.unidades }]).get(unitName.trim().toLowerCase()) ?? 0
+                                                  : 0;
+                                                return { id, unitName, contratado: (parte?.quantidade ?? 0) + extra };
                                               })}
                                               linkedAllocationId={(numero) => empenhoLinks[numero] || ''}
                                               onLinkAllocation={handleLinkEmpenho}

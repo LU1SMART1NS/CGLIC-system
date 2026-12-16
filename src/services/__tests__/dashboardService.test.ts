@@ -1230,7 +1230,9 @@ describe('dashboardService (CGLIC 3.0 — Fase 8-B)', () => {
       peloValor: false,
       valorContratado: 0,
       valorEmpenhado: 0,
-      valorAcima: 0
+      valorAcima: 0,
+      quantidadeRenovada: 0,
+      prorrogado: false
     });
     const fontesSemUasg = () => [
       ataManagementService.fetchAllAtaTaskPlans,

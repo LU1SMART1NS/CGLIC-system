@@ -42,6 +42,7 @@ export const ItemExecutionSummaryStrip: React.FC<ItemExecutionSummaryStripProps>
       loadingLabel="Carregando contratos e empenhos..."
       items={[
         { label: 'Contratado', value: `${formatNumber(s.contratado)} de ${formatNumber(s.homologado)} (${formatNumber(percent)}%)` },
+        ...(s.renovado > 0 ? [{ label: 'Renovado nos contratos', value: formatNumber(s.renovado) }] : []),
         { label: 'Empenhado', value: formatNumber(s.empenhado) },
         { label: 'A empenhar', value: formatNumber(s.aEmpenhar), tone: s.aEmpenhar < 0 ? 'danger' : 'default' }
       ]}

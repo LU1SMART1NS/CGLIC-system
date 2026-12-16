@@ -579,13 +579,17 @@ export function calculateAttentionSummary(params: {
       severity: 'ATENCAO',
       avisoChave: chaveAvisoEmpenhoAcima(a.contractKey, a.numeroItem, a.peloValor ? a.valorEmpenhado : a.quantidadeEmpenhada),
       title: 'Empenhado acima do contratado',
-      description: `Item ${a.numeroItem}: ${descricaoExcesso}${ultima}`,
+      // Contratado já soma as renovações (migration 349); contrato com vigência de mais de um ano sugere registrar a
+      // renovação na prorrogação (D6).
+      description: `Item ${a.numeroItem}: ${descricaoExcesso}${a.quantidadeRenovada > 0 ? ` (o contratado inclui ${fmt(a.quantidadeRenovada)} renovados)` : ''}${ultima}${a.prorrogado ? ' · contrato prorrogado: se o termo aditivo renovou as quantidades, registre a renovação no Contrato 360 › Itens' : ''}`,
       contractKey: a.contractKey,
       numeroContrato,
       fornecedorNome: contrato.fornecedorNome,
       objetoItem: a.descricao || undefined,
-      // Sem prazo: a coluna Prazo mostra "—". A linha abre a aba Financeiro na última nota.
-      targetUrl: `/contratos/${encodeURIComponent(a.contractKey)}?aba=financeiro${a.ultimaNota ? `&abrir=${encodeURIComponent(a.ultimaNota)}` : ''}`,
+      // Sem prazo: a coluna Prazo mostra "—". A linha abre a aba Financeiro na última nota (prorrogado: a aba Itens).
+      targetUrl: a.prorrogado
+        ? `/contratos/${encodeURIComponent(a.contractKey)}?aba=itens`
+        : `/contratos/${encodeURIComponent(a.contractKey)}?aba=financeiro${a.ultimaNota ? `&abrir=${encodeURIComponent(a.ultimaNota)}` : ''}`,
       badgeLabel: a.peloValor ? `${brl(a.valorAcima)} acima` : `${fmt(a.quantidadeAcima)} acima`
     });
   }

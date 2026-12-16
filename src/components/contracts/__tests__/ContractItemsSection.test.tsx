@@ -17,6 +17,15 @@ vi.mock('../../../hooks/useContratadoDoItem', () => ({
   useAjustesDaQuantidade: () => ({ data: [] })
 }));
 
+// Renovação na prorrogação (migration 349), simulada por teste.
+let renovacoesSimuladas: any[] = [];
+let acimaSimulado: any[] = [];
+vi.mock('../../../hooks/useRenovacaoContrato', () => ({
+  useRenovacoesDoContrato: () => ({ data: renovacoesSimuladas }),
+  useEmpenhadoAcimaDoContrato: () => ({ data: acimaSimulado }),
+  useAcoesRenovacao: () => ({ registrar: {}, desfazer: {} })
+}));
+
 const leitura = { lidoEm: '2026-10-06T15:20:00Z', totalItens: 2, fonte: 'CONTRATOS_GOV' as const };
 const itens = [
   { posicao: 1, numeroItem: 4, descricao: 'CARRETA REBOQUE', tipo: 'Material', quantidade: 27, valorUnitario: 21357.95, valorTotal: 576664.65 },
@@ -120,6 +129,31 @@ describe('ContractItemsSection', () => {
       expect(html).toContain('No Contratos.gov.br: sem o item');
       expect(html).toContain('Ajustar');
       expect(html).not.toContain('contract-items-empty"');
+    });
+  });
+
+  describe('renovação na prorrogação (migration 349)', () => {
+    it('empenhado acima em contrato prorrogado: aviso com o botão Registrar renovação para gestor e coordenador', () => {
+      acimaSimulado = [{ contractKey: '200331-00012-2025', numeroItem: 4, prorrogado: true }];
+      renovacoesSimuladas = [];
+      const html = render({ leitura, itens, vinculos: [vinculo(4)] }, { podeAjustar: true });
+      expect(html).toContain('renovacao-aviso');
+      expect(html).toContain('renovacao-abrir');
+      expect(render({ leitura, itens, vinculos: [vinculo(4)] })).not.toContain('renovacao-abrir');
+      acimaSimulado = [];
+    });
+
+    it('com renovação registrada: o quadro do termo e a coluna Renovado', () => {
+      renovacoesSimuladas = [
+        { id: 'r1', contractKey: '200331-00012-2025', numeroTermo: 1, numeroSei: '34093062', periodoInicio: '2025-12-31', periodoFim: '2026-12-30',
+          justificativa: 'Termo repetiu as quantidades.', criadoPorNome: 'Furtado', criadoEm: '2026-12-14T10:00:00Z', itens: [{ numeroItem: 4, quantidade: 27 }] }
+      ];
+      const html = render({ leitura, itens, vinculos: [vinculo(4)] }, { podeAjustar: true });
+      expect(html).toContain('renovacao-1');
+      expect(html).toContain('34093062');
+      expect(html).toContain('contract-item-renovado-1');
+      expect(html).toContain('1º termo aditivo');
+      renovacoesSimuladas = [];
     });
   });
 });

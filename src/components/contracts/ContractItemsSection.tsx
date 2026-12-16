@@ -20,6 +20,9 @@ import { QuantidadeContratadaCelula, UnidadesDoContratoCelula } from '../item-ba
 import { AjustarQuantidadeModal, type ContratoParaAjustar } from '../item-balances/AjustarQuantidadeModal';
 import type { QuantidadeDoContrato } from '../../services/contratadoUnidadeService';
 import { formatCurrencyOrDash } from '../../utils/format';
+import { useEmpenhadoAcimaDoContrato, useRenovacoesDoContrato } from '../../hooks/useRenovacaoContrato';
+import { RenovacoesDoContrato } from './RenovacoesDoContrato';
+import { nomeDoTermo } from '../../utils/renovacaoContrato';
 
 interface ContractItemsSectionProps {
   dados: ItensDoContrato | undefined;
@@ -94,6 +97,20 @@ export const ContractItemsSection: React.FC<ContractItemsSectionProps> = ({
       onFechar={() => setAjustando(null)}
     />
   );
+  // Renovação na prorrogação (migration 349): quantidade renovada por item do contrato e os itens com empenhado acima.
+  const renovacoes = useRenovacoesDoContrato(contractKey);
+  const empenhadoAcima = useEmpenhadoAcimaDoContrato(contractKey);
+  const renovadoPorItem = useMemo(() => {
+    const m = new Map<number, { quantidade: number; termos: number[] }>();
+    for (const r of renovacoes.data) {
+      for (const i of r.itens) {
+        const atual = m.get(i.numeroItem) ?? { quantidade: 0, termos: [] };
+        m.set(i.numeroItem, { quantidade: atual.quantidade + i.quantidade, termos: [...atual.termos, r.numeroTermo] });
+      }
+    }
+    return m;
+  }, [renovacoes.data]);
+  const temRenovacao = renovacoes.data.length > 0;
   const abrirItemDaAta = (v: VinculoDoContrato) => navigate(buildAtaItemPath(v.numeroAta, v.uasgAta, v.numeroItem));
   const itens = dados?.itens ?? [];
   const vinculos = dados?.vinculos ?? [];
@@ -204,6 +221,16 @@ export const ContractItemsSection: React.FC<ContractItemsSectionProps> = ({
             : `Os vínculos ${vinculosSemItem.map(rotuloDoVinculo).join(', ')} não correspondem a itens deste contrato na fonte oficial. Confira os vínculos na ata.`}
         </NoticeBar>
       )}
+      {contractKey && (
+        <RenovacoesDoContrato
+          contractKey={contractKey}
+          numeroContrato={numeroContrato || contractKey}
+          itens={itens}
+          renovacoes={renovacoes.data}
+          acima={empenhadoAcima.data}
+          podeEditar={podeAjustar}
+        />
+      )}
       {!algumVinculado && vinculosSemItem.length === 0 && (
         <NoticeBar tone="info" testId="contract-items-no-links">
           Nenhum item deste contrato está vinculado a uma ata. O vínculo é feito na Ata 360, pela Coordenação.
@@ -217,6 +244,7 @@ export const ContractItemsSection: React.FC<ContractItemsSectionProps> = ({
               <tr>
                 <CarteiraSortHeader label="Item" sortKey="item" {...sort} />
                 <CarteiraSortHeader label="Quantidade" sortKey="quantidade" align="right" {...sort} />
+                {temRenovacao && <th style={{ ...carteiraTh, textAlign: 'right' }} title="Quantidade renovada nos termos aditivos. Não consome a ata.">Renovado</th>}
                 <CarteiraSortHeader label="Valor unitário" sortKey="unitario" align="right" {...sort} />
                 <CarteiraSortHeader label="Valor total" sortKey="total" align="right" {...sort} />
                 <CarteiraSortHeader label="Item da ata" sortKey="vinculo" hint="Item da ata a que este item do contrato está vinculado. Clique na linha para abrir o item na ata." {...sort} />
@@ -254,6 +282,20 @@ export const ContractItemsSection: React.FC<ContractItemsSectionProps> = ({
                         formatQtd(item.quantidade)
                       )}
                     </td>
+                    {temRenovacao && (
+                      <td data-label="Renovado" style={{ ...carteiraTd, textAlign: 'right' }} data-testid={`contract-item-renovado-${item.posicao}`}>
+                        {item.numeroItem != null && renovadoPorItem.get(item.numeroItem) ? (
+                          <>
+                            <span style={{ fontWeight: 700 }}>{formatQtd(renovadoPorItem.get(item.numeroItem)!.quantidade)}</span>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                              {renovadoPorItem.get(item.numeroItem)!.termos.map(nomeDoTermo).join(', ')}
+                            </div>
+                          </>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)' }}>—</span>
+                        )}
+                      </td>
+                    )}
                     <td data-label="Valor unitário" style={{ ...carteiraTd, textAlign: 'right', whiteSpace: 'nowrap' }}>{formatCurrencyOrDash(item.valorUnitario)}</td>
                     <td data-label="Valor total" style={{ ...carteiraTd, textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 800 }}>{formatCurrencyOrDash(item.valorTotal)}</td>
                     <td data-label="Item da ata" style={carteiraTd}>
@@ -276,7 +318,7 @@ export const ContractItemsSection: React.FC<ContractItemsSectionProps> = ({
             </tbody>
             <tfoot>
               <tr>
-                <th style={{ ...carteiraTh, textAlign: 'left' }} colSpan={3}>
+                <th style={{ ...carteiraTh, textAlign: 'left' }} colSpan={temRenovacao ? 4 : 3}>
                   Total de {itens.length} {itens.length === 1 ? 'item' : 'itens'}
                 </th>
                 <th style={{ ...carteiraTh, textAlign: 'right', whiteSpace: 'nowrap' }} data-testid="contract-items-total">

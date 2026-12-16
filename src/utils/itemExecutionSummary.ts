@@ -32,6 +32,8 @@ export function summarizeContractExecution(contratado: number | null | undefined
 export interface ItemExecutionSummary {
   homologado: number;
   contratado: number;
+  /** Renovado nos termos aditivos dos contratos (migration 349): entra no a empenhar, não no consumo da ata. */
+  renovado: number;
   /** Vínculos cuja quantidade ainda não foi lida da API (não somam no contratado). */
   contratosSemQuantidade: number;
   saldoAta: number;
@@ -49,17 +51,21 @@ export function summarizeItemExecution(params: {
   /** Quantidade contratada de cada contrato vinculado; nulo = ainda não lida. */
   contratados: Array<number | null | undefined>;
   empenho: EmpenhoDoItem;
+  /** Soma do renovado na prorrogação nos contratos do item. */
+  renovado?: number;
 }): ItemExecutionSummary {
   const { homologado, contratados, empenho } = params;
+  const renovado = params.renovado ?? 0;
   const contratado = contratados.reduce<number>((sum, q) => sum + (q ?? 0), 0);
   const execucoes = [...empenho.porContrato.values()];
   return {
     homologado,
     contratado,
+    renovado,
     contratosSemQuantidade: contratados.filter((q) => q == null).length,
     saldoAta: homologado - contratado,
     empenhado: empenho.empenhado,
-    aEmpenhar: contratado - empenho.empenhado,
+    aEmpenhar: contratado + renovado - empenho.empenhado,
     notasAVincular: empenho.aVincular.length,
     contratosSemItens: empenho.contratosSemItens,
     valorSemDivisao: execucoes.reduce((s, e) => s + e.valorSemDivisao, 0)
