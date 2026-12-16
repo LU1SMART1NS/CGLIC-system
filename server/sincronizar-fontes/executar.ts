@@ -11,7 +11,8 @@ import { sincronizarSaldosItens } from '../../src/services/saldosItensSyncServic
 import { sincronizarEmpenhosDaCarteira, selecionarContratos, contratosComEmpenhoAPagar } from '../../src/services/empenhosCarteiraService';
 import { fetchContratosOficiaisDoBanco } from '../../src/services/contratosOficiaisService';
 import { fetchContratosGovEmpenhos, fetchContratosGovFaturas } from '../../src/services/api';
-import { sincronizarFaturasDaCarteira, sincronizarOrdensBancariasDaCarteira } from '../../src/services/faturasService';
+import { sincronizarFaturasDaCarteira, sincronizarOrdensBancariasDaCarteira, sincronizarPagamentoPeloPortal } from '../../src/services/faturasService';
+import { contarPagamentoPeloPortal } from '../../src/services/pagamentoPeloPortalService';
 import {
   contarItensContratosPendentes,
   ORCAMENTO_ITENS_CONTRATOS_MS,
@@ -89,7 +90,7 @@ import { lerAmbiente } from './ambiente';
  */
 export const ORCAMENTO_DE_TEMPO_MS = 100_000;
 
-export const RECURSOS_DO_SERVIDOR = ['contratos', 'atas', 'saldos_itens', 'itens_contratos', 'unidades_itens', 'atas_participacao', 'contratos_participantes', 'empenhos', 'faturas', 'ordens_bancarias', 'cadastro_uasgs', 'itens_notas_siafi', 'saldo_contabil', 'autores_emendas', 'emendas_portal', 'reajuste_atas', 'notas_emendas_tesouro', 'execucao_emendas', 'atas_a_montar', 'emendas_siop_painel', 'prazo_tr', 'nome_item_ata', 'pca_publicado', 'pca_compras', 'pca_precos'] as const;
+export const RECURSOS_DO_SERVIDOR = ['contratos', 'atas', 'saldos_itens', 'itens_contratos', 'unidades_itens', 'atas_participacao', 'contratos_participantes', 'empenhos', 'faturas', 'ordens_bancarias', 'cadastro_uasgs', 'itens_notas_siafi', 'saldo_contabil', 'autores_emendas', 'emendas_portal', 'reajuste_atas', 'notas_emendas_tesouro', 'execucao_emendas', 'atas_a_montar', 'emendas_siop_painel', 'prazo_tr', 'nome_item_ata', 'pca_publicado', 'pca_compras', 'pca_precos', 'pagamento_portal'] as const;
 export type RecursoDoServidor = (typeof RECURSOS_DO_SERVIDOR)[number];
 
 export interface PedidoDeSincronizacao {
@@ -115,6 +116,8 @@ export interface DependenciasDeExecucao {
   consultarEmpenhosDeTeste: (uasg: string) => Promise<Record<string, unknown>>;
   sincronizarFaturasDaCarteira: typeof sincronizarFaturasDaCarteira;
   sincronizarOrdensBancariasDaCarteira: typeof sincronizarOrdensBancariasDaCarteira;
+  sincronizarPagamentoPeloPortal: typeof sincronizarPagamentoPeloPortal;
+  contarPagamentoPeloPortal: typeof contarPagamentoPeloPortal;
   /** Teste de acesso (dry) de faturas e ordens bancárias: lê um contrato e uma NP, sem gravar. */
   consultarFaturasDeTeste: (uasg: string) => Promise<Record<string, unknown>>;
   sincronizarItensContratos: typeof sincronizarItensContratos;
@@ -209,6 +212,8 @@ const PADRAO: DependenciasDeExecucao = {
   consultarEmpenhosDeTeste,
   sincronizarFaturasDaCarteira,
   sincronizarOrdensBancariasDaCarteira,
+  sincronizarPagamentoPeloPortal,
+  contarPagamentoPeloPortal,
   consultarFaturasDeTeste,
   sincronizarItensContratos,
   contarItensContratosPendentes,
@@ -318,6 +323,8 @@ export async function executarPedido(
       consulta = await deps.testarPcaPublicado({ orcamentoMs: ORCAMENTO_PCA_PUBLICADO_MS });
     } else if (pedido.recurso === 'pca_compras') {
       consulta = await deps.testarPcaCompras({ orcamentoMs: ORCAMENTO_PCA_COMPRAS_MS });
+    } else if (pedido.recurso === 'pagamento_portal') {
+      consulta = { ...(await deps.contarPagamentoPeloPortal(uasg as string)) };
     } else if (pedido.recurso === 'pca_precos') {
       consulta = await deps.testarPcaPrecos({ orcamentoMs: ORCAMENTO_PCA_PRECOS_MS });
     } else if (pedido.recurso === 'nome_item_ata') {
@@ -395,10 +402,12 @@ export async function executarPedido(
   } else if (pedido.recurso === 'faturas') {
     resultado = await deps.sincronizarFaturasDaCarteira(uasg as string, { forcar: pedido.forcar, orcamentoMs: ORCAMENTO_DE_TEMPO_MS });
   } else if (pedido.recurso === 'ordens_bancarias') {
-    resultado = await deps.sincronizarOrdensBancariasDaCarteira(uasg as string, {
+    resultado = await deps.sincronizarOrdensBancariasDaCarteira(uasg as string, { forcar: pedido.forcar, orcamentoMs: ORCAMENTO_DE_TEMPO_MS });
+  } else if (pedido.recurso === 'pagamento_portal') {
+    resultado = await deps.sincronizarPagamentoPeloPortal(uasg as string, {
       forcar: pedido.forcar,
       orcamentoMs: ORCAMENTO_DE_TEMPO_MS,
-      chavePortal: deps.chaveDoPortal()
+      chave: deps.chaveDoPortal()
     });
   } else resultado = await deps.sincronizarSaldosItens({ forcar: pedido.forcar });
   return { ...base, dry: false, duracaoMs: deps.agora() - inicio, resultado };

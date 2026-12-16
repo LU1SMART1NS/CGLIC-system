@@ -296,7 +296,8 @@ Caminho: empenho do contrato → documentos ligados ao empenho no Portal (pagame
   - tabelas `ordens_bancarias_portal` (OBs lidas no Portal) e `empenho_portal_consultas` (quando cada empenho foi lido);
   - `gravar_pagamentos_do_empenho_portal()`, `ob_cita_fatura_do_contrato()`;
   - `recalcular_pagamento_faturas()` com um segundo bloco para as faturas sem NP. O bloco das faturas com NP não muda.
-- A sincronização de OBs (recurso `ordens_bancarias`, de hora em hora) usa o tempo que sobra depois do Tesouro para ler no Portal os empenhos dos contratos com fatura sem NP e sem pagamento, emitida no último ano. Cada empenho é relido no máximo a cada 6 horas.
+- A leitura no Portal tem recurso próprio, `pagamento_portal` (migration 351). Ela lê os empenhos dos contratos com fatura sem NP e sem pagamento, emitida no último ano. Cada empenho é relido no máximo a cada 6 horas.
+- Na primeira versão (migration 350), essa leitura ia junto com a sincronização de OBs do Tesouro, cuja validade de 6 horas não dava para reler a fila. Ver 10.4.
 - A conferência do pagamento da fatura passa a mostrar a OB do Portal quando a fatura não tem NP.
 
 Teste em produção dentro de transação desfeita, com os dados reais do Portal:
@@ -318,3 +319,18 @@ Na aba Pagamentos do contrato:
 No cabeçalho do contrato não há mudança: os fiscais aparecem pelo nome e pela situação, que a página pública traz.
 
 Mudança de layout das páginas: a leitura falha com a mensagem do campo que mudou. A sincronização fica "parcial" com essa mensagem no painel de sincronização, sem apagar dados.
+
+### 10.4 Primeiro ciclo em produção (16/12/2026)
+
+Migração 350 aplicada e função publicada às 12:42 GMT. A primeira passada pelos 504 empenhos da UG 200331 levou 11 execuções, encadeadas à mão entre 13:29 e 14:15 GMT.
+
+- 152 OBs lidas no Portal.
+- 20 faturas sem NP ganharam pagamento; nenhuma ficou a conferir. As faturas sem NP à espera caíram de 143 para 123.
+- As 6.079 faturas com NP continuam com as mesmas OBs.
+- A UG 200330 não tinha fatura sem NP à espera.
+- Uma OB (2026OB141431) vem do Portal sem data ou valor. Passou a ser pulada, sem travar o empenho.
+
+Como a validade de 6 horas da sincronização de OBs só permite cerca de 240 leituras de empenho por dia e por UG, a leitura no Portal virou recurso próprio:
+- migration 351, `pagamento_portal`, com validade de 1 hora;
+- tentativa agendada a cada 10 minutos;
+- execução a cada 30 minutos enquanto houver fila.

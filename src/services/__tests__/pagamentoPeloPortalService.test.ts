@@ -167,15 +167,21 @@ describe('busca dos pagamentos pelo Portal', () => {
     expect(r.erros).toEqual(['2024NE000656: Portal respondeu 500.']);
   });
 
-  it('OB sem dados essenciais é falha do empenho (não grava pela metade)', async () => {
+  it('OB que o Portal devolve sem data ou valor fica de fora, sem travar o empenho', async () => {
     const { dados, consultor, gravadas } = montar({
-      [REL_656]: [relacionado('Pagamento', '200331000012026OB160756', '19/11/2026')],
-      '/documentos/200331000012026OB160756': { documento: '200331000012026OB160756', data: '19/11/2026' },
+      [REL_656]: [relacionado('Pagamento', '200331000012026OB141431', '19/11/2026'), relacionado('Pagamento', '200331000012026OB160756', '19/11/2026')],
+      '/documentos/200331000012026OB141431': { documento: '200331000012026OB141431', data: '19/11/2026' },
+      '/documentos/200331000012026OB160756': docOb('200331000012026OB160756', '19/11/2026', '10,00', 'NF 13701'),
       [REL_637]: []
     });
     const r = await buscarPagamentosPeloPortal('200331', { consultor, dados });
-    expect(gravadas.map((g) => g.numero)).toEqual(['2024NE000637']);
-    expect(r.erros[0]).toMatch(/2024NE000656: documento da OB 200331000012026OB160756 sem data, valor ou número/);
+    expect(gravadas.map((g) => [g.numero, g.novas.map((o) => o.numero)])).toEqual([
+      ['2024NE000656', ['2026OB160756']],
+      ['2024NE000637', []]
+    ]);
+    expect(r.erros).toEqual([]);
+    expect(r.lidos).toBe(2);
+    expect(r.partes).toContain('1 OB(s) sem data ou valor no Portal (ex.: 2026OB141431)');
   });
 
   it('chave recusada interrompe a execução', async () => {
