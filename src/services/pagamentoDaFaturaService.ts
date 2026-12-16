@@ -23,7 +23,7 @@ export interface PagamentoDaFatura {
 
 const FORMATO_OB = /\d{4}OB\d{6}/g;
 
-/** Lê o pagamento da fatura. Null quando o banco não está configurado ou a fatura não tem OB confirmada. */
+/** Lê o pagamento da fatura. Null quando o banco não está configurado ou a fatura não tem OB confirmada (pela NP ou pelo Portal). */
 export async function fetchPagamentoDaFatura(idFatura: number, contractKey: string): Promise<PagamentoDaFatura | null> {
   if (!isSupabaseConfigured || !supabase) return null;
 
@@ -35,10 +35,13 @@ export async function fetchPagamentoDaFatura(idFatura: number, contractKey: stri
   if (fatura.error) throw fatura.error;
   const numeros = String((pagamento.data as any)?.ordens_bancarias ?? '').toUpperCase().match(FORMATO_OB) ?? [];
   const np = (fatura.data as any)?.np;
-  if (numeros.length === 0 || !np) return null;
+  if (numeros.length === 0) return null;
 
+  // Fatura com NP: OB do Tesouro. Sem NP (busca pública do Contratos.gov.br): OB lida no Portal (migration 350).
   const [ordens, vinculos] = await Promise.all([
-    supabase.from('ordens_bancarias').select('numero, emissao, valor, empenhos').eq('np', np).eq('cancelada', false).in('numero', numeros),
+    np
+      ? supabase.from('ordens_bancarias').select('numero, emissao, valor, empenhos').eq('np', np).eq('cancelada', false).in('numero', numeros)
+      : supabase.from('ordens_bancarias_portal').select('numero, emissao, valor, empenhos').in('numero', numeros),
     supabase.from('contrato_empenhos').select('empenho_id').eq('contract_key', contractKey)
   ]);
   if (ordens.error) throw ordens.error;

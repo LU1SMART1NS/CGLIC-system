@@ -63,15 +63,31 @@ const dataHora = (v?: string | null) => {
     : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
+/** Dias depois da emissão em que o pagamento da fatura sem NP é procurado no Portal (migration 350). */
+export const JANELA_DO_PORTAL_DIAS = 365;
+
+/**
+ * Fatura sem NP (desde 15/12/2026 a fonte pública do Contratos.gov.br não informa a NP) cujo pagamento ainda é
+ * procurado no Portal da Transparência: não cancelada, não paga e emitida há até um ano.
+ */
+export function procuradaNoPortal(f: FaturaDoContrato, hoje: string = new Date().toISOString().slice(0, 10)): boolean {
+  if (f.cancelada || f.paga || f.np || !f.emissao) return false;
+  const limite = new Date(Date.parse(`${hoje}T00:00:00Z`) - JANELA_DO_PORTAL_DIAS * 86_400_000).toISOString().slice(0, 10);
+  return f.emissao.slice(0, 10) >= limite;
+}
+
 /**
  * Etapa da fatura: cancelada, paga (OB que confirma ou "Pago"), sem como confirmar (OB da NP de outra despesa, ou
- * liquidada sem NP), liquidada aguardando OB ou em andamento.
+ * liquidada sem NP fora do prazo de busca no Portal), liquidada aguardando OB ou em andamento.
  */
-export function etapaDaFatura(f: FaturaDoContrato): { label: string; variant: StatusBadgeVariant } {
+export function etapaDaFatura(f: FaturaDoContrato, hoje?: string): { label: string; variant: StatusBadgeVariant } {
   if (f.cancelada) return { label: 'Cancelada', variant: COR_DA_SITUACAO.NEUTRO };
   if (f.paga) return { label: 'Paga', variant: COR_DA_SITUACAO.CONCLUIDO };
   if (f.pagamentoAConferir) return { label: 'Sem como confirmar', variant: COR_DA_SITUACAO.NEUTRO };
-  if (f.dataLiquidacao) return f.np ? { label: 'Liquidada', variant: COR_DA_SITUACAO.ANDAMENTO } : { label: 'Sem como confirmar', variant: COR_DA_SITUACAO.NEUTRO };
+  if (f.dataLiquidacao)
+    return f.np || procuradaNoPortal(f, hoje)
+      ? { label: 'Liquidada', variant: COR_DA_SITUACAO.ANDAMENTO }
+      : { label: 'Sem como confirmar', variant: COR_DA_SITUACAO.NEUTRO };
   if (f.situacao === 'Siafi Erro') return { label: 'Erro no SIAFI', variant: COR_DA_SITUACAO.URGENTE };
   return { label: f.situacao || 'Em andamento', variant: COR_DA_SITUACAO.ANDAMENTO };
 }
@@ -149,8 +165,10 @@ export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps>
   const comNeSemVinculo = faturas.filter((f) => f.empenhosSemVinculo > 0);
   const nesSemVinculo = [...new Set(comNeSemVinculo.flatMap((f) => empenhosDaFatura(f.empenhosSemVinculoNumeros)))];
   const npCompartilhada = faturas.filter((f) => !f.cancelada && f.npContratos > 1).length;
-  // Liquidada sem NP não conta como "aguardando OB": sem NP não há como achar a OB no Tesouro.
-  const aguardandoOb = faturas.filter((f) => !f.cancelada && !f.paga && f.dataLiquidacao && f.np && !f.pagamentoAConferir).length;
+  // Liquidada sem NP conta como "aguardando OB" só enquanto o pagamento é procurado no Portal (migration 350).
+  const aguardandoOb = faturas.filter((f) => !f.cancelada && !f.paga && f.dataLiquidacao && (f.np || procuradaNoPortal(f)) && !f.pagamentoAConferir).length;
+  // Desde 15/12/2026 a fonte pública não informa NP, liquidação nem empenho da fatura.
+  const semNp = faturas.filter((f) => !f.cancelada && !f.np);
 
   const linhasFatura = useLinhasAbertas(abrirFatura, 'contract-faturas-table', faturas.length > 0);
   const linhasAtesto = useLinhasAbertas(null, 'payment-atesto-table', true);
@@ -264,10 +282,25 @@ export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps>
             <>
               <span>{f.ordensBancarias}</span>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{isoToBR(f.obEmissao)}</span>
+              {!f.np && (
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }} title="A OB cita esta fatura e saiu de um empenho do contrato">
+                  achada no Portal da Transparência
+                </span>
+              )}
             </>
           ) : (
             <span style={{ color: 'var(--text-muted)' }}>
-              {f.pagamentoAConferir ? `de outra despesa: ${f.obsAConferir}` : f.dataLiquidacao && !f.cancelada ? (f.np ? 'aguardando' : 'sem NP') : '—'}
+              {f.pagamentoAConferir
+                ? f.np
+                  ? `de outra despesa: ${f.obsAConferir}`
+                  : `mais de uma OB cita a fatura: ${f.obsAConferir}`
+                : procuradaNoPortal(f)
+                  ? 'procurando no Portal'
+                  : f.dataLiquidacao && !f.cancelada
+                    ? f.np
+                      ? 'aguardando'
+                      : 'sem NP'
+                    : '—'}
             </span>
           )}
           {f.np && (
@@ -363,8 +396,16 @@ export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps>
       >
         {faturasData?.sincronizadoEm && (
           <span data-testid="contract-faturas-sincronizado" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-            Faturas consultadas no Contratos.gov.br em {dataHora(faturasData.sincronizadoEm)}; ordens bancárias do Tesouro (STA).
+            Faturas consultadas no Contratos.gov.br em {dataHora(faturasData.sincronizadoEm)}; ordens bancárias do Tesouro (STA) e, para
+            as faturas sem NP, do Portal da Transparência.
           </span>
+        )}
+        {semNp.length > 0 && (
+          <NoticeBar tone="info" testId="contract-faturas-sem-np">
+            {semNp.length === 1 ? '1 fatura está' : `${semNp.length} faturas estão`} sem NP. Desde 15/12/2026 as faturas são lidas na consulta
+            pública do Contratos.gov.br, que não informa NP, data de liquidação nem empenho da fatura. O pagamento dessas faturas é procurado no
+            Portal da Transparência: vale a ordem bancária de um empenho do contrato que cita o número da fatura.
+          </NoticeBar>
         )}
         {prazoCglicVencido.length > 0 && (
           <NoticeBar tone="danger" testId="payment-prazo-cglic-vencido">

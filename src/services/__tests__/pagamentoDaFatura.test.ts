@@ -34,11 +34,21 @@ describe('pagamento da fatura pela OB', () => {
     });
   });
 
-  it('sem OB confirmada ou sem NP: null, sem erro', async () => {
+  it('sem OB confirmada: null, sem erro', async () => {
     tabelas.fatura_pagamento = { data: null };
     expect(await fetchPagamentoDaFatura(1, 'K')).toBeNull();
-    tabelas.fatura_pagamento = { data: { ordens_bancarias: '2024OB073730' } };
+  });
+
+  it('fatura sem NP (busca pública): a OB vem do Portal (migration 350)', async () => {
+    tabelas.fatura_pagamento = { data: { ordens_bancarias: '2026OB160756' } };
     tabelas.contrato_faturas = { data: { np: null } };
+    tabelas.ordens_bancarias = { data: null, error: new Error('não devia ler a tabela do Tesouro') };
+    tabelas.ordens_bancarias_portal = { data: [{ numero: '2026OB160756', emissao: '2026-11-19', valor: '3106950.00', empenhos: ['2024NE000637'] }] };
+    expect(await fetchPagamentoDaFatura(1, 'K')).toEqual({
+      obs: [{ numero: '2026OB160756', emissao: '2026-11-19', valor: 3106950, notas: ['2024NE000637'] }],
+      notasDoContrato: ['2024NE000565', '2024NE000566']
+    });
+    tabelas.ordens_bancarias_portal = { data: [] };
     expect(await fetchPagamentoDaFatura(1, 'K')).toBeNull();
   });
 

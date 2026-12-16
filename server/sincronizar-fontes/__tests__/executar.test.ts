@@ -98,7 +98,8 @@ describe('recursos faturas e ordens_bancarias', () => {
     await executarPedido({ recurso: 'faturas', uasg: '200331' }, d);
     await executarPedido({ recurso: 'ordens_bancarias', uasg: '200330', forcar: true }, d);
     expect(d.sincronizarFaturasDaCarteira).toHaveBeenCalledWith('200331', { forcar: undefined, orcamentoMs: 100_000 });
-    expect(d.sincronizarOrdensBancariasDaCarteira).toHaveBeenCalledWith('200330', { forcar: true, orcamentoMs: 100_000 });
+    // a chave do Portal vai junto: as faturas sem NP têm o pagamento procurado no Portal (migration 350)
+    expect(d.sincronizarOrdensBancariasDaCarteira).toHaveBeenCalledWith('200330', { forcar: true, orcamentoMs: 100_000, chavePortal: d.chaveDoPortal() });
   });
 
   it('dry: só consulta, sem gravar', async () => {

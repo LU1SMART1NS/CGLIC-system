@@ -17,6 +17,7 @@ import { parseMoneyValue } from './balanceService';
 import { fetchContratosOficiaisDoBanco } from './contratosOficiaisService';
 import { contratosComEmpenhoAPagar, selecionarContratos, RECONSULTA_HORAS } from './empenhosCarteiraService';
 import { executarComReserva, mensagemDeErro, type ResultadoSincronizacao } from './sincronizacaoFontesService';
+import { buscarPagamentosPeloPortal, FONTE_PAGAMENTO_PORTAL } from './pagamentoPeloPortalService';
 import { mapPostgresErrorToAppError } from '../adapters/rpcErrorAdapter';
 import { chaveDoContrato } from '../utils/contractKeyUtils';
 import type { ContractDashboardRecord } from '../types';
@@ -401,8 +402,12 @@ export function filaDeNps(
  * UG da CGLIC e grava de lá só as OBs cuja observação cita uma fatura da NP: o número de NP da fonte às vezes aponta,
  * na própria UG, para outra despesa (migration 123). No fim, recalcula o pagamento das faturas.
  */
-export async function sincronizarOrdensBancariasDaCarteira(uasg: string, opts: OpcoesSincronizacao = {}): Promise<ResultadoSincronizacao> {
+export async function sincronizarOrdensBancariasDaCarteira(
+  uasg: string,
+  opts: OpcoesSincronizacao & { chavePortal?: string } = {}
+): Promise<ResultadoSincronizacao> {
   const agora = opts.agora ?? (() => Date.now());
+  const inicio = agora();
   return executarComReserva(RECURSO_ORDENS_BANCARIAS, uasg, { forcar: opts.forcar, validade: VALIDADE_FATURAS }, async () => {
     const [faturas, consultas] = await Promise.all([
       // ordens_bancarias da view = só as OBs que confirmam a fatura
@@ -460,12 +465,35 @@ export async function sincronizarOrdensBancariasDaCarteira(uasg: string, opts: O
 
     const partes = [`${processados} de ${fila.length} NP(s) consultada(s)`, `${comOb} com ordem bancária`, `${gravadas} OB(s) gravada(s)`];
     if (naOutraUg) partes.push(`${naOutraUg} com OB na UG ${par}`);
+
+    // Faturas sem NP (busca pública do Contratos.gov.br, desde 15/12/2026): pagamento pelo Portal (migration 350),
+    // com o tempo que sobrou. O recálculo abaixo liga as OBs lidas às faturas.
+    let portal: { partes: string[]; erros: string[]; adiados: number } = { partes: [], erros: [], adiados: 0 };
+    const restante = opts.orcamentoMs === undefined ? undefined : opts.orcamentoMs - (agora() - inicio);
+    if (restante === undefined || restante > 15_000) {
+      try {
+        portal = await buscarPagamentosPeloPortal(uasg, { chave: opts.chavePortal, orcamentoMs: restante, forcar: opts.forcar, agora });
+      } catch (err) {
+        portal.erros.push(`pagamento pelo Portal: ${mensagemDeErro(err)}`);
+      }
+      partes.push(...portal.partes);
+    } else {
+      portal.partes.push('sem tempo para o pagamento pelo Portal nesta execução');
+      partes.push(...portal.partes);
+    }
+
     await recalcularAoFim(partes, erros);
     if (erros.length) partes.push(`${erros.length} com falha (ex.: ${erros[0]})`);
+    if (portal.erros.length) partes.push(`${portal.erros.length} empenho(s) com falha no Portal (ex.: ${portal.erros[0]})`);
     if (adiados) partes.push(`o tempo da execução acabou e ${adiados} NP(s) ficam para a próxima`);
+    if (portal.adiados) partes.push(`${portal.adiados} empenho(s) ficam para a próxima leitura no Portal`);
     const mensagem = `${partes.join(', ')}.`;
-    return erros.length || adiados
-      ? { status: 'PARCIAL', total: processados, fontesComFalha: [FONTE_ORDENS_BANCARIAS], mensagem }
+    const fontesComFalha = [
+      ...(erros.length || adiados ? [FONTE_ORDENS_BANCARIAS] : []),
+      ...(portal.erros.length || portal.adiados ? [FONTE_PAGAMENTO_PORTAL] : [])
+    ];
+    return fontesComFalha.length
+      ? { status: 'PARCIAL', total: processados, fontesComFalha, mensagem }
       : { status: 'SUCESSO', total: processados, fontesComFalha: [], mensagem };
   });
 }
