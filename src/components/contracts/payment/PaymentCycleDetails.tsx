@@ -235,15 +235,21 @@ export const PaymentCyclePrazosLegais: React.FC<{ cycle: PaymentFollowUpCycle; p
     {
       id: 'liquidacao',
       titulo: prazos.liquidacao.concluido ? 'Liquidação' : 'Liquidação (correndo)',
-      valor: du(prazos.liquidacao.diasUteis),
-      detalhe: `atesto → SIAFI · teto ${prazos.liquidacao.teto}${prazos.liquidacao.prorrogado ? ' (prorrogado)' : ''} (IN 77, art. 7º, I)`,
+      valor: prazos.liquidacao.semData ? '—' : du(prazos.liquidacao.diasUteis),
+      detalhe: prazos.liquidacao.semData
+        ? 'liquidada no SIAFI; a consulta pública do Contratos.gov.br não informa a data'
+        : `atesto → SIAFI · teto ${prazos.liquidacao.teto}${prazos.liquidacao.prorrogado ? ' (prorrogado)' : ''} (IN 77, art. 7º, I)`,
       tom: prazos.liquidacao.estourou ? 'alerta' : prazos.liquidacao.concluido ? 'ok' : 'neutro'
     },
     {
       id: 'pagamento',
       titulo: prazos.pagamento?.concluido ? 'Pagamento' : 'Pagamento (correndo)',
       valor: prazos.pagamento ? du(prazos.pagamento.diasUteis) : '—',
-      detalhe: prazos.pagamento ? `liquidação → OB · teto ${prazos.pagamento.teto} (IN 77, art. 7º, II)` : 'começa na liquidação',
+      detalhe: prazos.pagamento
+        ? `liquidação → OB · teto ${prazos.pagamento.teto} (IN 77, art. 7º, II)`
+        : prazos.liquidacao.semData
+          ? 'sem a data da liquidação, não há como contar'
+          : 'começa na liquidação',
       tom: prazos.pagamento?.estourou ? 'alerta' : prazos.pagamento?.concluido ? 'ok' : 'neutro'
     },
     {

@@ -54,6 +54,7 @@ import {
 } from '../../design-system';
 import { formatCurrencyOrDash, formatDateBR } from '../../utils/format';
 import { COR_DA_SITUACAO } from '../../design-system/coresDaSituacao';
+import { estaLiquidada } from '../../utils/faturaLiquidacao';
 
 interface ContractFinancialExecutionSectionProps {
   contract: ContractDashboardRecord;
@@ -404,7 +405,7 @@ export const EmpenhoDetalhe: React.FC<{
                 <>fatura {f.numero || f.idFatura}</>
               )}{' '}
               <span style={{ color: 'var(--text-muted)' }}>
-                {brlCurto(f.valor)} · {f.cancelada ? 'cancelada' : f.paga ? 'paga' : f.dataLiquidacao ? 'liquidada' : 'em andamento'}
+                {brlCurto(f.valor)} · {f.cancelada ? 'cancelada' : f.paga ? 'paga' : estaLiquidada(f) ? 'liquidada' : 'em andamento'}
               </span>
             </span>
           ))

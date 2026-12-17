@@ -161,6 +161,13 @@ describe('etapas do pagamento', () => {
     // a conferir sem liquidação também não é "não liquidada"
     expect(etapaDaFatura({ cancelada: false, paga: false, dataLiquidacao: null, situacao: 'Pendente', np: '2026NP000204', pagamentoAConferir: true })).toBe('SEM_CONFIRMACAO');
     expect(GRUPO_DA_ETAPA.SEM_CONFIRMACAO).toBe('CONFERIR');
+  });
+
+  it('liquidada pela situação, sem data e sem NP: aguarda a OB enquanto o Portal a procura (migration 353)', () => {
+    const base = { cancelada: false, paga: false, dataLiquidacao: null, situacao: 'Siafi Apropriado', np: null };
+    expect(etapaDaFatura({ ...base, liquidada: true, emissao: '2026-11-20' }, '2026-12-17')).toBe('AGUARDANDO_OB');
+    expect(etapaDaFatura({ ...base, liquidada: true, emissao: '2025-06-01' }, '2026-12-17')).toBe('SEM_CONFIRMACAO');
+    expect(etapaDaFatura({ ...base, situacao: 'Pendente', liquidada: false, emissao: '2026-11-20' }, '2026-12-17')).toBe('EM_ANDAMENTO');
     // paga continua paga, com ou sem NP
     expect(etapaDaFatura({ cancelada: false, paga: true, dataLiquidacao: '2024-01-31', situacao: 'Pago', np: null })).toBe('PAGA');
   });
@@ -215,5 +222,21 @@ describe('etapas do pagamento', () => {
     const linha = descreverLinha(row, new Date(2026, 11, 17));
     expect(linha.etapa.detalhe).toBe(motivo);
     expect(linha.etapa.detalhe).not.toContain('null');
+  });
+
+  it('liquidada sem data: a linha não inventa a data nem os dias aguardando OB', () => {
+    const emissao = new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10);
+    const [row] = montarPagamentosCarteira([], [
+      {
+        idFatura: 11, contractKey: 'K', numero: '900', tipo: null, emissao, vencimento: null, valorLiquido: 100,
+        dataLiquidacao: null, liquidada: true, situacao: 'Siafi Apropriado', cancelada: false, np: null, referencia: null,
+        ordensBancarias: null, obEmissao: null, paga: false, npContratos: 0, empenhos: null, empenhosSemVinculo: 0, empenhosSemVinculoNumeros: null
+      }
+    ]);
+    expect(row.etapa).toBe('AGUARDANDO_OB');
+    const linha = descreverLinha(row);
+    expect(linha.prazo.texto).toBe('Liquidada (data não informada)');
+    expect(linha.prazo.detalhe).toBe('Siafi Apropriado no Contratos.gov.br');
+    expect(linha.prazo.atrasado).toBe(false);
   });
 });

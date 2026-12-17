@@ -34,6 +34,14 @@ const ciclo = (over: Partial<PaymentFollowUpCycle> = {}, input: Partial<PaymentF
 const hoje = new Date(2026, 9, 15);
 
 describe('prazos legais (Portaria 50 e IN 77)', () => {
+  it('ciclo liquidado sem a data (fonte pública): prazo de liquidação concluído, sem contar dias; pagamento sem conta', () => {
+    const p = calcularPrazosLegais(ciclo({ status: 'LIQUIDADO' } as any), { valorContrato: 1_000_000, hoje });
+    expect(p.liquidacao).toMatchObject({ concluido: true, estourou: false, semData: true, diasUteis: 0 });
+    expect(p.pagamento).toBeNull();
+    const aberto = calcularPrazosLegais(ciclo({ status: 'ENVIADO_CGOFI' } as any), { valorContrato: 1_000_000, hoje });
+    expect(aberto.liquidacao).toMatchObject({ concluido: false, semData: false });
+  });
+
   it('chegada com menos de 8 dias úteis antes do vencimento fica fora do prazo', () => {
     const p = calcularPrazosLegais(ciclo(), { valorContrato: 1_000_000, hoje });
     expect(p.chegada.diasUteisAteVencimento).toBe(4);

@@ -60,8 +60,9 @@ export function descreverLinha(row: PagamentoCarteiraRow, hoje: Date = new Date(
         : (ciclo.itens ?? []).length > 0
           ? (ciclo.itens ?? []).map((i) => i.notaFiscal).join(', ')
           : null;
-    const liquidado = ciclo.status === 'LIQUIDADO' && ciclo.input.dataLiquidacao;
-    const diasLiquidado = liquidado ? diasDesde(ciclo.input.dataLiquidacao!, hoje) : 0;
+    const liquidado = ciclo.status === 'LIQUIDADO';
+    // sem a data (a fonte pública não a informa, migration 353) não há como contar os dias até a OB
+    const diasLiquidado = liquidado && ciclo.input.dataLiquidacao ? diasDesde(ciclo.input.dataLiquidacao, hoje) : null;
     return {
       documento: nfs ? `NF ${nfs}` : `Atesto ${ciclo.input.documentoAtestoSei || 'sem SEI'}`,
       referencia: faturas[0]?.referencia ?? null,
@@ -78,9 +79,9 @@ export function descreverLinha(row: PagamentoCarteiraRow, hoje: Date = new Date(
       },
       prazo: liquidado
         ? {
-            texto: `Liquidada em ${dataBR(ciclo.input.dataLiquidacao)}`,
-            detalhe: `aguardando OB há ${dias(diasLiquidado)}`,
-            atrasado: diasLiquidado > 5,
+            texto: ciclo.input.dataLiquidacao ? `Liquidada em ${dataBR(ciclo.input.dataLiquidacao)}` : 'Liquidada (data não informada)',
+            detalhe: diasLiquidado === null ? 'aguardando OB' : `aguardando OB há ${dias(diasLiquidado)}`,
+            atrasado: (diasLiquidado ?? 0) > 5,
             ordem: ciclo.input.dataLiquidacao ?? null
           }
         : etapaAtual
@@ -123,11 +124,17 @@ export function descreverLinha(row: PagamentoCarteiraRow, hoje: Date = new Date(
         prazo: { texto: `OB em ${dataBR(f.obEmissao)}`, detalhe: null, atrasado: false, ordem: f.obEmissao }
       };
     case 'AGUARDANDO_OB': {
-      const n = f.dataLiquidacao ? diasDesde(f.dataLiquidacao, hoje) : 0;
+      const n = f.dataLiquidacao ? diasDesde(f.dataLiquidacao, hoje) : null;
       return {
         ...base,
-        etapa: { label: 'Liquidada', variant: COR_DA_SITUACAO.ANDAMENTO, detalhe: f.np ? `${f.np}${npCompartilhada}` : 'sem NP' },
-        prazo: { texto: `Liquidada em ${dataBR(f.dataLiquidacao)}`, detalhe: `aguardando OB há ${dias(n)}`, atrasado: n > 5, ordem: f.dataLiquidacao }
+        etapa: {
+          label: 'Liquidada',
+          variant: COR_DA_SITUACAO.ANDAMENTO,
+          detalhe: f.np ? `${f.np}${npCompartilhada}` : 'sem NP · pagamento procurado no Portal da Transparência'
+        },
+        prazo: f.dataLiquidacao
+          ? { texto: `Liquidada em ${dataBR(f.dataLiquidacao)}`, detalhe: `aguardando OB há ${dias(n ?? 0)}`, atrasado: (n ?? 0) > 5, ordem: f.dataLiquidacao }
+          : { texto: 'Liquidada (data não informada)', detalhe: `${f.situacao ?? 'situação não informada'} no Contratos.gov.br`, atrasado: false, ordem: f.emissao }
       };
     }
     case 'SEM_CONFIRMACAO':

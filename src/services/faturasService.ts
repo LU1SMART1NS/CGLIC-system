@@ -517,6 +517,8 @@ export interface FaturaDoContrato {
   valor: number;
   glosa: number;
   dataLiquidacao: string | null;
+  /** Liquidada pela data, pela situação ou pela OB (v_contrato_faturas.liquidada, migration 353). */
+  liquidada?: boolean;
   situacao: string | null;
   cancelada: boolean;
   np: string | null;
@@ -575,6 +577,7 @@ export async function fetchFaturasDoContrato(contractKey: string): Promise<Fatur
       valor: Number(f.valor ?? 0),
       glosa: Number(f.glosa ?? 0),
       dataLiquidacao: f.data_liquidacao ?? null,
+      liquidada: f.liquidada ?? Boolean(f.data_liquidacao),
       situacao: f.situacao ?? null,
       cancelada: Boolean(f.cancelada),
       np: f.np ?? null,
