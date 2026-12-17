@@ -614,7 +614,7 @@ export const MarcoSimplesModal: React.FC<{
             <Field id="marco-ob" label="Número da ordem bancária *">
               <input id="marco-ob" className="form-input" type="text" inputMode="numeric" placeholder="Ex: 2026OB800123" value={numeroOb} onChange={(e) => setNumeroOb(mascaraOrdemBancaria(e.target.value, numeroOb))} required />
             </Field>
-            <Field id="marco-just-ob" label="Justificativa (só se a OB ainda não aparece no Tesouro)">
+            <Field id="marco-just-ob" label="Justificativa (só se a OB ainda não aparece no Tesouro nem no Portal)">
               <input id="marco-just-ob" className="form-input" type="text" value={justificativa} onChange={(e) => setJustificativa(e.target.value)} />
             </Field>
           </>
