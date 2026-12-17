@@ -27,7 +27,11 @@ export interface PrazosLegaisDoCiclo {
   limite: LimiteArt75II & { desatualizado: boolean };
   /** Margem da chegada à CGLIC até o vencimento contratual. */
   chegada: { diasUteisAteVencimento: number; minimo: number; fora: boolean };
-  liquidacao: PrazoLegal & { diasComContratado: number; prorrogado: boolean };
+  /**
+   * semData: o ciclo está liquidado (ou pago), mas a data da liquidação não veio (a consulta pública do
+   * Contratos.gov.br não a informa, migration 353): o prazo terminou e não há como contar os dias.
+   */
+  liquidacao: PrazoLegal & { diasComContratado: number; prorrogado: boolean; semData: boolean };
   pagamento: PrazoLegal | null;
   /** Mais de 2 meses desde a emissão da nota (aqui, o atesto) sem pagamento. */
   riscoExtincao: boolean;
@@ -79,6 +83,7 @@ export function calcularPrazosLegais(
   const chegada = dia(input.dataRecebimento);
   const vencimento = dia(input.dataVencimentoFatura);
   const liquidacao = dia(input.dataLiquidacao);
+  const liquidadoSemData = !liquidacao && (cycle.status === 'LIQUIDADO' || cycle.status === 'PAGO');
   const ob = cycle.status === 'PAGO' ? dia(input.dataOrdemBancaria) : null;
 
   const margem = chegada && vencimento ? differenceInBusinessDays(vencimento, chegada) : 0;
@@ -87,7 +92,7 @@ export function calcularPrazosLegais(
   const comContratado = diasUteisComContratado(cycle, liquidacao ?? hoje);
   const prorrogado = Boolean(input.liquidacaoProrrogada);
   const tetoLiquidacao = Math.ceil(PAGAMENTO_RULES.liquidacaoMaxDiasUteis / divisor) * (prorrogado ? 2 : 1);
-  const diasLiquidacao = Math.max(0, diasUteisEntre(atesto, liquidacao ?? hoje) - comContratado);
+  const diasLiquidacao = liquidadoSemData ? 0 : Math.max(0, diasUteisEntre(atesto, liquidacao ?? hoje) - comContratado);
 
   const tetoPagamento = Math.ceil(PAGAMENTO_RULES.pagamentoMaxDiasUteis / divisor);
   const pagamento = liquidacao
@@ -107,10 +112,11 @@ export function calcularPrazosLegais(
     liquidacao: {
       diasUteis: diasLiquidacao,
       teto: tetoLiquidacao,
-      concluido: Boolean(liquidacao),
+      concluido: Boolean(liquidacao) || liquidadoSemData,
       estourou: diasLiquidacao > tetoLiquidacao,
       diasComContratado: comContratado,
-      prorrogado
+      prorrogado,
+      semData: liquidadoSemData
     },
     pagamento,
     riscoExtincao: !encerrado && Boolean(doisMeses) && hoje.getTime() > doisMeses!.getTime()

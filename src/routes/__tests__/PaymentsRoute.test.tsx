@@ -80,7 +80,7 @@ describe('Financeiro → Pagamentos', () => {
           fatura({}),
           fatura({ idFatura: 2, numero: 'NF-LIQ', dataLiquidacao: '2026-10-01', np: '2026NP000811', situacao: 'Siafi Apropriado' }),
           fatura({ idFatura: 3, numero: 'NF-PAGA', dataLiquidacao: '2026-09-01', paga: true, ordensBancarias: '2026OB018840', obEmissao: '2026-09-03' }),
-          fatura({ idFatura: 4, numero: 'NF-SEM-NP', dataLiquidacao: '2024-01-31', np: null, situacao: 'Siafi Apropriado', valorLiquido: 9000000 }),
+          fatura({ idFatura: 4, numero: 'NF-SEM-NP', emissao: '2024-01-10', dataLiquidacao: '2024-01-31', np: null, situacao: 'Siafi Apropriado', valorLiquido: 9000000 }),
           fatura({
             idFatura: 5, numero: 'NF-OUTRA-DESPESA', dataLiquidacao: '2026-07-17', np: '2026NP000204', situacao: 'Siafi Apropriado',
             valorLiquido: 283968.84, pagamentoAConferir: true, obsAConferir: '2026OB033585 (BANCO DO BRASIL SA)', situacaoTesouro: 'NAO_PAGO'

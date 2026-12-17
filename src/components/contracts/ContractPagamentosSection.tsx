@@ -45,6 +45,9 @@ import { formatCurrency } from '../../utils/format';
 import { NumeroSeiEtiqueta } from '../../design-system/components/NumeroSeiEtiqueta';
 import { COR_DA_SITUACAO } from '../../design-system/coresDaSituacao';
 import type { StatusBadgeVariant } from '../../design-system/components/StatusBadge';
+import { estaLiquidada, liquidadaSemData, procuradaNoPortal } from '../../utils/faturaLiquidacao';
+
+const SEM_DATA_DICA = 'Liquidada no SIAFI segundo a situação no Contratos.gov.br; a consulta pública não informa a data.';
 
 interface ContractPagamentosSectionProps {
   contract: ContractDashboardRecord;
@@ -63,18 +66,8 @@ const dataHora = (v?: string | null) => {
     : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-/** Dias depois da emissão em que o pagamento da fatura sem NP é procurado no Portal (migration 350). */
-export const JANELA_DO_PORTAL_DIAS = 365;
-
-/**
- * Fatura sem NP (desde 15/12/2026 a fonte pública do Contratos.gov.br não informa a NP) cujo pagamento ainda é
- * procurado no Portal da Transparência: não cancelada, não paga e emitida há até um ano.
- */
-export function procuradaNoPortal(f: FaturaDoContrato, hoje: string = new Date().toISOString().slice(0, 10)): boolean {
-  if (f.cancelada || f.paga || f.np || !f.emissao) return false;
-  const limite = new Date(Date.parse(`${hoje}T00:00:00Z`) - JANELA_DO_PORTAL_DIAS * 86_400_000).toISOString().slice(0, 10);
-  return f.emissao.slice(0, 10) >= limite;
-}
+// A regra da busca no Portal mora em utils/faturaLiquidacao (o Financeiro usa a mesma).
+export { JANELA_DO_PORTAL_DIAS, procuradaNoPortal } from '../../utils/faturaLiquidacao';
 
 /**
  * Etapa da fatura: cancelada, paga (OB que confirma ou "Pago"), sem como confirmar (OB da NP de outra despesa, ou
@@ -84,7 +77,7 @@ export function etapaDaFatura(f: FaturaDoContrato, hoje?: string): { label: stri
   if (f.cancelada) return { label: 'Cancelada', variant: COR_DA_SITUACAO.NEUTRO };
   if (f.paga) return { label: 'Paga', variant: COR_DA_SITUACAO.CONCLUIDO };
   if (f.pagamentoAConferir) return { label: 'Sem como confirmar', variant: COR_DA_SITUACAO.NEUTRO };
-  if (f.dataLiquidacao)
+  if (estaLiquidada(f))
     return f.np || procuradaNoPortal(f, hoje)
       ? { label: 'Liquidada', variant: COR_DA_SITUACAO.ANDAMENTO }
       : { label: 'Sem como confirmar', variant: COR_DA_SITUACAO.NEUTRO };
@@ -166,7 +159,7 @@ export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps>
   const nesSemVinculo = [...new Set(comNeSemVinculo.flatMap((f) => empenhosDaFatura(f.empenhosSemVinculoNumeros)))];
   const npCompartilhada = faturas.filter((f) => !f.cancelada && f.npContratos > 1).length;
   // Liquidada sem NP conta como "aguardando OB" só enquanto o pagamento é procurado no Portal (migration 350).
-  const aguardandoOb = faturas.filter((f) => !f.cancelada && !f.paga && f.dataLiquidacao && (f.np || procuradaNoPortal(f)) && !f.pagamentoAConferir).length;
+  const aguardandoOb = faturas.filter((f) => !f.cancelada && !f.paga && estaLiquidada(f) && (f.np || procuradaNoPortal(f)) && !f.pagamentoAConferir).length;
   // Desde 15/12/2026 a fonte pública não informa NP, liquidação nem empenho da fatura.
   const semNp = faturas.filter((f) => !f.cancelada && !f.np);
 
@@ -270,7 +263,7 @@ export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps>
         return <StatusBadge label={e.label} variant={e.variant} size="sm" dot={false} />;
       }
     },
-    { key: 'liquidacao', header: 'Liquidação', sortValue: (f) => f.dataLiquidacao, sortFirstDir: 'desc', render: (f) => isoToBR(f.dataLiquidacao) || '—' },
+    { key: 'liquidacao', header: 'Liquidação', sortValue: (f) => f.dataLiquidacao, sortFirstDir: 'desc', render: (f) => isoToBR(f.dataLiquidacao) || (liquidadaSemData(f) ? <span title={SEM_DATA_DICA} style={{ color: 'var(--text-muted)' }}>sem data</span> : '—') },
     {
       key: 'ob',
       header: 'Ordem bancária',
@@ -296,7 +289,7 @@ export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps>
                   : f.obsAConferir
                 : procuradaNoPortal(f)
                   ? 'procurando no Portal'
-                  : f.dataLiquidacao && !f.cancelada
+                  : estaLiquidada(f) && !f.cancelada
                     ? f.np
                       ? 'aguardando'
                       : 'sem NP'

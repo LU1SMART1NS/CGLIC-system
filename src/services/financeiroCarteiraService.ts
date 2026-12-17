@@ -10,6 +10,7 @@
  *   CGLIC e da CGOFI) e as faturas, cada um na sua linha.
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { estaLiquidada, procuradaNoPortal } from '../utils/faturaLiquidacao';
 import { mapPostgresErrorToAppError } from '../adapters/rpcErrorAdapter';
 import { lerTodasAsPaginas } from './lerTodasAsPaginas';
 import { rowToPaymentFollowUpCycle } from './paymentFollowUpService';
@@ -52,6 +53,8 @@ export interface FaturaCarteira {
   vencimento: string | null;
   valorLiquido: number;
   dataLiquidacao: string | null;
+  /** Liquidada pela data, pela situação ou pela OB (v_contrato_faturas.liquidada, migration 353). */
+  liquidada?: boolean;
   situacao: string | null;
   cancelada: boolean;
   np: string | null;
@@ -105,7 +108,7 @@ export function aplicarConferenciaTesouro(faturas: FaturaCarteira[], tesouro: Ma
 export async function fetchFaturasCarteira(): Promise<FaturaCarteira[]> {
   const linhas = await lerTudo<any>(
     'v_contrato_faturas',
-    'id_fatura, contract_key, numero, tipo, emissao, vencimento, valor_liquido, data_liquidacao, situacao, cancelada, np, referencia, ordens_bancarias, ob_emissao, paga, np_contratos, empenhos, empenhos_sem_vinculo, empenhos_sem_vinculo_numeros, pagamento_a_conferir, obs_a_conferir',
+    'id_fatura, contract_key, numero, tipo, emissao, vencimento, valor_liquido, data_liquidacao, liquidada, situacao, cancelada, np, referencia, ordens_bancarias, ob_emissao, paga, np_contratos, empenhos, empenhos_sem_vinculo, empenhos_sem_vinculo_numeros, pagamento_a_conferir, obs_a_conferir',
     'id_fatura'
   );
   return linhas.map((f) => ({
@@ -117,6 +120,7 @@ export async function fetchFaturasCarteira(): Promise<FaturaCarteira[]> {
     vencimento: f.vencimento ?? null,
     valorLiquido: Number(f.valor_liquido ?? 0),
     dataLiquidacao: f.data_liquidacao ?? null,
+    liquidada: f.liquidada ?? Boolean(f.data_liquidacao),
     situacao: f.situacao ?? null,
     cancelada: Boolean(f.cancelada),
     np: f.np ?? null,
@@ -461,12 +465,14 @@ export type PagamentoCarteiraRow =
   | { tipo: 'FATURA'; chave: string; contractKey: string; etapa: EtapaPagamento; fatura: FaturaCarteira };
 
 export function etapaDaFatura(
-  f: Pick<FaturaCarteira, 'cancelada' | 'paga' | 'dataLiquidacao' | 'situacao' | 'np' | 'pagamentoAConferir'>
+  f: Pick<FaturaCarteira, 'cancelada' | 'paga' | 'dataLiquidacao' | 'liquidada' | 'situacao' | 'np' | 'pagamentoAConferir'> & { emissao?: string | null },
+  hoje?: string
 ): EtapaPagamento {
   if (f.cancelada) return 'CANCELADA';
   if (f.paga) return 'PAGA';
   if (f.pagamentoAConferir) return 'SEM_CONFIRMACAO';
-  if (f.dataLiquidacao) return f.np ? 'AGUARDANDO_OB' : 'SEM_CONFIRMACAO';
+  // Liquidada sem NP aguarda a OB enquanto o pagamento é procurado no Portal (migration 350), como na aba do contrato.
+  if (estaLiquidada(f)) return f.np || procuradaNoPortal({ ...f, emissao: f.emissao ?? null }, hoje) ? 'AGUARDANDO_OB' : 'SEM_CONFIRMACAO';
   if (f.situacao === 'Siafi Erro') return 'ERRO_SIAFI';
   return 'EM_ANDAMENTO';
 }

@@ -68,7 +68,7 @@ describe('montagem das linhas', () => {
     const linhas = montarPrevisao(
       dados({
         faturas: [
-          fatura({ idFatura: 1, dataLiquidacao: '2024-01-31', situacao: 'Siafi Apropriado', np: null }),
+          fatura({ idFatura: 1, emissao: '2024-01-10', dataLiquidacao: '2024-01-31', situacao: 'Siafi Apropriado', np: null }),
           fatura({ idFatura: 2, dataLiquidacao: '2026-10-06', situacao: 'Siafi Apropriado', np: '2026NP000555' }),
           fatura({ idFatura: 3 })
         ]
@@ -86,7 +86,7 @@ describe('montagem das linhas', () => {
 
   it('contrato mensal cuja única fatura em aberto é liquidada sem NP entra pela linha mensal', () => {
     const linhas = montarPrevisao(
-      dados({ marcas: new Map([marca('A', 700)]), faturas: [fatura({ contractKey: 'A', dataLiquidacao: '2024-01-31', situacao: 'Siafi Apropriado', np: null })] })
+      dados({ marcas: new Map([marca('A', 700)]), faturas: [fatura({ contractKey: 'A', emissao: '2024-01-10', dataLiquidacao: '2024-01-31', situacao: 'Siafi Apropriado', np: null })] })
     );
     expect(linhas.map((l) => l.chave)).toEqual(['mensal-A']);
     expect(linhas[0]).toMatchObject({ valor: 700, origem: 'MENSAL' });

@@ -260,6 +260,19 @@ describe('ContractPagamentosSection', () => {
       expect(procuradaNoPortal(semNp({ emissao: '2025-12-01' }), '2026-12-15')).toBe(false);
       expect(procuradaNoPortal(semNp({ emissao: '2026-12-01', cancelada: true }), '2026-12-15')).toBe(false);
       expect(procuradaNoPortal(semNp({ emissao: '2026-12-01', np: '2026NP000001' }), '2026-12-15')).toBe(false);
+    });
+
+    it('liquidada pela situação, sem a data: "Liquidada", coluna "sem data" e conta como aguardando OB (migration 353)', () => {
+      faturas({
+        faturas: [semNp({ situacao: 'Siafi Apropriado', liquidada: true })],
+        resumo,
+        sincronizadoEm: '2026-12-17T15:22:00Z'
+      });
+      const html = renderSection();
+      expect(html).toContain('Liquidada');
+      expect(html).toContain('sem data');
+      expect(html).toMatch(/Liquidadas aguardando OB[\s\S]{0,400}?>1</);
+      expect(html).not.toContain('Sem como confirmar');
       expect(procuradaNoPortal(semNp({ emissao: '2026-12-01', paga: true }), '2026-12-15')).toBe(false);
     });
 

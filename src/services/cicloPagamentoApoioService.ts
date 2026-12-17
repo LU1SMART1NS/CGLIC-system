@@ -108,7 +108,7 @@ export async function fetchFaturasParaCiclo(contractKey: string, opts: { incluir
   if (!isSupabaseConfigured || !supabase || !contractKey) return [];
   let consulta = supabase
     .from('v_contrato_faturas')
-    .select('id_fatura, numero, referencia, emissao, valor_liquido, situacao, empenhos, data_liquidacao, cancelada, paga')
+    .select('id_fatura, numero, referencia, emissao, valor_liquido, situacao, empenhos, data_liquidacao, liquidada, cancelada, paga')
     .eq('contract_key', contractKey)
     .eq('cancelada', false);
   if (!opts.incluirPagas) consulta = consulta.eq('paga', false);
@@ -130,7 +130,7 @@ export async function fetchFaturasParaCiclo(contractKey: string, opts: { incluir
     valorLiquido: Number(f.valor_liquido ?? 0),
     situacao: f.situacao ?? null,
     empenhos: f.empenhos ?? null,
-    liquidada: Boolean(f.data_liquidacao),
+    liquidada: f.liquidada ?? Boolean(f.data_liquidacao),
     paga: Boolean(f.paga),
     cicloId: ligadas.get(Number(f.id_fatura)) ?? null
   }));

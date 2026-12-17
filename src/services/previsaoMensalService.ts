@@ -17,6 +17,7 @@ import { isBusinessDay } from './temporalEngineService';
 import { etapaDaFatura, type FaturaCarteira, type EmpenhoCarteiraRow } from './financeiroCarteiraService';
 import type { PaymentFollowUpCycle } from '../types/paymentFollowUp';
 import type { ExpectativaPagamento, HistoricoPagamentos } from './expectativaPagamentoService';
+import { estaLiquidada } from '../utils/faturaLiquidacao';
 
 export type OrigemPrevisao = 'FATURA' | 'CICLO' | 'MENSAL' | 'ENTREGA' | 'MANUAL';
 
@@ -208,7 +209,7 @@ export function montarPrevisao(d: DadosDaPrevisao): LinhaPrevisao[] {
       subitem: null,
       valorOriginal: f.valorLiquido,
       emendaAutomatica: emendaDe(e),
-      detalhe: `NF ${f.numero ?? f.idFatura}${f.referencia ? ` · ref. ${f.referencia}` : ''} · ${f.dataLiquidacao ? 'liquidada' : f.situacao || 'em andamento'}`,
+      detalhe: `NF ${f.numero ?? f.idFatura}${f.referencia ? ` · ref. ${f.referencia}` : ''} · ${estaLiquidada(f) ? 'liquidada' : f.situacao || 'em andamento'}`,
       semValor: false
     });
     contratosComLinha.add(f.contractKey);
