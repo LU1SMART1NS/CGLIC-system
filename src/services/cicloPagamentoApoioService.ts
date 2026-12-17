@@ -1,6 +1,6 @@
 /**
  * Dados de apoio das telas do ciclo de pagamento (migration 87):
- * - empenhos do contrato com saldo (empenhado − pago pelas faturas com OB) e natureza de despesa;
+ * - empenhos do contrato com saldo (empenhado − liquidado no Tesouro) e natureza de despesa;
  * - faturas do Contratos.gov.br que o ciclo pode pagar (do contrato, não canceladas, não pagas);
  * - "Buscar faturas agora": lê as faturas do contrato no Contratos.gov.br e grava (mesma RPC do servidor).
  */
@@ -20,7 +20,10 @@ export interface EmpenhoParaPagamento {
   canonicalKey: string;
   numero: string;
   valorEmpenhado: number;
+  /** Liquidado da nota no Tesouro (inclui o liquidado ainda não pago). */
+  valorLiquidado: number;
   valorPago: number;
+  /** Empenhado − liquidado: o que a nota ainda comporta. */
   saldo: number;
   naturezaDespesa: string | null;
   naturezaDescricao: string | null;
@@ -43,40 +46,28 @@ export async function fetchEmpenhosDoContratoParaPagamento(
   const ids = [...new Set(idsLidos)];
   if (ids.length === 0) return [];
 
+  // Saldo = empenhado − liquidado da nota no Tesouro (migration 324, cron a cada 6 h). O liquidado e ainda não pago já
+  // ocupa o empenho. Antes, o saldo descontava só as faturas pagas que citavam o empenho (fatura_empenhos): a fatura
+  // nova da consulta pública não cita empenho, e a nota sem o código do Contratos.gov.br ficava com o empenhado inteiro.
   const emp = await supabase
     .from('empenhos')
-    .select('id, canonical_key, numero_oficial, valor_empenhado, natureza_despesa, natureza_despesa_descricao, identificador_fonte, data_emissao')
+    .select('id, canonical_key, numero_oficial, valor_empenhado, valor_liquidado, valor_pago, natureza_despesa, natureza_despesa_descricao, data_emissao')
     .in('id', ids);
   if (emp.error) throw mapPostgresErrorToAppError(emp.error);
   const empenhos = (emp.data ?? []) as any[];
-
-  const idsGov = empenhos.map((e) => e.identificador_fonte).filter(Boolean) as string[];
-  const pagoPorIdGov = new Map<string, number>();
-  if (idsGov.length > 0) {
-    const fe = await supabase.from('fatura_empenhos').select('id_fatura, id_empenho_gov, valor').in('id_empenho_gov', idsGov);
-    if (fe.error) throw mapPostgresErrorToAppError(fe.error);
-    const idsFatura = [...new Set((fe.data ?? []).map((f: any) => Number(f.id_fatura)))];
-    const pagas = new Set<number>();
-    if (idsFatura.length > 0) {
-      const vf = await supabase.from('v_contrato_faturas').select('id_fatura, paga, cancelada').in('id_fatura', idsFatura);
-      if (vf.error) throw mapPostgresErrorToAppError(vf.error);
-      for (const f of (vf.data ?? []) as any[]) if (f.paga && !f.cancelada) pagas.add(Number(f.id_fatura));
-    }
-    for (const f of (fe.data ?? []) as any[]) {
-      if (pagas.has(Number(f.id_fatura))) pagoPorIdGov.set(f.id_empenho_gov, (pagoPorIdGov.get(f.id_empenho_gov) ?? 0) + Number(f.valor ?? 0));
-    }
-  }
+  const centavos = (v: number) => Math.round(v * 100) / 100;
 
   return empenhos
     .map((e) => {
       const valorEmpenhado = Number(e.valor_empenhado ?? 0);
-      const valorPago = Math.round((pagoPorIdGov.get(String(e.identificador_fonte ?? '')) ?? 0) * 100) / 100;
+      const valorLiquidado = centavos(Number(e.valor_liquidado ?? 0));
       return {
         canonicalKey: String(e.canonical_key),
         numero: String(e.numero_oficial ?? e.canonical_key),
         valorEmpenhado,
-        valorPago,
-        saldo: Math.max(0, Math.round((valorEmpenhado - valorPago) * 100) / 100),
+        valorLiquidado,
+        valorPago: centavos(Number(e.valor_pago ?? 0)),
+        saldo: Math.max(0, centavos(valorEmpenhado - valorLiquidado)),
         naturezaDespesa: e.natureza_despesa ?? null,
         naturezaDescricao: e.natureza_despesa_descricao ?? null,
         dataEmissao: e.data_emissao ?? ''

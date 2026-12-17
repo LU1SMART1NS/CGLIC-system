@@ -436,7 +436,7 @@ export const CreateCycleModal: React.FC<{
           </div>
           {semSaldo.length > 0 && (
             <NoticeBar tone="warning" testId="payment-empenho-sem-saldo">
-              O valor passa do saldo de {semSaldo.join(', ')} (empenhado menos o já pago por fatura). Na conferência, o item "Nota de
+              O valor passa do saldo de {semSaldo.join(', ')} (empenhado menos o já liquidado, pelo Tesouro). Na conferência, o item "Nota de
               empenho" virá marcado como "Não".
             </NoticeBar>
           )}

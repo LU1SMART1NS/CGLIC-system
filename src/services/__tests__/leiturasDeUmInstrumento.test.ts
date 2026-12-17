@@ -159,4 +159,17 @@ describe('fetchEmpenhosDoContratoParaPagamento', () => {
     expect(filtros('contrato_empenhos', 'eq')).toEqual([['contract_key', '200331-00015-2026']]);
     expect(semIds).toEqual(comIds);
   });
+
+  it('saldo = empenhado − liquidado no Tesouro, sem ler as faturas', async () => {
+    banco.respostas.empenhos = [{ data: [
+      { id: 'e1', canonical_key: 'NE1', numero_oficial: '2026NE000001', valor_empenhado: 1000, valor_liquidado: 700, valor_pago: 400 },
+      { id: 'e2', canonical_key: 'NE2', numero_oficial: '2026NE000002', valor_empenhado: 500, valor_liquidado: 500, valor_pago: 500 }
+    ], error: null }];
+    const r = await fetchEmpenhosDoContratoParaPagamento('200331-00015-2026', { idsDoContrato: ['e1', 'e2'] });
+    expect(r.map((e) => [e.numero, e.saldo, e.valorLiquidado, e.valorPago])).toEqual([
+      ['2026NE000001', 300, 700, 400],
+      ['2026NE000002', 0, 500, 500]
+    ]);
+    expect(banco.chamadas.some((c) => c.tabela === 'fatura_empenhos' || c.tabela === 'v_contrato_faturas')).toBe(false);
+  });
 });
