@@ -112,8 +112,8 @@ describe('checklist do Anexo I', () => {
 describe('apoio do ciclo', () => {
   it('aponta o empenho cujo saldo não cobre o que os itens pedem', () => {
     const empenhos = [
-      { canonicalKey: 'A', numero: '2026NE1', valorEmpenhado: 100, valorPago: 0, saldo: 100, naturezaDespesa: null, naturezaDescricao: null },
-      { canonicalKey: 'B', numero: '2026NE2', valorEmpenhado: 100, valorPago: 90, saldo: 10, naturezaDespesa: null, naturezaDescricao: null }
+      { canonicalKey: 'A', numero: '2026NE1', valorEmpenhado: 100, valorLiquidado: 0, valorPago: 0, saldo: 100, naturezaDespesa: null, naturezaDescricao: null },
+      { canonicalKey: 'B', numero: '2026NE2', valorEmpenhado: 100, valorLiquidado: 90, valorPago: 90, saldo: 10, naturezaDespesa: null, naturezaDescricao: null }
     ];
     expect(empenhosSemSaldo([{ empenho: 'A', valor: 60 }, { empenho: 'A', valor: 40 }, { empenho: 'B', valor: 11 }], empenhos)).toEqual(['2026NE2']);
   });
