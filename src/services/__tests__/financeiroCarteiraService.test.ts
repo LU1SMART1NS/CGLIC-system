@@ -201,4 +201,19 @@ describe('etapas do pagamento', () => {
     expect(linha.prazo.atrasado).toBe(true);
     expect(linha.etapa.detalhe).toContain('2026NP000001 · paga também 1 outro(s) contrato(s)');
   });
+
+  it('fatura sem NP a conferir no Portal mostra o motivo do banco, sem "OB da null"', () => {
+    const motivo = '2026OB167455 (DMD) cita a fatura, mas pagou R$ 5.000,00, menos que as faturas que a citam (R$ 18.799,20)';
+    const [row] = montarPagamentosCarteira([], [
+      {
+        idFatura: 10, contractKey: 'K', numero: '14884', tipo: null, emissao: '2026-10-16', vencimento: null, valorLiquido: 18799.2,
+        dataLiquidacao: null, situacao: 'Pendente', cancelada: false, np: null, referencia: null,
+        ordensBancarias: null, obEmissao: null, paga: false, npContratos: 0, empenhos: null, empenhosSemVinculo: 0, empenhosSemVinculoNumeros: null,
+        pagamentoAConferir: true, obsAConferir: motivo
+      }
+    ]);
+    const linha = descreverLinha(row, new Date(2026, 11, 17));
+    expect(linha.etapa.detalhe).toBe(motivo);
+    expect(linha.etapa.detalhe).not.toContain('null');
+  });
 });

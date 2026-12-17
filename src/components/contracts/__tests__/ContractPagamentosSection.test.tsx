@@ -281,7 +281,7 @@ describe('ContractPagamentosSection', () => {
       faturas({
         faturas: [
           semNp({ paga: true, ordensBancarias: '2026OB160756', obEmissao: '2026-11-19' }),
-          semNp({ idFatura: 3, numero: '900/2', pagamentoAConferir: true, obsAConferir: '2026OB148226 (CAESB), 2026OB159674 (CAESB)' })
+          semNp({ idFatura: 3, numero: '900/2', pagamentoAConferir: true, obsAConferir: 'mais de uma OB cita a fatura: 2026OB148226 (CAESB), 2026OB159674 (CAESB)' })
         ],
         resumo,
         sincronizadoEm: '2026-12-15T15:22:00Z'
