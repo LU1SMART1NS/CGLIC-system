@@ -124,6 +124,12 @@ export function pendenciaDeFornecedor(arp: ArpRecord, registro: RegistroForneced
   return null;
 }
 
+/** " · nome" (nome da ata, senão a descrição do catálogo) ou vazio. */
+function rotuloDoItem(nome: string | undefined, descricao: string | null | undefined): string {
+  const texto = nome?.trim() || descricao?.trim();
+  return texto ? ` · ${toSentenceCaseIfAllCaps(texto)}` : '';
+}
+
 /**
  * Fila única da Ata 360, no mesmo formato da fila do Contrato 360
  * (contractActionQueueService): saldo de item (>50%), tarefas do plano com prazo
@@ -144,9 +150,14 @@ export function buildAtaActionQueue(params: {
   itensNoBanco?: number;
   /** Vínculos automáticos desmentidos pela fonte com trabalho do gestor (qualquer ata; a fila pega os desta). */
   vinculosAConferir?: VinculoAConferir[];
+  /**
+   * Nome do item lido da ata assinada ou dado pela CAEP (itens_nome_na_ata, emenda_itens_dados). Sem ele, o título usa a
+   * descrição do catálogo, que às vezes é outra coisa (Ata 3/2025 da UASG 200334: sistema contra drones no CATMAT de rádio).
+   */
+  nomeDoItem?: (numeroItem: string) => string | undefined;
   currentDate?: Date;
 }): AtaActionQueue {
-  const { arp, saldos = [], plan = null, avisosResolvidos = new Set<string>(), fornecedorPncp = null, itensNoBanco = 0, vinculosAConferir = [], currentDate } = params;
+  const { arp, saldos = [], plan = null, avisosResolvidos = new Set<string>(), fornecedorPncp = null, itensNoBanco = 0, vinculosAConferir = [], nomeDoItem, currentDate } = params;
   const items: AtaActionItem[] = [];
   const dispensados: AtaActionItem[] = [];
 
@@ -183,7 +194,7 @@ export function buildAtaActionQueue(params: {
       id: `ATA-SALDO-${arp.numeroAtaRegistroPreco}-${numeroItem}`,
       kind: 'SALDO',
       severity,
-      title: `Item ${numeroItem}${s.descricao_item ? ` · ${toSentenceCaseIfAllCaps(s.descricao_item)}` : ''}`,
+      title: `Item ${numeroItem}${rotuloDoItem(nomeDoItem?.(numeroItem), s.descricao_item)}`,
       description: isCritico ? 'Saldo físico crítico: avaliar nova licitação ou remanejamento' : 'Saldo físico próximo do limite',
       badgeLabel: `${percentualConsumido.toFixed(1)}% consumido`,
       numeroItem,
