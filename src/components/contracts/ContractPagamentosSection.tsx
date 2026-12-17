@@ -293,7 +293,7 @@ export const ContractPagamentosSection: React.FC<ContractPagamentosSectionProps>
               {f.pagamentoAConferir
                 ? f.np
                   ? `de outra despesa: ${f.obsAConferir}`
-                  : `mais de uma OB cita a fatura: ${f.obsAConferir}`
+                  : f.obsAConferir
                 : procuradaNoPortal(f)
                   ? 'procurando no Portal'
                   : f.dataLiquidacao && !f.cancelada

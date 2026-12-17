@@ -136,7 +136,12 @@ export function descreverLinha(row: PagamentoCarteiraRow, hoje: Date = new Date(
         etapa: {
           label: 'Sem como confirmar',
           variant: COR_DA_SITUACAO.NEUTRO,
-          detalhe: f.pagamentoAConferir ? `a OB da ${f.np} é de outra despesa: ${f.obsAConferir}` : 'a fonte não informa a NP'
+          detalhe: f.pagamentoAConferir
+            ? f.np
+              ? `a OB da ${f.np} é de outra despesa: ${f.obsAConferir}`
+              : // sem NP: o motivo vem pronto do banco (migration 352)
+                (f.obsAConferir ?? 'a conferir no Portal')
+            : 'a fonte não informa a NP'
         },
         prazo: {
           texto: f.dataLiquidacao ? `Liquidada em ${dataBR(f.dataLiquidacao)}` : `Emitida em ${dataBR(f.emissao)}`,
