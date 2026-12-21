@@ -20,6 +20,7 @@ import {
 import {
   ajustesFeitos,
   cabeNaEmenda,
+  linhaSemEmpenho,
   linhasParaConferir,
   linhasParaSalvar,
   livrePorItem,
@@ -40,7 +41,7 @@ import { curto, dataBR, diasEntre, passouDoCorte } from '../../../utils/emendasK
 import { podeReservar, reajusteDoItem } from '../../../utils/emendasReajuste';
 import { daUfDoParlamentar } from '../../../utils/emendasBeneficiarios';
 import { lerValorBR, mascaraValorBR } from '../../../utils/mascaras';
-import { rotuloBeneficiario, type AutorEmenda, type BeneficiarioEmenda, type ItemCaep, type PedidoEmenda } from '../../../services/emendasService';
+import { rotuloBeneficiario, type AutorEmenda, type BeneficiarioEmenda, type ItemCaep, type NotaDaLinha, type PedidoEmenda } from '../../../services/emendasService';
 import type { PrecoDoItem } from '../../../services/emendasQuadroService';
 import { BeneficiarioDaLinha } from '../emendasPartes';
 
@@ -68,6 +69,8 @@ interface Props {
   retificador?: boolean;
   /** Preço unitário do item na nota de cada linha (migration 336), para o retificador depois do empenho. */
   precosDaNota?: Map<string, PrecoDaNota>;
+  /** A nota ligada a cada linha: o item fora da nota ou complementar sem nota não está empenhado (migration 356). */
+  notas?: Map<string, NotaDaLinha>;
 }
 
 const centavosDe = (v: number): number => Math.round(v * 100) / 100;
@@ -103,7 +106,8 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
   onSair,
   onNovaMinuta,
   retificador = false,
-  precosDaNota
+  precosDaNota,
+  notas
 }) => {
   const toast = useToast();
   const conferir = useConferirOficio();
@@ -115,6 +119,13 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
   const oficioQueVale = pedido.oficioValorDocumentoSei ?? pedido.oficioDocumentoSei;
   // Depois do empenho (migration 251): os itens empenhados não descem nem saem; o que sobe ou entra é complementar.
   const depoisDoEmpenho = retificador && jaEmpenhado(pedido.etapa);
+  // Migration 356 (21/12/2026): no pedido empenhado, o item fora da nota da ata (ou complementar ainda sem nota) não está
+  // empenhado: vale pelo preço de hoje e pode ser retirado.
+  const semEmpenho = useMemo(
+    () => new Set(depoisDoEmpenho ? linhasAtivas(pedido).filter((l) => linhaSemEmpenho(l, notas?.get(l.id))).map((l) => l.id) : []),
+    [depoisDoEmpenho, pedido, notas]
+  );
+  const empenhada = (l: LinhaConferida) => depoisDoEmpenho && l.original > 0 && !(l.id && semEmpenho.has(l.id));
   const emDiaNaTela = usePedidoEmDiaNaTela();
   const { data: emendasSiop } = useEmendasSiop();
   const { data: autores = [] } = useAutoresEmendas();
@@ -215,7 +226,7 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
       .map(([k, v]) => [k, { unitario: lerValorBR(v.valor) as number, sei: v.sei.replace(/\D/g, '') }])
   );
   const pistas: PistasDoPrecoEmpenhado = { notaDaLinha: precosDaNota, informadoDaLinha };
-  const empenhadoDaLinha = (l: LinhaConferida) => (depoisDoEmpenho && l.original > 0 && !l.retirada ? precoUnitarioEmpenhado(l, pedido, pistas) : null);
+  const empenhadoDaLinha = (l: LinhaConferida) => (empenhada(l) && !l.retirada ? precoUnitarioEmpenhado(l, pedido, pistas) : null);
   const reempenha = (l: LinhaConferida) => peloPrecoDeHoje.has(l.chave) && empenhadoDaLinha(l) != null;
   /** Valor da linha: a parte empenhada pelo preço do empenho (ou pelo de hoje, se for empenhada de novo) e o resto pelo de hoje. */
   const valorDaLinhaConferida = (l: LinhaConferida): number | null => {
@@ -389,6 +400,7 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
         ...(depoisDoEmpenho
           ? {
               acrescimos: acrescimos.map((a) => ({ itemKey: a.linha.itemKey!, quantidade: a.quantidade, beneficiarioId: a.linha.beneficiarioId! })),
+              retirar: linhas.filter((l) => l.retirada && l.id && semEmpenho.has(l.id)).map((l) => l.id as string),
               reempenhar: aReempenhar.map((l) => l.id as string),
               precosDoEmpenho: linhas
                 .filter((l) => empenhadoDaLinha(l)?.unitario != null)
@@ -538,7 +550,7 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
           <h3 id="conferencia-parte-1">{retificador ? 'Ajuste os itens ao retificador' : 'O ofício pede o que está no pedido?'}</h3>
           <span className="conferencia-oficio__dica">
             {depoisDoEmpenho
-              ? 'Aumente ou acrescente itens como o retificador pede. Os itens empenhados não diminuem: para baixar, registre a anulação antes.'
+              ? 'Aumente ou acrescente itens como o retificador pede. Os itens empenhados não diminuem: para baixar, registre a anulação antes. O item que ficou fora da nota pode ser retirado.'
               : retificador
               ? 'Mude as quantidades, retire ou acrescente itens como o retificador pede.'
               : 'Marque cada item que bate com o ofício. Se o ofício mudou a quantidade, ajuste; se tirou um item, retire; se pediu outro, acrescente.'}
@@ -608,6 +620,11 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
                               <span className="conferencia-oficio__nota">{retificador ? 'no ofício anterior' : 'no pedido'}: {formatNumber(l.original)}</span>
                             )}
                             {retificador && l.retirada && <span className="conferencia-oficio__nota">retirado pelo retificador</span>}
+                            {!l.retirada && l.id && semEmpenho.has(l.id) && (
+                              <span className="conferencia-oficio__nota conferencia-oficio__nota--erro" data-testid={`retificador-sem-empenho-${l.chave}`}>
+                                {notas?.get(l.id)?.motivo === 'FORA_DA_NOTA' ? 'fora da nota da ata · não empenhado' : 'complementar · ainda sem nota'}
+                              </span>
+                            )}
                             {passa && <span className="conferencia-oficio__nota conferencia-oficio__nota--erro">passa do saldo livre da CAEP</span>}
                           </td>
                           <td>
@@ -669,7 +686,7 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
                           <td className="conferencia-oficio__n">
                             {l.retirada ? (
                               <ActionButton action="desfazer" size="xs" onClick={() => mudar(l.chave, (x) => ({ ...x, retirada: false }))} />
-                            ) : depoisDoEmpenho && l.original > 0 ? (
+                            ) : empenhada(l) ? (
                               <span className="conferencia-oficio__nota">empenhado</span>
                             ) : (
                               <AppButton size="xs" variant="link" onClick={() => retirar(l)} data-testid={`conferencia-retirar-${l.chave}`}>

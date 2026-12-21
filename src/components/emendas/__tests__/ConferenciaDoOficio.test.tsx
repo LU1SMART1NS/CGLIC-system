@@ -192,6 +192,39 @@ describe('conferência do ofício no Pedido 360 (protótipo aprovado em 28/10/20
     expect(html).toContain('retificador-oficio-x-empenhado');
   });
 
+  it('retificador depois do empenho: item fora da nota da ata não aparece como empenhado e pode ser retirado', () => {
+    const p = pedido({ etapa: 'CONTRATACAO', oficioValor: 950, oficioValorDocumentoSei: '37091178' });
+    const semNota = { linhaId: 'l2', nota: null, regra: null, motivo: 'FORA_DA_NOTA' as const, contractKey: null, empenhoId: null, valorEmpenhado: null, valorLiquidado: null, valorPago: null, entregaPrevista: null, entregaPrevistaValor: null, emitidaEm: null, atualizadoEm: null };
+    const html = renderToStaticMarkup(
+      <ConferenciaDoOficio
+        pedido={p}
+        pedidos={[]}
+        itens={itens}
+        itensLista={itensLista}
+        beneficiarios={new Map()}
+        beneficiariosLista={[]}
+        autor={undefined}
+        nomeDoAutor="Deputado"
+        precos={undefined}
+        reservadoFora={new Map()}
+        hoje="2026-10-28"
+        retificador
+        precosDaNota={new Map([['l1', { nota: '2026NE000010', unitario: 90 }]])}
+        notas={new Map([['l2', semNota]])}
+        onSair={() => {}}
+        onNovaMinuta={() => {}}
+      />
+    );
+    // l1 pela nota (8 × 90 = 720); l2 fora da nota, pelo preço de hoje (3 × 50 = 150), sem pedir o preço da nota.
+    expect(html).toContain('retificador-sem-empenho-l2');
+    expect(html).toContain('fora da nota da ata');
+    expect(html).toContain('conferencia-retirar-l2');
+    expect(html).not.toContain('conferencia-retirar-l1');
+    expect(html).not.toContain('retificador-informar-l2');
+    expect(html).not.toContain('falta o preço');
+    expect(html).toContain('870,00');
+  });
+
   it('retificador: pede o SEI, mostra o ofício anterior e esconde o SIOP e as marcas', () => {
     const html = renderToStaticMarkup(
       <ConferenciaDoOficio

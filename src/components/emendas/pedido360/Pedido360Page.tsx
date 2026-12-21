@@ -233,6 +233,7 @@ export const Pedido360Page: React.FC = () => {
           iniciarDevolvendo={conferindo?.devolvendo}
           retificador={retificando && podeRetificar}
           precosDaNota={precosDaNota}
+          notas={notas}
           onSair={() => {
             setConferindo(null);
             setRetificando(false);
