@@ -1903,6 +1903,8 @@ export async function registrarOficioRetificador(v: {
   linhas: LinhaParaSalvar[] | null;
   /** Depois do empenho (migration 251): os itens novos, complementares; os empenhados não mudam. */
   acrescimos?: Array<{ itemKey: string; quantidade: number; beneficiarioId: string }>;
+  /** Itens fora da nota da ata ou complementares sem nota que o retificador retira (migration 356). */
+  retirar?: string[];
   /** Itens empenhados que passam ao preço de hoje: anular a nota e empenhar de novo (migration 336). */
   reempenhar?: string[];
   /** O preço do empenho de cada linha, para o histórico (migration 336). */
@@ -1917,6 +1919,7 @@ export async function registrarOficioRetificador(v: {
       valor_oficio: v.valorOficio,
       ajustes: v.ajustes,
       ...(v.acrescimos ? { acrescimos: v.acrescimos.map((a) => ({ tipo: 'ITEM', item_key: a.itemKey, quantidade: a.quantidade, beneficiario_id: a.beneficiarioId })) } : {}),
+      ...(v.retirar?.length ? { retirar: v.retirar } : {}),
       ...(v.reempenhar ? { reempenhar: v.reempenhar } : {}),
       ...(v.precosDoEmpenho
         ? { precos_do_empenho: v.precosDoEmpenho.map((x) => ({ linha_id: x.linhaId, preco: x.preco, fonte: x.fonte, detalhe: x.detalhe })) }

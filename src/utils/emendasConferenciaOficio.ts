@@ -230,3 +230,18 @@ export function precoUnitarioEmpenhado(
   if (informado) return { unitario: informado.unitario, fonte: 'INFORMADO', detalhe: informado.sei };
   return { unitario: null, fonte: 'INFORMAR', detalhe: null };
 }
+
+/*
+ * Item ainda sem empenho num pedido empenhado (21/12/2026, pedido 1/2026 da GM Londrina): a nota da ata existe, mas não
+ * traz o item (FORA_DA_NOTA, a nota é do mesmo fornecedor e não tem o preço dele), ou o item é complementar do
+ * retificador e ainda não tem nota. Esse item não aparece como "empenhado", vale pelo preço de hoje e o retificador pode
+ * retirá-lo (migration 356). Ata inteira sem nota achada (SEM_CONTRATO, VARIAS) continua como empenhada: a nota existe
+ * e o sistema não a ligou.
+ */
+export function linhaSemEmpenho(
+  l: Pick<LinhaPedido, 'complementar'>,
+  nota: { nota: string | null; empenhoId: string | null; motivo: string | null } | undefined
+): boolean {
+  if (nota?.nota || nota?.empenhoId) return false;
+  return nota?.motivo === 'FORA_DA_NOTA' || Boolean(l.complementar);
+}

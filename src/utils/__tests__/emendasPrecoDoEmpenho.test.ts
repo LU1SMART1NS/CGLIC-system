@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { precoUnitarioEmpenhado } from '../emendasConferenciaOficio';
+import { linhaSemEmpenho, precoUnitarioEmpenhado } from '../emendasConferenciaOficio';
 
 const linha = (id: string, extra: Record<string, unknown> = {}) => ({ id, tipo: 'ITEM' as const, itemKey: '00031/2025-200331-00002', kitComposicao: null, ...extra });
 
@@ -29,5 +29,19 @@ describe('preço do que já foi empenhado (migration 336)', () => {
     const kit = { id: 'k', tipo: 'KIT' as const, itemKey: null, kitComposicao: [{ itemKey: 'a', quantidade: 2 }, { itemKey: 'b', quantidade: 1 }] };
     expect(precoUnitarioEmpenhado(kit, { minutaPrecos: { a: 10, b: 5 } }, {})).toEqual({ unitario: 25, fonte: 'MINUTA', detalhe: null });
     expect(precoUnitarioEmpenhado(kit, { minutaPrecos: { a: 10 } }, {}).fonte).toBe('INFORMAR');
+  });
+});
+
+describe('linhaSemEmpenho (migration 356)', () => {
+  const n = (nota: string | null, motivo: string | null) => ({ nota, empenhoId: nota ? 'e1' : null, motivo });
+  it('fora da nota da ata ou complementar sem nota: sem empenho', () => {
+    expect(linhaSemEmpenho({ complementar: false }, n(null, 'FORA_DA_NOTA'))).toBe(true);
+    expect(linhaSemEmpenho({ complementar: true }, undefined)).toBe(true);
+  });
+  it('com nota, ou ata sem nota achada: continua empenhada', () => {
+    expect(linhaSemEmpenho({ complementar: true }, n('2026NE000001', null))).toBe(false);
+    expect(linhaSemEmpenho({ complementar: false }, n(null, 'SEM_CONTRATO'))).toBe(false);
+    expect(linhaSemEmpenho({ complementar: false }, n(null, 'VARIAS'))).toBe(false);
+    expect(linhaSemEmpenho({ complementar: false }, undefined)).toBe(false);
   });
 });
