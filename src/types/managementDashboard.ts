@@ -82,6 +82,9 @@ export type DashboardAttentionCategory =
   /** Soma do registrado no Compras.gov.br acima do homologado do item: quantidade sem lastro na licitação. Enquanto
    *  aberto, a parte da SENASP sai do saldo (migration 142). Pendência do gestor da ata e do coordenador. */
   | 'REGISTRADO_ACIMA'
+  /** Pergunta "Vai prorrogar?" das atas no 1º ano, um aviso por pregão (migration 357). Pendência do gestor da ata e do
+   *  coordenador, na aba Tarefas; some ao responder. */
+  | 'PRORROGACAO'
   | 'LEMBRETE';
 
 export type DashboardAttentionSeverity = 'CRITICA' | 'URGENTE' | 'ATENCAO' | 'INFO';

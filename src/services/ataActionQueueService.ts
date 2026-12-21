@@ -2,7 +2,7 @@ import type { ArpRecord, AtaTaskPlan } from '../types';
 import type { SeverityLevel } from '../design-system/tokens';
 import { buildCentralPrazosItems } from './centralPrazosService';
 import { classifyArpItemSaldo } from './balanceService';
-import { differenceInBusinessDays, parseDateBRT } from './temporalEngineService';
+import { differenceInBusinessDays, formatDateBR, parseDateBRT } from './temporalEngineService';
 import { quantidadeBaseSenasp } from '../utils/quantitativoSenasp';
 import { classifyTarefaPrazo, isLembreteNaJanela } from '../config/alertRules';
 import { toSentenceCaseIfAllCaps } from '../utils/textCase';
@@ -10,10 +10,12 @@ import { chaveAvisoLembrete, chaveAvisoSaldo, chaveAvisoVinculo } from './avisos
 import { numeroDoContrato, textoDoMotivoVinculo, trabalhoDoGestor, type VinculoAConferir } from './vinculosAConferirService';
 import type { RegistroFornecedorPncp } from './fornecedorAtaPncpService';
 import { prazoEfetivo } from '../utils/modeloGestao';
+import { chaveDaProrrogacao, diasAte, nivelDaPergunta, type ProrrogacaoDaAta } from './prorrogacaoAtaService';
 
 /** CADASTRO: a ata veio do PNCP sem fornecedor e precisa da indicação do coordenador (atas_fornecedor_pncp).
  *  VINCULO: vínculo automático desmentido pela fonte, com trabalho do gestor, a conferir (migration 112). */
-export type AtaActionKind = 'SALDO' | 'TAREFA' | 'LEMBRETE' | 'CADASTRO' | 'VINCULO' | 'PRAZO';
+/** PRORROGACAO: pergunta "Vai prorrogar?" da ata no 1º ano, a partir de 180 dias do fim (migration 357). */
+export type AtaActionKind = 'SALDO' | 'TAREFA' | 'LEMBRETE' | 'CADASTRO' | 'VINCULO' | 'PRAZO' | 'PRORROGACAO';
 
 export interface AtaActionItem {
   id: string;
@@ -61,6 +63,27 @@ function lembreteLabel(diasRestantes: number, atrasado: boolean): string {
   if (atrasado) return `Janela iniciada há ${Math.abs(diasRestantes)} dias`;
   if (diasRestantes === 0) return 'Janela inicia hoje';
   return `Janela em ${diasRestantes} dias`;
+}
+
+/** Item da pergunta "Vai prorrogar?": nível pelo fim da vigência (urgente a 30 dias, atenção depois de D−120). */
+export function perguntaDeProrrogacao(p: ProrrogacaoDaAta, currentDate?: Date): AtaActionItem {
+  const hoje = currentDate ?? new Date();
+  const dias = diasAte(p.fim, hoje);
+  const depois = p.resposta === 'DEPOIS' && p.respondidoEm;
+  return {
+    id: `ATA-PRORROGACAO-${p.ataKey}-${p.fim}`,
+    kind: 'PRORROGACAO',
+    severity: nivelDaPergunta(p.fim, hoje),
+    title: `Vai prorrogar a ata? A vigência termina em ${formatDateBR(p.fim)}`,
+    description: depois
+      ? `Ainda não sabia em ${formatDateBR(p.respondidoEm!.slice(0, 10))}${p.respondidoPorNome ? ` (${p.respondidoPorNome})` : ''}`
+      : diasAte(p.consultaFornecedorEm, hoje) < 0
+        ? `A consulta ao fornecedor era em ${formatDateBR(p.consultaFornecedorEm)} (D−120)`
+        : `Consulta ao fornecedor em ${formatDateBR(p.consultaFornecedorEm)} (D−120)`,
+    badgeLabel: dias === 0 ? 'vence hoje' : `vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}`,
+    diasRelevantes: dias,
+    dataAlvo: p.fim
+  };
 }
 
 function percentualDoSaldo(s: AtaItemSaldoInput): number {
@@ -155,9 +178,14 @@ export function buildAtaActionQueue(params: {
    * descrição do catálogo, que às vezes é outra coisa (Ata 3/2025 da UASG 200334: sistema contra drones no CATMAT de rádio).
    */
   nomeDoItem?: (numeroItem: string) => string | undefined;
+  /**
+   * Situação da pergunta "Vai prorrogar?" das atas (migration 357). Com ela, a pergunta entra no lugar do lembrete de
+   * planejamento da prorrogação (180d); sem ela (leitura não chegou), os lembretes ficam como antes.
+   */
+  prorrogacaoDasAtas?: ReadonlyMap<string, ProrrogacaoDaAta>;
   currentDate?: Date;
 }): AtaActionQueue {
-  const { arp, saldos = [], plan = null, avisosResolvidos = new Set<string>(), fornecedorPncp = null, itensNoBanco = 0, vinculosAConferir = [], nomeDoItem, currentDate } = params;
+  const { arp, saldos = [], plan = null, avisosResolvidos = new Set<string>(), fornecedorPncp = null, itensNoBanco = 0, vinculosAConferir = [], nomeDoItem, prorrogacaoDasAtas, currentDate } = params;
   const items: AtaActionItem[] = [];
   const dispensados: AtaActionItem[] = [];
 
@@ -233,11 +261,15 @@ export function buildAtaActionQueue(params: {
     }
   }
 
+  // 2b. Pergunta "Vai prorrogar?" (migration 357): sem Resolvido; some ao responder.
+  const prorrogacao = prorrogacaoDasAtas?.get(chaveDaProrrogacao(arp.numeroAtaRegistroPreco, arp.codigoUnidadeGerenciadora));
+  if (prorrogacao?.estado === 'PERGUNTAR') items.push(perguntaDeProrrogacao(prorrogacao, currentDate));
+
   // 3. Lembretes de planejamento (prorrogação 180d / exaustão 90d)
   const fim = parseDateBRT(arp.dataVigenciaFinal);
   const vigenciaEncerrada = Boolean(fim && fim.getTime() < new Date(currentDate ?? new Date()).setHours(0, 0, 0, 0));
   if (!vigenciaEncerrada) {
-    for (const p of buildCentralPrazosItems({ arps: [arp], currentDate })) {
+    for (const p of buildCentralPrazosItems({ arps: [arp], currentDate, prorrogacaoDasAtas })) {
       if (p.tipoItem !== 'GATILHO_OPERACIONAL') continue;
       const atrasado = p.estadoTemporal === 'ATRASADO';
       if (!isLembreteNaJanela({ diasRestantes: p.diasRestantes, atrasado, isAta: true })) continue;

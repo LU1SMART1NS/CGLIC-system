@@ -10,6 +10,7 @@
  */
 
 import { formatContractNumber } from '../utils/contractNumber';
+import { ESTADOS_SEM_AVISO_DE_FIM, type EstadoProrrogacaoAta } from './prorrogacaoAtaService';
 import { toSentenceCaseIfAllCaps } from '../utils/textCase';
 import type {
   CentralPrazosItem,
@@ -87,6 +88,12 @@ export interface BuildCentralPrazosOptions {
     fornecedorNome?: string;
   }>;
   currentDate?: Date;
+  /**
+   * Situação da pergunta "Vai prorrogar?" por ata ("NÚMERO-UASG", migration 357). Quando vem, a pergunta substitui o
+   * lembrete de planejamento da prorrogação (180d), que sai de todas as atas; o aviso de fim da vigência (90d) só
+   * aparece quando a ata não vai ser prorrogada (já prorrogada, resposta Não, módulo dispensado, outro órgão).
+   */
+  prorrogacaoDasAtas?: ReadonlyMap<string, { estado: EstadoProrrogacaoAta }>;
 }
 
 /**
@@ -107,6 +114,7 @@ export function buildCentralPrazosItems(
   let arpItems: BuildCentralPrazosOptions['arpItems'] = [];
   let currentDate: Date | undefined;
   let contratosExecutados: ReadonlySet<string> = new Set<string>();
+  let prorrogacaoDasAtas: BuildCentralPrazosOptions['prorrogacaoDasAtas'];
 
   if (Array.isArray(contractsOrOptions)) {
     contracts = contractsOrOptions;
@@ -122,6 +130,7 @@ export function buildCentralPrazosItems(
     arpItems = contractsOrOptions.arpItems || [];
     currentDate = contractsOrOptions.currentDate;
     contratosExecutados = contractsOrOptions.contratosExecutados ?? contratosExecutados;
+    prorrogacaoDasAtas = contractsOrOptions.prorrogacaoDasAtas;
   }
 
   const items: CentralPrazosItem[] = [];
@@ -349,7 +358,8 @@ export function buildCentralPrazosItems(
     // A) Gatilho 180d: Marco Operacional de Planejamento de Prorrogação da Ata
     // REGRA CARDINAL: Se a Ata já estiver vencida (diasAteVencimentoAta < 0),
     // NÃO gerar gatilho prospectivo de "Planejar prorrogação".
-    if (!isAtaVencida) {
+    const estadoProrrogacao = prorrogacaoDasAtas?.get(arpKey)?.estado;
+    if (!isAtaVencida && !prorrogacaoDasAtas) {
       const calc180 = calculateDeadline({
         dataBase: arp.dataVigenciaFinal,
         fonteDataBase: arp.linkAtaPNCP ? 'PNCP' : 'Compras.gov.br',
@@ -399,8 +409,9 @@ export function buildCentralPrazosItems(
       }
     }
 
-    // B) Gatilho 90d: Alerta de Exaustão de Vigência da ARP (Preservado da arquitetura existente)
-    const calc90 = calculateDeadline({
+    // B) Gatilho 90d: Alerta de Exaustão de Vigência da ARP (Preservado da arquitetura existente). Com a pergunta
+    // de prorrogação (migration 357), some enquanto a ata vai ser prorrogada ou a pergunta está aberta.
+    const calc90 = estadoProrrogacao && ESTADOS_SEM_AVISO_DE_FIM.has(estadoProrrogacao) ? null : calculateDeadline({
       dataBase: arp.dataVigenciaFinal,
       fonteDataBase: arp.linkAtaPNCP ? 'PNCP' : 'Compras.gov.br',
       regra: REGRAS_OPERACIONAIS_PADRAO.ARP_VIGENCIA_90D,
