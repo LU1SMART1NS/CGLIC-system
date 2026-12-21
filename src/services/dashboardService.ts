@@ -53,7 +53,9 @@ import { buildContractValueEvolutionModel } from './contractValueEvolutionServic
 import { evaluateContractReajusteRadar } from './contractReajusteRadarService';
 import { calculateFinancialBalances } from './financialExecutionService';
 import { buildCentralPrazosItems, calculateCentralPrazosKPIs } from './centralPrazosService';
-import { parseDateBRT, differenceInDays, differenceInBusinessDays, getArpVigenciaStatus } from './temporalEngineService';
+import { chaveDaProrrogacao, fetchProrrogacaoDasAtas, mapaDaProrrogacao, type ProrrogacaoDaAta } from './prorrogacaoAtaService';
+import { perguntaDeProrrogacao } from './ataActionQueueService';
+import { formatDateBR, parseDateBRT, differenceInDays, differenceInBusinessDays, getArpVigenciaStatus } from './temporalEngineService';
 import { classifyPrazo } from '../components/carteira/carteiraPrazo';
 import { buildContractEventsFromOfficialData } from './contractEventService';
 import { fetchContratosParaTela } from './contratosOficiaisService';
@@ -361,6 +363,11 @@ export function calculateAttentionSummary(params: {
   registradoAcimaDecididos?: ReadonlySet<string>;
   /** Contratos com escopo cumprido confirmado (migration 314): sem lembretes de prorrogação e término. */
   contratosExecutados?: ReadonlySet<string>;
+  /**
+   * Pergunta "Vai prorrogar?" das atas ("NÚMERO-UASG", migration 357): um aviso por pregão com a pergunta aberta, no
+   * lugar do lembrete de planejamento da prorrogação (180d). Sem ela (leitura falhou), os lembretes ficam como antes.
+   */
+  prorrogacaoDasAtas?: ReadonlyMap<string, ProrrogacaoDaAta>;
   currentDate?: Date;
 }): ManagementDashboardAttentionSummary {
   const {
@@ -380,6 +387,7 @@ export function calculateAttentionSummary(params: {
     empenhadoAcima = [],
     reajustesAtas = [],
     contratosExecutados,
+    prorrogacaoDasAtas,
     currentDate
   } = params;
 
@@ -415,6 +423,7 @@ export function calculateAttentionSummary(params: {
     managers,
     plans,
     contratosExecutados,
+    prorrogacaoDasAtas,
     currentDate
   });
   const prazosKpis = calculateCentralPrazosKPIs(prazosItems);
@@ -730,6 +739,39 @@ export function calculateAttentionSummary(params: {
       dataAlvo: pItem.dataAlvo,
       badgeLabel: atrasado ? `Janela iniciada há ${Math.abs(dias)} dias` : dias === 0 ? 'Janela inicia hoje' : `Janela em ${dias} dias`
     });
+  }
+
+  // 1.3 Pergunta "Vai prorrogar?" (migration 357): um aviso por pregão, na ata que vence primeiro; a janela da Ata 360
+  // responde as atas do pregão juntas. Sem Resolvido: some ao responder.
+  if (prorrogacaoDasAtas) {
+    const porPregao = new Map<string, ProrrogacaoDaAta[]>();
+    for (const a of arps) {
+      const p = prorrogacaoDasAtas.get(chaveDaProrrogacao(a.numeroAtaRegistroPreco, a.codigoUnidadeGerenciadora));
+      if (p?.estado !== 'PERGUNTAR') continue;
+      const grupo = `${p.codigoUasg}|${p.compra || p.ataKey}`;
+      porPregao.set(grupo, [...(porPregao.get(grupo) ?? []), p]);
+    }
+    for (const grupo of porPregao.values()) {
+      const atas = [...grupo].sort((x, y) => x.fim.localeCompare(y.fim) || x.numeroAta.localeCompare(y.numeroAta));
+      const p = atas[0];
+      const pergunta = perguntaDeProrrogacao(p, currentDate);
+      items.push({
+        id: `ATT-PRORROGACAO-${p.codigoUasg}-${p.compra || p.ataKey}-${p.fim}`,
+        category: 'PRORROGACAO',
+        severity: pergunta.severity,
+        title: atas.length > 1 ? `Vai prorrogar as ${atas.length} atas do pregão ${p.compra}?` : `Vai prorrogar a ata ${p.numeroAta}?`,
+        description:
+          atas.length > 1
+            ? `Atas ${atas.map((a) => a.numeroAta).join(', ')} — a primeira vence em ${formatDateBR(p.fim)}`
+            : `Ata ${p.numeroAta} — a vigência termina em ${formatDateBR(p.fim)}`,
+        arpKey: `${p.numeroAta}-${p.codigoUasg}`,
+        numeroAta: p.numeroAta,
+        numeroContrato: `ARP ${p.numeroAta}`,
+        diasRelevantes: pergunta.diasRelevantes,
+        dataAlvo: p.fim,
+        badgeLabel: pergunta.badgeLabel
+      });
+    }
   }
 
   // 2. Pagamentos com Atenção
@@ -1529,6 +1571,8 @@ export function buildManagementDashboardReadModel(params: {
   registradoAcimaDecididos?: ReadonlySet<string>;
   /** Contratos com escopo cumprido confirmado (migration 314). */
   contratosExecutados?: ReadonlySet<string>;
+  /** Pergunta "Vai prorrogar?" das atas (migration 357). */
+  prorrogacaoDasAtas?: ReadonlyMap<string, ProrrogacaoDaAta>;
   syncInfo?: SyncMetadata;
   currentDate?: Date;
   filters?: ManagementDashboardFilters;
@@ -1794,6 +1838,7 @@ export function buildManagementDashboardReadModel(params: {
     atasComProrrogacaoSoSaldo: params.atasComProrrogacaoSoSaldo,
     registradoAcimaDecididos: params.registradoAcimaDecididos,
     contratosExecutados: params.contratosExecutados,
+    prorrogacaoDasAtas: params.prorrogacaoDasAtas,
     currentDate
   });
   const financial = calculateFinancialSummary(filteredEmpenhos);
@@ -1889,7 +1934,8 @@ export async function fetchManagementDashboardData(
     reajustesAtas,
     atasComProrrogacaoSoSaldo,
     registradoAcimaDecididos,
-    contratosExecutados
+    contratosExecutados,
+    prorrogacaoDasAtas
   ] = await Promise.all([
     contratosLidos,
     ler('arps', 'atas (ARPs)', () => (cache ? cache.atas(cleanUasg) : fetchArpsFromDb(cleanUasg)), { arps: [], syncInfo: { isCachedInDb: false } }),
@@ -1909,7 +1955,9 @@ export async function fetchManagementDashboardData(
     lerSemUasg('reajusteAtas', 'reajuste das atas', fetchResumoReajusteAtas, [] as ResumoReajusteAta[]),
     lerSemUasg('termosProrrogacao', 'termos de prorrogação das atas', fetchAtasComProrrogacaoSoSaldo, new Set<string>()),
     lerSemUasg('decisoesRegistradoAcima', 'decisões do registrado acima do homologado', () => fetchDecisoesRegistradoAcima().then((l) => new Set(l.map((d) => d.chave))), new Set<string>()),
-    lerSemUasg('contratosExecutados', 'contratos com escopo cumprido', fetchContratosExecutados, new Set<string>())
+    lerSemUasg('contratosExecutados', 'contratos com escopo cumprido', fetchContratosExecutados, new Set<string>()),
+    // Sem a leitura (falha), fica undefined: os lembretes de prorrogação voltam como antes, em vez de sumirem calados.
+    lerSemUasg('prorrogacaoAtas', 'pergunta de prorrogação das atas', () => fetchProrrogacaoDasAtas().then(mapaDaProrrogacao), undefined as ReadonlyMap<string, ProrrogacaoDaAta> | undefined)
   ]);
   // Marca nos saldos os itens que já têm unidade alocada (pendência de contratado sem unidade, migration 103).
   const arpItemsSaldoComAlocacao = arpItemsSaldo.map((r: any) => ({ ...r, tem_alocacao: itensComAlocacao.has(r.item_key) }));
@@ -1936,6 +1984,7 @@ export async function fetchManagementDashboardData(
     atasComProrrogacaoSoSaldo,
     registradoAcimaDecididos,
     contratosExecutados,
+    prorrogacaoDasAtas,
     filters,
     syncInfo: arpsRes.syncInfo,
     currentDate

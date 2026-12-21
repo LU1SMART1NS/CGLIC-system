@@ -82,6 +82,7 @@ const MOTIVO_POR_CATEGORIA: Record<DashboardAttentionCategory, MotivoInfo> = {
   TAREFA_ATRASADA: { label: 'Tarefa atrasada', color: 'var(--color-danger-text-strong)', bg: 'var(--color-danger-bg)' },
   TAREFA_PROXIMA: { label: 'Tarefa próxima', color: 'var(--color-warning-text)', bg: 'var(--color-warning-bg)' },
   COBRAR_RESPOSTA: { label: 'Cobrar resposta', color: 'var(--color-danger-text)', bg: 'var(--color-danger-bg)' },
+  PRORROGACAO: { label: 'Vai prorrogar?', color: 'var(--color-info-text)', bg: 'var(--color-info-bg)', referenciaLegal: 'Lei 14.133, art. 84' },
   LEMBRETE: { label: 'Planejamento da vigência', color: '#475569', bg: '#f1f5f9' }
 };
 
@@ -213,6 +214,8 @@ function acaoDoItem(item: DashboardAttentionItem & { uasg?: string }): AcaoInfo 
         label: item.motivoDetalhe?.chave === 'percentual-a-informar' ? 'Informar percentual' : item.motivoDetalhe?.chave === 'termo-a-informar' ? 'Informar termo' : 'Ver reajuste',
         targetUrl: item.targetUrl || ataItemUrl(item)
       };
+    case 'PRORROGACAO':
+      return { label: 'Responder', targetUrl: ataItemUrl(item) };
     case 'FORNECEDOR_PNCP':
       return { label: item.badgeLabel === 'conferir itens' ? 'Conferir Fornecedor' : 'Indicar Fornecedor', targetUrl: item.targetUrl || ataItemUrl(item) };
     case 'PRAZO_ENTREGA':

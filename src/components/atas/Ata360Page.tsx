@@ -48,6 +48,10 @@ import { ROTULO_REAJUSTE_ATAS, useReajusteDaAta } from '../../hooks/useReajusteA
 import { TrendingUp } from 'lucide-react';
 import { usePrazoDaAta } from '../../hooks/useAtaPrazoEntrega';
 import { PrazoDaAtaModal } from './PrazoDaAtaModal';
+import { PerguntaProrrogacaoModal } from './prorrogacao/PerguntaProrrogacaoModal';
+import { useProrrogacaoAtas } from '../../hooks/useProrrogacaoAtas';
+import { atasDoPregaoComPergunta, chaveDaProrrogacao, textoDaResposta } from '../../services/prorrogacaoAtaService';
+import { NoticeBar } from '../../design-system/components/NoticeBar';
 import { ImportarRelatorioContratosModal } from './ImportarRelatorioContratosModal';
 import { PrazoNoCartaoDaAta, itemDoPrazoDaAta } from './prazoDaAtaPartes';
 
@@ -171,6 +175,37 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
   const unlinkMutation = useUnlinkContractFromItem();
   const toast = useToast();
   const confirm = useConfirmDialog();
+  // Pergunta "Vai prorrogar?" (migration 357): o gestor da ata ou o coordenador respondem; as atas do mesmo pregão
+  // que o gestor também gere vêm juntas na janela.
+  const prorrogacao = useProrrogacaoAtas();
+  const [perguntaAberta, setPerguntaAberta] = React.useState(false);
+  const prorrogacaoDaAta = arp ? prorrogacao.porChave.get(chaveDaProrrogacao(arp.numeroAtaRegistroPreco, arp.codigoUnidadeGerenciadora)) : undefined;
+  const podeResponderProrrogacao = podeConfirmarPrazo;
+  const grupoDaPergunta = React.useMemo(() => {
+    if (!prorrogacaoDaAta) return [];
+    const doPregao = atasDoPregaoComPergunta(prorrogacao.lista, prorrogacaoDaAta);
+    return role === 'admin' ? doPregao : doPregao.filter((p) => p.ataKey === prorrogacaoDaAta.ataKey || assignedAtaKeys?.includes(p.ataKey));
+  }, [prorrogacao.lista, prorrogacaoDaAta, role, assignedAtaKeys]);
+  const respostaDaProrrogacao = prorrogacaoDaAta ? textoDaResposta(prorrogacaoDaAta) : null;
+  const desfazerProrrogacao = async () => {
+    if (!prorrogacaoDaAta) return;
+    const ok = await confirm({
+      title: 'Desfazer a resposta?',
+      message:
+        prorrogacaoDaAta.estado === 'SIM'
+          ? 'O módulo Prorrogação e reajuste sai do plano desta ata (só se nenhuma tarefa dele foi mexida) e a pergunta volta.'
+          : 'A pergunta "Vai prorrogar?" volta para esta ata.',
+      confirmLabel: 'Desfazer'
+    });
+    if (!ok) return;
+    prorrogacao.desfazer.mutate(
+      { ataKey: prorrogacaoDaAta.ataKey },
+      {
+        onSuccess: () => toast.success('Resposta desfeita: a pergunta voltou.'),
+        onError: (err) => toast.error(`Não foi possível desfazer: ${(err.message || '').replace(/^INVALID_PAYLOAD:\s*/, '')}`)
+      }
+    );
+  };
   const [unlinkingId, setUnlinkingId] = React.useState<string | null>(null);
 
   const podeIndicarFornecedor = fornecedorPncp.podeIndicar && Boolean(registroFornecedor);
@@ -372,7 +407,23 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
               onIndicarFornecedor={abrirIndicar}
               onDesfazerIndicacao={desfazerIndicacao}
               onConfirmarPrazo={podeConfirmarPrazo ? () => setPrazoAberto(true) : undefined}
+              onResponderProrrogacao={podeResponderProrrogacao && grupoDaPergunta.length > 0 ? () => setPerguntaAberta(true) : undefined}
             />
+            {respostaDaProrrogacao && (
+              <div style={{ marginTop: '0.75rem' }}>
+                <NoticeBar
+                  tone={prorrogacaoDaAta?.estado === 'NAO' ? 'warning' : 'info'}
+                  testId="resposta-prorrogacao"
+                  action={
+                    podeResponderProrrogacao ? (
+                      <ActionButton action="desfazer" size="sm" onClick={() => void desfazerProrrogacao()} isLoading={prorrogacao.desfazer.isPending} data-testid="desfazer-resposta-prorrogacao" />
+                    ) : undefined
+                  }
+                >
+                  {respostaDaProrrogacao}
+                </NoticeBar>
+              </div>
+            )}
           </InstrumentSection>
         )}
 
@@ -480,6 +531,10 @@ export const Ata360Page: React.FC<Ata360PageProps> = ({ ataKeyOverride, uasg: ua
           itens={itens.map((i) => ({ numero: i.numeroItem, descricao: i.descricaoItem }))}
           onClose={() => setPrazoAberto(false)}
         />
+      )}
+
+      {perguntaAberta && grupoDaPergunta.length > 0 && (
+        <PerguntaProrrogacaoModal grupo={grupoDaPergunta} objeto={arp?.objeto} onClose={() => setPerguntaAberta(false)} />
       )}
 
       {importandoRelatorio && arp && (
