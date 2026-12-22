@@ -2,18 +2,18 @@ import React, { useMemo, useState } from 'react';
 import { Modal } from '../../design-system/components/Modal';
 import { AppButton } from '../../design-system/components/AppButton';
 import { ActionButton } from '../../design-system/components/ActionButton';
-import { AppInput, AppSelect } from '../../design-system/components/FormFields';
+import { AppInput } from '../../design-system/components/FormFields';
 import { NoticeBar } from '../../design-system/components/NoticeBar';
 import { useToast } from '../../design-system/components/Toast';
 import { useInformarBeneficiario } from '../../hooks/useEmendas';
 import { documentoSeiDaEtapaValido, identificacaoDoPedido, linhasAtivas } from '../../utils/emendasPedidos';
-import { daUfDoParlamentar } from '../../utils/emendasBeneficiarios';
 import { travaDoBeneficiario } from '../../utils/emendasConferenciaOficio';
 import { formatNumber } from '../../utils/format';
 import { nomeDoPedido } from '../../utils/emendasNomeDoPedido';
-import { rotuloBeneficiario, type BeneficiarioEmenda, type ItemCaep, type PedidoEmenda } from '../../services/emendasService';
+import { type BeneficiarioEmenda, type ItemCaep, type PedidoEmenda } from '../../services/emendasService';
 import type { EntregaDaLinha } from '../../services/fiscalizacaoService';
 import { LinhaDoPedido } from './emendasPartes';
+import { EscolherOrgaoQueRecebe } from './EscolherOrgaoQueRecebe';
 
 const caixa: React.CSSProperties = { display: 'flex', gap: '0.75rem', alignItems: 'flex-start', fontSize: '0.85rem', padding: '0.6rem 0.75rem', border: '1px solid var(--border)', borderRadius: 6 };
 const sub: React.CSSProperties = { display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)' };
@@ -41,14 +41,7 @@ export const InformarBeneficiarioModal: React.FC<{
   const [sei, setSei] = useState(pedido.oficioValorDocumentoSei ?? pedido.oficioDocumentoSei ?? '');
   const [todasUfs, setTodasUfs] = useState(false);
   const [tentou, setTentou] = useState(false);
-  const doPedido = useMemo(() => new Set(linhasAtivas(pedido).map((l) => l.beneficiarioId).filter(Boolean)), [pedido]);
-  const opcoes = useMemo(
-    () =>
-      beneficiariosLista
-        .filter((b) => b.ativo && (todasUfs || daUfDoParlamentar(b, ufDoAutor)))
-        .sort((a, b) => Number(doPedido.has(b.id)) - Number(doPedido.has(a.id)) || rotuloBeneficiario(a).localeCompare(rotuloBeneficiario(b), 'pt-BR')),
-    [beneficiariosLista, todasUfs, ufDoAutor, doPedido]
-  );
+  const doPedido = useMemo(() => new Set(linhasAtivas(pedido).map((l) => l.beneficiarioId).filter((id): id is string => Boolean(id))), [pedido]);
   const nomeDe = (id: string) => {
     const b = beneficiariosLista.find((x) => x.id === id);
     return b ? b.sigla || b.nome : '';
@@ -128,21 +121,22 @@ export const InformarBeneficiarioModal: React.FC<{
                 {!trava.trava && escolhas[l.id] && trava.ordemEnviada && <span style={alerta}>a Ordem de Fornecimento já saiu sem o órgão: envie o endereço ao fornecedor</span>}
               </span>
               <span style={{ width: '45%' }}>
-                <AppSelect label="Órgão que recebe" value={escolhas[l.id] ?? ''} onChange={(e) => escolher(l.id, e.target.value)} disabled={Boolean(trava.trava)}>
-                  <option value="">Escolha…</option>
-                  {opcoes.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {rotuloBeneficiario(b)}
-                    </option>
-                  ))}
-                </AppSelect>
+                <EscolherOrgaoQueRecebe
+                  label="Órgão que recebe"
+                  valor={escolhas[l.id] || null}
+                  lista={beneficiariosLista}
+                  doPedido={doPedido}
+                  ufDoAutor={ufDoAutor}
+                  todasUfs={todasUfs}
+                  onTodasUfs={setTodasUfs}
+                  onEscolher={(id) => escolher(l.id, id)}
+                  disabled={Boolean(trava.trava)}
+                  testId={`emendas-informar-orgao-${l.id}`}
+                />
               </span>
             </div>
           );
         })}
-        <label style={{ fontSize: '0.82rem', display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-          <input type="checkbox" checked={todasUfs} onChange={(e) => setTodasUfs(e.target.checked)} /> Mostrar órgãos de todas as UFs (hoje só {ufDoAutor ?? '—'})
-        </label>
         {tentou && pendencias.length > 0 && <NoticeBar tone="warning">Falta: {pendencias.join('; ')}.</NoticeBar>}
       </form>
     </Modal>

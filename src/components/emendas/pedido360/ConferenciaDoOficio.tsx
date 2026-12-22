@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AppButton } from '../../../design-system/components/AppButton';
 import { ActionButton } from '../../../design-system/components/ActionButton';
 import { AppDateInput, AppInput, AppSelect, AppTextarea } from '../../../design-system/components/FormFields';
+import { CampoComPesquisa, type OpcaoDePesquisa } from '../../../design-system/components/CampoComPesquisa';
 import { useToast } from '../../../design-system/components/Toast';
 import { hojeEmBrasilia, useAutoresEmendas, useConferirOficio, useEmendasSiop, usePedidoEmDiaNaTela, useRegistrarOficioRetificador } from '../../../hooks/useEmendas';
 import { formatCurrency, formatNumber } from '../../../utils/format';
@@ -40,14 +41,16 @@ import {
   valorDosItens,
   type LinhaConferida
 } from '../../../utils/emendasConferenciaOficio';
-import { curto, dataBR, diasEntre, passouDoCorte } from '../../../utils/emendasKits';
+import { buscarItensCaep, curto, dataBR, diasEntre, passouDoCorte } from '../../../utils/emendasKits';
 import { podeReservar, reajusteDoItem } from '../../../utils/emendasReajuste';
-import { daUfDoParlamentar } from '../../../utils/emendasBeneficiarios';
 import { lerValorBR, mascaraValorBR } from '../../../utils/mascaras';
-import { rotuloBeneficiario, type AutorEmenda, type BeneficiarioEmenda, type ItemCaep, type NotaDaLinha, type PedidoEmenda } from '../../../services/emendasService';
+import { type AutorEmenda, type BeneficiarioEmenda, type ItemCaep, type NotaDaLinha, type PedidoEmenda } from '../../../services/emendasService';
 import type { PrecoDoItem } from '../../../services/emendasQuadroService';
 import type { EntregaDaLinha } from '../../../services/fiscalizacaoService';
 import { BeneficiarioDaLinha } from '../emendasPartes';
+import { EscolherOrgaoQueRecebe } from '../EscolherOrgaoQueRecebe';
+
+const nomeCurtoDoItem = (i: ItemCaep): string => i.nomeCurto?.trim() || curto(i.descricao, 48);
 
 interface Props {
   pedido: PedidoEmenda;
@@ -202,7 +205,7 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
   const nomeDoItem = (l: Pick<LinhaConferida, 'tipo' | 'itemKey' | 'kitNome'>): string => {
     if (l.tipo === 'KIT') return `${l.kitNome ?? 'kit'} (kit)`;
     const i = l.itemKey ? itens.get(l.itemKey) : undefined;
-    return i?.nomeCurto?.trim() || curto(i?.descricao ?? l.itemKey ?? '', 48);
+    return i ? nomeCurtoDoItem(i) : curto(l.itemKey ?? '', 48);
   };
   const siglaDe = (id: string | null) => {
     const b = id ? beneficiarios.get(id) : undefined;
@@ -319,22 +322,20 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
         )
         .sort(
           (a, b) =>
+            nomeCurtoDoItem(a).localeCompare(nomeCurtoDoItem(b), 'pt-BR') ||
             a.numeroAta.localeCompare(b.numeroAta) ||
-            a.numeroItem.localeCompare(b.numeroItem, 'pt-BR', {
-              numeric: true
-            })
+            a.numeroItem.localeCompare(b.numeroItem, 'pt-BR', { numeric: true })
         ),
     [itensLista, hoje, livre, precos]
   );
-  const beneficiariosParaAcrescentar = useMemo(() => {
-    const doPedido = new Set(linhas.map((l) => l.beneficiarioId).filter(Boolean));
-    return (
-      beneficiariosLista
-        .filter((b) => b.ativo && (todasUfs || daUfDoParlamentar(b, ufDoAutor)))
-        // Os órgãos que já estão no pedido vêm primeiro.
-        .sort((a, b) => Number(doPedido.has(b.id)) - Number(doPedido.has(a.id)) || rotuloBeneficiario(a).localeCompare(rotuloBeneficiario(b), 'pt-BR'))
-    );
-  }, [beneficiariosLista, linhas, todasUfs, ufDoAutor]);
+  const opcaoDoItem = (i: ItemCaep): OpcaoDePesquisa => ({
+    id: i.itemKey,
+    titulo: nomeCurtoDoItem(i),
+    detalhe: `ata ${i.numeroAta} · item ${i.numeroItem}`,
+    valor: formatCurrency(precoParaEmenda(i.itemKey, itens, precos).valor),
+    valorDetalhe: `${formatNumber(livre(i.itemKey))} livres`
+  });
+  const orgaosDoPedido = useMemo(() => new Set(linhas.map((l) => l.beneficiarioId).filter((id): id is string => Boolean(id))), [linhas]);
   const acrescentar = () => {
     const i = itens.get(novoItem);
     const q = Number(novaQuantidade.replace(/\D/g, ''));
@@ -641,12 +642,13 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
                               <BeneficiarioDoRetificador
                                 linha={l}
                                 beneficiarios={beneficiarios}
-                                opcoes={beneficiariosParaAcrescentar}
+                                lista={beneficiariosLista}
+                                doPedido={orgaosDoPedido}
                                 trava={travaDoBeneficiario(l.id ? entregas?.get(l.id) : undefined)}
                                 siglaDe={siglaDe}
                                 ufDoAutor={ufDoAutor}
                                 todasUfs={todasUfs}
-                                onTodasUfs={() => setTodasUfs(true)}
+                                onTodasUfs={setTodasUfs}
                                 onEscolher={(id) => mudar(l.chave, (x) => ({ ...x, beneficiarioId: id }))}
                               />
                             ) : (
@@ -731,27 +733,26 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
           <div className="conferencia-oficio__acrescentar" data-testid="conferencia-acrescentar">
             <strong>Acrescentar item pedido no ofício</strong>
             <div className="conferencia-oficio__grade">
-              <AppSelect label="Item da ata *" value={novoItem} onChange={(e) => setNovoItem(e.target.value)} data-testid="conferencia-novo-item">
-                <option value="">Escolha…</option>
-                {itensParaAcrescentar.map((i) => (
-                  <option key={i.itemKey} value={i.itemKey}>
-                    {nomeDoItem({
-                      tipo: 'ITEM',
-                      itemKey: i.itemKey,
-                      kitNome: null
-                    })}{' '}
-                    · ata {i.numeroAta} · {formatCurrency(precoParaEmenda(i.itemKey, itens, precos).valor)} · {formatNumber(livre(i.itemKey))} livres
-                  </option>
-                ))}
-              </AppSelect>
-              <AppSelect label="Órgão que recebe *" value={novoBeneficiario} onChange={(e) => setNovoBeneficiario(e.target.value)} data-testid="conferencia-novo-beneficiario">
-                <option value="">Escolha…</option>
-                {beneficiariosParaAcrescentar.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {rotuloBeneficiario(b)}
-                  </option>
-                ))}
-              </AppSelect>
+              <CampoComPesquisa
+                label="Item da ata *"
+                escolhida={itens.get(novoItem) ? opcaoDoItem(itens.get(novoItem) as ItemCaep) : null}
+                pesquisar={(texto) => buscarItensCaep(itensParaAcrescentar, texto).map(opcaoDoItem)}
+                onEscolher={setNovoItem}
+                placeholderDaPesquisa="Buscar item, ata ou descrição"
+                semResultado="Nenhum item com saldo livre encontrado."
+                testId="conferencia-novo-item"
+              />
+              <EscolherOrgaoQueRecebe
+                label="Órgão que recebe *"
+                valor={novoBeneficiario || null}
+                lista={beneficiariosLista}
+                doPedido={orgaosDoPedido}
+                ufDoAutor={ufDoAutor}
+                todasUfs={todasUfs}
+                onTodasUfs={setTodasUfs}
+                onEscolher={setNovoBeneficiario}
+                testId="conferencia-novo-beneficiario"
+              />
               <AppInput
                 label="Quantidade *"
                 inputMode="numeric"
@@ -760,11 +761,6 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
                 data-testid="conferencia-nova-qtd"
               />
             </div>
-            {ufDoAutor && (
-              <label className="conferencia-oficio__check">
-                <input type="checkbox" checked={todasUfs} onChange={(e) => setTodasUfs(e.target.checked)} /> Mostrar órgãos de todas as UFs (hoje só {ufDoAutor})
-              </label>
-            )}
             {erroNovo && (
               <div className="conferencia-oficio__aviso conferencia-oficio__aviso--erro" role="alert">
                 {erroNovo}
@@ -1185,40 +1181,36 @@ const PrecoDaLinha: React.FC<{
 const BeneficiarioDoRetificador: React.FC<{
   linha: LinhaConferida;
   beneficiarios: Map<string, BeneficiarioEmenda>;
-  opcoes: BeneficiarioEmenda[];
+  lista: BeneficiarioEmenda[];
+  doPedido: Set<string>;
   trava: TravaDoBeneficiario;
   siglaDe: (id: string | null) => string;
   ufDoAutor: string | null;
   todasUfs: boolean;
-  onTodasUfs: () => void;
+  onTodasUfs: (v: boolean) => void;
   onEscolher: (id: string | null) => void;
-}> = ({ linha, beneficiarios, opcoes, trava, siglaDe, ufDoAutor, todasUfs, onTodasUfs, onEscolher }) => {
+}> = ({ linha, beneficiarios, lista, doPedido, trava, siglaDe, ufDoAutor, todasUfs, onTodasUfs, onEscolher }) => {
   const [escolhendo, setEscolhendo] = useState(false);
   const antes = linha.beneficiarioOriginal ?? null;
   const trocou = trocouBeneficiario(linha);
   if ((!linha.beneficiarioId || escolhendo) && !trava.trava) {
     return (
       <span className="conferencia-oficio__informar" data-testid={`retificador-beneficiario-${linha.chave}`}>
-        <AppSelect
+        <EscolherOrgaoQueRecebe
           label={antes ? 'Trocar para' : 'Órgão que recebe *'}
-          value={escolhendo ? '' : (linha.beneficiarioId ?? '')}
-          onChange={(e) => {
-            if (e.target.value === '__todas') return onTodasUfs();
-            if (!e.target.value) return;
-            onEscolher(e.target.value);
+          valor={escolhendo ? null : linha.beneficiarioId}
+          lista={lista}
+          doPedido={doPedido}
+          menos={antes}
+          ufDoAutor={ufDoAutor}
+          todasUfs={todasUfs}
+          onTodasUfs={onTodasUfs}
+          onEscolher={(id) => {
+            onEscolher(id);
             setEscolhendo(false);
           }}
-        >
-          <option value="">Escolha…</option>
-          {opcoes
-            .filter((b) => b.id !== antes)
-            .map((b) => (
-              <option key={b.id} value={b.id}>
-                {rotuloBeneficiario(b)}
-              </option>
-            ))}
-          {!todasUfs && <option value="__todas">— mostrar órgãos de todas as UFs (hoje só {ufDoAutor}) —</option>}
-        </AppSelect>
+          testId={`retificador-orgao-${linha.chave}`}
+        />
         {escolhendo && (
           <ActionButton action="cancelar" size="xs" onClick={() => setEscolhendo(false)} />
         )}

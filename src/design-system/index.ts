@@ -31,6 +31,7 @@ export * from './components/AppButton';
 export * from './components/PageHeader';
 export * from './components/PageContainer';
 export * from './components/AnchoredPanel';
+export * from './components/CampoComPesquisa';
 export * from './components/IconButton';
 export * from './components/ActionButton';
 export * from './actions';
