@@ -89,6 +89,8 @@ interface BlocosProps {
   resolvidos?: { has: (chave: string) => boolean };
   /** Entregas da Fiscalização por item do pedido: a etapa da entrega na coluna Situação. */
   entregas?: Map<string, EntregaDaLinha[]>;
+  /** Pedido empenhado: o item "a informar" ganha "Informar" (o órgão que já estava no ofício). */
+  onInformarBeneficiario?: () => void;
 }
 
 const VARIANTE_CONFERENCIA: Record<EtiquetaConferencia['tom'], StatusBadgeVariant> = { ok: 'success', mais: 'danger', menos: 'warning', cinza: 'neutral' };
@@ -116,7 +118,7 @@ function pendenciasDoGrupo(p: PedidoEmenda, g: GrupoDeLinhas, notas: Map<string,
  * valor e pendências; dentro, as solicitações de empenho da ata (uma por rodada, com as linhas que cada uma cobre) e
  * as linhas com a situação de cada uma. O bloco nasce aberto só com pendência ou com o item de onde o gestor veio.
  */
-export const LinhasPorAta: React.FC<BlocosProps> = ({ p, itens, beneficiarios, notas, precos, podeGerir, podeVerContratos, hoje, itemDeOrigem, onAcao, conferencia, resolvidos, entregas }) => {
+export const LinhasPorAta: React.FC<BlocosProps> = ({ p, itens, beneficiarios, notas, precos, podeGerir, podeVerContratos, hoje, itemDeOrigem, onAcao, conferencia, resolvidos, entregas, onInformarBeneficiario }) => {
   const grupos = linhasPorAta(p, itens);
   const temItem = (l: LinhaPedido) => Boolean(itemDeOrigem) && itensDaLinha(l).some((x) => x.itemKey === itemDeOrigem);
   const depoisDaSolicitacao = ORDEM_ETAPA[p.etapa] >= ORDEM_ETAPA.SOLICITADO;
@@ -154,7 +156,22 @@ export const LinhasPorAta: React.FC<BlocosProps> = ({ p, itens, beneficiarios, n
         );
       }
     },
-    { key: 'ben', header: 'Beneficiário', render: (l) => <BeneficiarioDaLinha linha={l} beneficiarios={beneficiarios} /> },
+    {
+      key: 'ben',
+      header: 'Beneficiário',
+      render: (l) => (
+        <>
+          <BeneficiarioDaLinha linha={l} beneficiarios={beneficiarios} />
+          {!l.beneficiarioId && onInformarBeneficiario && (
+            <div>
+              <AppButton size="xs" variant="link" onClick={onInformarBeneficiario} data-testid={`emendas-informar-beneficiario-${l.id}`}>
+                Informar
+              </AppButton>
+            </div>
+          )}
+        </>
+      )
+    },
     { key: 'qtd', header: 'Qtd.', align: 'right', nowrap: true, render: (l) => <span style={carteiraNumero}>{formatNumber(l.quantidade)}</span> },
     { key: 'valor', header: 'Valor', align: 'right', nowrap: true, render: (l) => <PrecoDaEmenda valor={valorDaLinha(l, itens, precos)} /> },
     {

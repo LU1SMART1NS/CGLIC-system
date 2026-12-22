@@ -42,6 +42,8 @@ export interface LinhaConferida {
   kitNome: string | null;
   kitComposicao: ItemDoKit[] | null;
   beneficiarioId: string | null;
+  /** O beneficiário gravado antes da conferência (null na linha acrescentada ou "a informar"). */
+  beneficiarioOriginal?: string | null;
   quantidade: number;
   /** A quantidade no pedido antes da conferência; 0 na linha acrescentada. */
   original: number;
@@ -62,6 +64,7 @@ export function linhasParaConferir(p: PedidoEmenda): LinhaConferida[] {
     kitNome: l.kitNome,
     kitComposicao: l.kitComposicao,
     beneficiarioId: l.beneficiarioId,
+    beneficiarioOriginal: l.beneficiarioId,
     quantidade: l.quantidade,
     original: l.quantidade,
     retirada: false,
@@ -140,20 +143,31 @@ export function precosQueMudaram(
   return [...vistos.values()];
 }
 
-/** Os ajustes em texto, para o histórico: "Acrescentado: 10 × Rádio → PMX", "Viatura → PMX: 3 → 2". */
-export function ajustesFeitos(linhas: LinhaConferida[], nome: (l: LinhaConferida) => string): string[] {
+/** O beneficiário da linha mudou na conferência (informado no item "a informar" ou trocado). */
+export const trocouBeneficiario = (l: LinhaConferida): boolean =>
+  l.original > 0 && !l.retirada && l.beneficiarioOriginal !== undefined && (l.beneficiarioOriginal ?? null) !== (l.beneficiarioId ?? null);
+
+/**
+ * Os ajustes em texto, para o histórico: "Acrescentado: 10 × Rádio → PMX", "Viatura → PMX: 3 → 2" e, com `sigla`, a
+ * troca do beneficiário: "Viatura: PMX → PMY" ou "Viatura: beneficiário informado → PMY".
+ */
+export function ajustesFeitos(linhas: LinhaConferida[], nome: (l: LinhaConferida) => string, sigla?: (id: string | null) => string): string[] {
   const r: string[] = [];
   for (const l of linhas) {
     if (l.original === 0 && !l.retirada) r.push(`Acrescentado: ${l.quantidade} × ${nome(l)}`);
     else if (l.original > 0 && l.retirada) r.push(`Retirado: ${l.original} × ${nome(l)}`);
     else if (l.original > 0 && l.quantidade !== l.original) r.push(`${nome(l)}: ${l.original} → ${l.quantidade}`);
+    if (sigla && trocouBeneficiario(l)) {
+      const item = nome({ ...l, beneficiarioId: null }).split(' → ')[0];
+      r.push(`${item}: ${l.beneficiarioOriginal ? sigla(l.beneficiarioOriginal) : 'beneficiário informado'} → ${sigla(l.beneficiarioId)}`);
+    }
   }
   return r;
 }
 
 /** As linhas que vão para o banco, ou null quando nada mudou (a conferência só registra a etapa). */
 export function linhasParaSalvar(linhas: LinhaConferida[]): LinhaParaSalvar[] | null {
-  const mudou = linhas.some((l) => (l.original === 0 ? !l.retirada : l.retirada || l.quantidade !== l.original));
+  const mudou = linhas.some((l) => (l.original === 0 ? !l.retirada : l.retirada || l.quantidade !== l.original || trocouBeneficiario(l)));
   if (!mudou) return null;
   return linhas
     .filter((l) => !l.retirada)
@@ -244,4 +258,34 @@ export function linhaSemEmpenho(
 ): boolean {
   if (nota?.nota || nota?.empenhoId) return false;
   return nota?.motivo === 'FORA_DA_NOTA' || Boolean(l.complementar);
+}
+
+/*
+ * Troca do beneficiário de item empenhado (migration 358). A nota de empenho é do MJ com o fornecedor e não
+ * cita o órgão, então o beneficiário pode mudar sem anular a nota. O que trava é a entrega: depois de entregue ao órgão,
+ * a troca não vale mais; com a Ordem de Fornecimento já enviada, o fornecedor precisa saber do novo endereço.
+ */
+export interface TravaDoBeneficiario {
+  /** Por que não troca (já entregue); null = pode trocar. */
+  trava: string | null;
+  /** A Ordem de Fornecimento já saiu com o órgão de antes. */
+  ordemEnviada: boolean;
+  /** A entrega na Fiscalização acompanha a troca. */
+  temEntrega: boolean;
+}
+
+const ORDEM_DAS_ETAPAS: Record<string, number> = {
+  INFO_PEDIDA: 0, INFO_ENVIADA: 1, ORDEM: 2, PRODUCAO: 3, CONTROLADO: 4, TRANSITO: 5, RETIRADA: 6,
+  ENTREGUE: 7, TRP: 8, TRD: 9, PAGAMENTO: 10, SAL: 11, FINALIZADO: 12
+};
+const NOME_DA_ETAPA: Record<string, string> = { ENTREGUE: 'entregue', TRP: 'recebimento provisório', TRD: 'recebimento definitivo', PAGAMENTO: 'enviado para pagamento', SAL: 'ofício à SAL', FINALIZADO: 'finalizado' };
+
+export function travaDoBeneficiario(entregas: ReadonlyArray<{ etapa: string }> | undefined): TravaDoBeneficiario {
+  const es = entregas ?? [];
+  const entregue = es.find((e) => (ORDEM_DAS_ETAPAS[e.etapa] ?? 0) >= ORDEM_DAS_ETAPAS.ENTREGUE);
+  return {
+    trava: entregue ? `já ${NOME_DA_ETAPA[entregue.etapa] ?? 'entregue'} na Fiscalização: o órgão não muda mais` : null,
+    ordemEnviada: es.some((e) => (ORDEM_DAS_ETAPAS[e.etapa] ?? 0) >= ORDEM_DAS_ETAPAS.ORDEM),
+    temEntrega: es.length > 0
+  };
 }

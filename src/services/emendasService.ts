@@ -548,7 +548,7 @@ export const MOTIVOS_DEVOLUCAO_CCGA = [
 /** Vai e volta com a CCGA e etapas voltadas pela CAEP (migration 248), do mais antigo ao mais novo. */
 export interface MovimentoDoPedido {
   id: string;
-  acao: 'ENVIO_CCGA' | 'DEVOLUCAO_CCGA' | 'DESFEITO_CCGA' | 'VOLTOU_ETAPA' | 'RETIFICADOR' | 'EMPENHO_ATA' | 'DESFEZ_EMPENHO';
+  acao: 'ENVIO_CCGA' | 'DEVOLUCAO_CCGA' | 'DESFEITO_CCGA' | 'VOLTOU_ETAPA' | 'RETIFICADOR' | 'EMPENHO_ATA' | 'DESFEZ_EMPENHO' | 'BENEFICIARIO';
   /** Ata como nas telas de Emendas ("NÚMERO-UASG"), no vai e volta com a CCGA. */
   ataKey: string | null;
   linhaIds: string[];
@@ -1206,6 +1206,21 @@ export async function registrarAnulacaoEmpenho(v: {
 }
 
 /** Envio à CCGA por ata (migration 248): cada ata vai ao seu gestor, com o despacho SEI dela. */
+/**
+ * Beneficiário do item "a informar" num pedido empenhado (migration 358): o órgão que já estava no ofício,
+ * com o SEI do ofício. A entrega na Fiscalização acompanha; item já entregue não muda.
+ */
+export async function informarBeneficiarioLinhas(v: { id: string; versao: number; documentoSei: string; linhas: Array<{ linhaId: string; beneficiarioId: string }> }): Promise<{ id: string; versao: number }> {
+  const { data, error } = await db().rpc('informar_beneficiario_linhas', {
+    p_id: v.id,
+    p_versao: v.versao,
+    p_documento_sei: v.documentoSei,
+    p_linhas: v.linhas.map((l) => ({ linha_id: l.linhaId, beneficiario_id: l.beneficiarioId }))
+  });
+  if (error) throw new Error(mensagemDoBanco(error));
+  return data as { id: string; versao: number };
+}
+
 export async function enviarPedidoCcga(v: { id: string; versao: number; data: string; envios: Array<{ ataKey: string; documentoSei: string }> }): Promise<{ id: string; versao: number }> {
   const { data, error } = await db().rpc('enviar_pedido_ccga', {
     p_id: v.id,
@@ -1905,6 +1920,8 @@ export async function registrarOficioRetificador(v: {
   acrescimos?: Array<{ itemKey: string; quantidade: number; beneficiarioId: string }>;
   /** Itens fora da nota da ata ou complementares sem nota que o retificador retira (migration 356). */
   retirar?: string[];
+  /** Beneficiário informado ou trocado pelo retificador depois do empenho (migration 358). */
+  beneficiarios?: Array<{ linhaId: string; beneficiarioId: string }>;
   /** Itens empenhados que passam ao preço de hoje: anular a nota e empenhar de novo (migration 336). */
   reempenhar?: string[];
   /** O preço do empenho de cada linha, para o histórico (migration 336). */
@@ -1920,6 +1937,7 @@ export async function registrarOficioRetificador(v: {
       ajustes: v.ajustes,
       ...(v.acrescimos ? { acrescimos: v.acrescimos.map((a) => ({ tipo: 'ITEM', item_key: a.itemKey, quantidade: a.quantidade, beneficiario_id: a.beneficiarioId })) } : {}),
       ...(v.retirar?.length ? { retirar: v.retirar } : {}),
+      ...(v.beneficiarios?.length ? { beneficiarios: v.beneficiarios.map((b) => ({ linha_id: b.linhaId, beneficiario_id: b.beneficiarioId })) } : {}),
       ...(v.reempenhar ? { reempenhar: v.reempenhar } : {}),
       ...(v.precosDoEmpenho
         ? { precos_do_empenho: v.precosDoEmpenho.map((x) => ({ linha_id: x.linhaId, preco: x.preco, fonte: x.fonte, detalhe: x.detalhe })) }

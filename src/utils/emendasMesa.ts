@@ -920,7 +920,7 @@ export function mesaDoPedido(
             data: dataBR(m.data),
             sei: m.documentoSei ? [m.documentoSei] : [],
             semSei: false,
-            volta: m.acao !== 'ENVIO_CCGA'
+            volta: m.acao !== 'ENVIO_CCGA' && m.acao !== 'BENEFICIARIO'
           });
         }
       return { fase: NOME_FASE[f.id], registros };

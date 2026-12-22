@@ -51,6 +51,8 @@ import { AndamentoDoPedido } from './AndamentoDoPedido';
 import { ExecucaoDoPedidoAba } from './ExecucaoDoPedidoAba';
 import { ConferenciaDoOficio } from './ConferenciaDoOficio';
 import { ConferirEmpenhoModal } from './ConferirEmpenhoModal';
+import { InformarBeneficiarioModal } from '../InformarBeneficiarioModal';
+import { jaEmpenhado } from '../../../utils/emendasPedidos';
 import { PEDIDO360_ABAS, type Pedido360Aba } from './pedido360Abas';
 
 const SEM_NOTAS = new Map<string, NotaDaLinha>();
@@ -99,6 +101,8 @@ export const Pedido360Page: React.FC = () => {
 
   const [editando, setEditando] = useState(false);
   const [anulando, setAnulando] = useState(false);
+  // Item "a informar" num pedido empenhado (migration 358): o órgão que já estava no ofício.
+  const [informandoBeneficiario, setInformandoBeneficiario] = useState(false);
   // Informação e Ordem de Fornecimento por contrato (migration 250).
   const [ordem, setOrdem] = useState<{ modo: 'INFORMACAO' | 'ORDEM'; contratos: string[] } | null>(null);
   const [janela, setJanela] = useState<{ acao: AcaoDaJanela; contexto?: ContextoDaJanela } | null>(null);
@@ -234,6 +238,7 @@ export const Pedido360Page: React.FC = () => {
           retificador={retificando && podeRetificar}
           precosDaNota={precosDaNota}
           notas={notas}
+          entregas={entregasDasLinhas}
           onSair={() => {
             setConferindo(null);
             setRetificando(false);
@@ -279,6 +284,7 @@ export const Pedido360Page: React.FC = () => {
                 conferencia={conferenciaPorItem}
                 resolvidos={resolvidos}
                 entregas={entregasDasLinhas}
+                onInformarBeneficiario={podeGerir && jaEmpenhado(p.etapa) ? () => setInformandoBeneficiario(true) : undefined}
               />
               {/* As rodadas de empenho saíram do Andamento (protótipo v7); o envio à CGOFI fica só em "Com você". */}
               <div style={{ marginTop: '1rem' }}>
@@ -338,6 +344,17 @@ export const Pedido360Page: React.FC = () => {
           contratos={ordem.contratos}
           nomeDoOutro={(q) => `${nomeDoPedido(q)} · ${(q.autorId && autorPorId.get(q.autorId)?.nome) || AUTOR_A_DEFINIR}`}
           onClose={() => setOrdem(null)}
+        />
+      )}
+      {informandoBeneficiario && (
+        <InformarBeneficiarioModal
+          pedido={p}
+          itens={itens}
+          beneficiariosLista={beneficiariosLista}
+          ufDoAutor={autor?.uf ?? null}
+          nomeDoAutor={nomeDoAutor}
+          entregas={entregasDasLinhas}
+          onClose={() => setInformandoBeneficiario(false)}
         />
       )}
       {anulando && <AnulacaoModal pedido={p} itens={itens} notas={notas} nomeDoAutor={nomeDoAutor} onClose={() => setAnulando(false)} />}
