@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linhaSemEmpenho, precoUnitarioEmpenhado } from '../emendasConferenciaOficio';
+import { ajustesFeitos, linhaSemEmpenho, linhasParaSalvar, precoUnitarioEmpenhado, travaDoBeneficiario, trocouBeneficiario } from '../emendasConferenciaOficio';
 
 const linha = (id: string, extra: Record<string, unknown> = {}) => ({ id, tipo: 'ITEM' as const, itemKey: '00031/2025-200331-00002', kitComposicao: null, ...extra });
 
@@ -43,5 +43,23 @@ describe('linhaSemEmpenho (migration 356)', () => {
     expect(linhaSemEmpenho({ complementar: false }, n(null, 'SEM_CONTRATO'))).toBe(false);
     expect(linhaSemEmpenho({ complementar: false }, n(null, 'VARIAS'))).toBe(false);
     expect(linhaSemEmpenho({ complementar: false }, undefined)).toBe(false);
+  });
+});
+
+describe('beneficiário no retificador (migration 358)', () => {
+  const base = { chave: 'l1', id: 'l1', tipo: 'ITEM' as const, itemKey: 'k', kitId: null, kitNome: null, kitComposicao: null, quantidade: 2, original: 2, retirada: false, confere: true };
+  it('troca e item informado contam como ajuste e vão nas linhas', () => {
+    const trocado = { ...base, beneficiarioId: 'b2', beneficiarioOriginal: 'b1' };
+    const informado = { ...base, chave: 'l2', id: 'l2', beneficiarioId: 'b3', beneficiarioOriginal: null };
+    expect(trocouBeneficiario(trocado)).toBe(true);
+    expect(trocouBeneficiario({ ...trocado, beneficiarioId: 'b1' })).toBe(false);
+    const sigla = (id: string | null) => (id ? id.toUpperCase() : '?');
+    expect(ajustesFeitos([trocado, informado], (l) => `Item ${l.chave} → x`, sigla)).toEqual(['Item l1: B1 → B2', 'Item l2: beneficiário informado → B3']);
+    expect(linhasParaSalvar([trocado])?.[0].beneficiarioId).toBe('b2');
+  });
+  it('item entregue não troca; Ordem de Fornecimento enviada avisa', () => {
+    expect(travaDoBeneficiario(undefined)).toEqual({ trava: null, ordemEnviada: false, temEntrega: false });
+    expect(travaDoBeneficiario([{ etapa: 'ORDEM' }])).toEqual({ trava: null, ordemEnviada: true, temEntrega: true });
+    expect(travaDoBeneficiario([{ etapa: 'TRD' }]).trava).toContain('recebimento definitivo');
   });
 });

@@ -41,6 +41,7 @@ import {
   registrarInformacaoOrdem,
   registrarOrdemDoContrato,
   enviarPedidoCcga,
+  informarBeneficiarioLinhas,
   devolverItensCcga,
   desfazerEnvioCcga,
   voltarEtapaPedido,
@@ -315,6 +316,11 @@ export function useRegistrarEnvioCgofi() {
 }
 
 /** Envio à CCGA por ata, desfazer o envio e voltar etapa (migration 248): só coordenador e gestor de emendas. */
+export function useInformarBeneficiario() {
+  const invalidar = useInvalidarPedidos();
+  return useMutation({ mutationFn: informarBeneficiarioLinhas, retry: 0, onSettled: invalidar });
+}
+
 export function useEnviarCcga() {
   const invalidar = useInvalidarPedidos();
   return useMutation({ mutationFn: enviarPedidoCcga, retry: 0, onSettled: invalidar });

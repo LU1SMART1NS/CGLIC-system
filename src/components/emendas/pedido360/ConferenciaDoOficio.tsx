@@ -31,6 +31,9 @@ import {
   precoUnitarioDeHoje,
   precoUnitarioEmpenhado,
   sobraDaEmendaParaOPedido,
+  travaDoBeneficiario,
+  trocouBeneficiario,
+  type TravaDoBeneficiario,
   type PistasDoPrecoEmpenhado,
   type PrecoDaNota,
   type PrecoEmpenhado,
@@ -43,6 +46,7 @@ import { daUfDoParlamentar } from '../../../utils/emendasBeneficiarios';
 import { lerValorBR, mascaraValorBR } from '../../../utils/mascaras';
 import { rotuloBeneficiario, type AutorEmenda, type BeneficiarioEmenda, type ItemCaep, type NotaDaLinha, type PedidoEmenda } from '../../../services/emendasService';
 import type { PrecoDoItem } from '../../../services/emendasQuadroService';
+import type { EntregaDaLinha } from '../../../services/fiscalizacaoService';
 import { BeneficiarioDaLinha } from '../emendasPartes';
 
 interface Props {
@@ -71,6 +75,8 @@ interface Props {
   precosDaNota?: Map<string, PrecoDaNota>;
   /** A nota ligada a cada linha: o item fora da nota ou complementar sem nota não está empenhado (migration 356). */
   notas?: Map<string, NotaDaLinha>;
+  /** Entregas da Fiscalização por linha: a troca do beneficiário trava depois de entregue e a entrega acompanha a troca. */
+  entregas?: Map<string, EntregaDaLinha[]>;
 }
 
 const centavosDe = (v: number): number => Math.round(v * 100) / 100;
@@ -107,7 +113,8 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
   onNovaMinuta,
   retificador = false,
   precosDaNota,
-  notas
+  notas,
+  entregas
 }) => {
   const toast = useToast();
   const conferir = useConferirOficio();
@@ -274,7 +281,8 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
   const cabe = conta != null && (comOutraEmenda || cabeNaEmenda(total, conta.sobra));
   // O preço e o prazo da minuta são do primeiro ofício: o retificador usa o preço de hoje.
   const mudaram = retificador ? [] : precosQueMudaram(linhas, pedido, itens, precos);
-  const ajustes = ajustesFeitos(linhas, nomeParaHistorico);
+  const ajustes = ajustesFeitos(linhas, nomeParaHistorico, siglaDe);
+  const trocas = linhas.filter(trocouBeneficiario);
   const ficam = linhas.filter((l) => !l.retirada);
   const conferidas = linhas.filter((l) => l.retirada || l.confere).length;
   const pontosMarcados = PONTOS_SIOP.filter((x) => pontos[x.chave]).length;
@@ -401,6 +409,7 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
           ? {
               acrescimos: acrescimos.map((a) => ({ itemKey: a.linha.itemKey!, quantidade: a.quantidade, beneficiarioId: a.linha.beneficiarioId! })),
               retirar: linhas.filter((l) => l.retirada && l.id && semEmpenho.has(l.id)).map((l) => l.id as string),
+              beneficiarios: trocas.map((l) => ({ linhaId: l.id as string, beneficiarioId: l.beneficiarioId as string })),
               reempenhar: aReempenhar.map((l) => l.id as string),
               precosDoEmpenho: linhas
                 .filter((l) => empenhadoDaLinha(l)?.unitario != null)
@@ -628,7 +637,21 @@ export const ConferenciaDoOficio: React.FC<Props> = ({
                             {passa && <span className="conferencia-oficio__nota conferencia-oficio__nota--erro">passa do saldo livre da CAEP</span>}
                           </td>
                           <td>
-                            <BeneficiarioDaLinha linha={l} beneficiarios={beneficiarios} />
+                            {retificador && !l.retirada && l.original > 0 ? (
+                              <BeneficiarioDoRetificador
+                                linha={l}
+                                beneficiarios={beneficiarios}
+                                opcoes={beneficiariosParaAcrescentar}
+                                trava={travaDoBeneficiario(l.id ? entregas?.get(l.id) : undefined)}
+                                siglaDe={siglaDe}
+                                ufDoAutor={ufDoAutor}
+                                todasUfs={todasUfs}
+                                onTodasUfs={() => setTodasUfs(true)}
+                                onEscolher={(id) => mudar(l.chave, (x) => ({ ...x, beneficiarioId: id }))}
+                              />
+                            ) : (
+                              <BeneficiarioDaLinha linha={l} beneficiarios={beneficiarios} />
+                            )}
                           </td>
                           <td className="conferencia-oficio__n">
                             {l.retirada ? (
@@ -1148,6 +1171,79 @@ const PrecoDaLinha: React.FC<{
       {diferente && linha.tipo === 'ITEM' && (
         <AppButton size="xs" variant="link" onClick={() => onEscolher(true)} data-testid={`retificador-usar-hoje-${linha.chave}`}>
           Usar o preço de hoje
+        </AppButton>
+      )}
+    </span>
+  );
+};
+
+/**
+ * Beneficiário no retificador (migration 358): o item "a informar" pede o órgão; o que já tem pode ser trocado,
+ * empenhado ou não (a nota é do MJ com o fornecedor e não cita o órgão). Depois de entregue, não troca. A entrega na
+ * Fiscalização acompanha a troca; com a Ordem de Fornecimento já enviada, avisa para falar com o fornecedor.
+ */
+const BeneficiarioDoRetificador: React.FC<{
+  linha: LinhaConferida;
+  beneficiarios: Map<string, BeneficiarioEmenda>;
+  opcoes: BeneficiarioEmenda[];
+  trava: TravaDoBeneficiario;
+  siglaDe: (id: string | null) => string;
+  ufDoAutor: string | null;
+  todasUfs: boolean;
+  onTodasUfs: () => void;
+  onEscolher: (id: string | null) => void;
+}> = ({ linha, beneficiarios, opcoes, trava, siglaDe, ufDoAutor, todasUfs, onTodasUfs, onEscolher }) => {
+  const [escolhendo, setEscolhendo] = useState(false);
+  const antes = linha.beneficiarioOriginal ?? null;
+  const trocou = trocouBeneficiario(linha);
+  if ((!linha.beneficiarioId || escolhendo) && !trava.trava) {
+    return (
+      <span className="conferencia-oficio__informar" data-testid={`retificador-beneficiario-${linha.chave}`}>
+        <AppSelect
+          label={antes ? 'Trocar para' : 'Órgão que recebe *'}
+          value={escolhendo ? '' : (linha.beneficiarioId ?? '')}
+          onChange={(e) => {
+            if (e.target.value === '__todas') return onTodasUfs();
+            if (!e.target.value) return;
+            onEscolher(e.target.value);
+            setEscolhendo(false);
+          }}
+        >
+          <option value="">Escolha…</option>
+          {opcoes
+            .filter((b) => b.id !== antes)
+            .map((b) => (
+              <option key={b.id} value={b.id}>
+                {rotuloBeneficiario(b)}
+              </option>
+            ))}
+          {!todasUfs && <option value="__todas">— mostrar órgãos de todas as UFs (hoje só {ufDoAutor}) —</option>}
+        </AppSelect>
+        {escolhendo && (
+          <ActionButton action="cancelar" size="xs" onClick={() => setEscolhendo(false)} />
+        )}
+      </span>
+    );
+  }
+  return (
+    <span data-testid={`retificador-beneficiario-${linha.chave}`}>
+      <BeneficiarioDaLinha linha={linha} beneficiarios={beneficiarios} />
+      {trocou && (
+        <span className="conferencia-oficio__nota conferencia-oficio__nota--nova">
+          {antes ? `antes: ${siglaDe(antes)}` : 'informado pelo retificador'}
+        </span>
+      )}
+      {trocou && trava.temEntrega && <span className="conferencia-oficio__nota">a entrega na Fiscalização passa para {siglaDe(linha.beneficiarioId)}</span>}
+      {trocou && trava.ordemEnviada && (
+        <span className="conferencia-oficio__nota conferencia-oficio__nota--erro">a Ordem de Fornecimento já saiu com {antes ? siglaDe(antes) : 'o órgão em branco'}: avise o fornecedor do novo endereço</span>
+      )}
+      {trava.trava ? (
+        <span className="conferencia-oficio__nota">{trava.trava}</span>
+      ) : trocou ? (
+        <ActionButton action="desfazer" size="xs" onClick={() => onEscolher(antes)} />
+      ) : (
+        <AppButton size="xs" variant="link" onClick={() => setEscolhendo(true)} data-testid={`retificador-trocar-beneficiario-${linha.chave}`}>
+          Trocar
         </AppButton>
       )}
     </span>

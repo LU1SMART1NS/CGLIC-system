@@ -92,6 +92,9 @@ export function textoDoMovimento(m: MovimentoDoPedido, quantos: number): { titul
       return { titulo: `Empenho registrado · ${ata} · SEI ${m.documentoSei ?? '?'}`, detalhe: m.explicacao };
     case 'DESFEZ_EMPENHO':
       return { titulo: `Registro do empenho desfeito · ${ata}`, detalhe: m.etapaPara ? `O pedido voltou para "${ROTULO_ETAPA[m.etapaPara]}".` : null };
+    case 'BENEFICIARIO':
+      // Migration 358: o órgão que já estava no ofício, informado depois do empenho.
+      return { titulo: `Beneficiário informado · ${itens} · ofício SEI ${m.documentoSei ?? '?'}`, detalhe: m.explicacao };
     case 'RETIFICADOR':
       // Migration 249: o motivo diz o ofício substituído; a explicação, os ajustes nos itens.
       return { titulo: 'Ofício retificador registrado', detalhe: [m.motivo, m.explicacao].filter(Boolean).join(' · ') || null };

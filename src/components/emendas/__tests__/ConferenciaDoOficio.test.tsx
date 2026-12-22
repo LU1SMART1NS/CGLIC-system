@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ItemCaep, LinhaPedido, PedidoEmenda } from '../../../services/emendasService';
+import type { BeneficiarioEmenda, ItemCaep, LinhaPedido, PedidoEmenda } from '../../../services/emendasService';
+import type { EntregaDaLinha } from '../../../services/fiscalizacaoService';
 
 vi.mock('../../../hooks/useEmendas', () => ({
   hojeEmBrasilia: () => '2026-10-28',
@@ -223,6 +224,39 @@ describe('conferência do ofício no Pedido 360 (protótipo aprovado em 28/10/20
     expect(html).not.toContain('retificador-informar-l2');
     expect(html).not.toContain('falta o preço');
     expect(html).toContain('870,00');
+  });
+
+  it('retificador depois do empenho: item a informar pede o órgão, os outros trocam e o entregue fica travado', () => {
+    const p = pedido({ etapa: 'CONTRATACAO', oficioValor: 950, oficioValorDocumentoSei: '37091178' });
+    p.linhas = [{ ...p.linhas[0], beneficiarioId: null }, p.linhas[1]];
+    const ben = { id: 'b1', nome: 'Guarda Municipal', sigla: 'GM', ativo: true } as unknown as BeneficiarioEmenda;
+    const render2 = (entregas: Map<string, EntregaDaLinha[]>) =>
+      renderToStaticMarkup(
+        <ConferenciaDoOficio
+          pedido={p}
+          pedidos={[]}
+          itens={itens}
+          itensLista={itensLista}
+          beneficiarios={new Map([['b1', ben]])}
+          beneficiariosLista={[ben]}
+          autor={undefined}
+          nomeDoAutor="Deputado"
+          precos={undefined}
+          reservadoFora={new Map()}
+          hoje="2026-10-28"
+          retificador
+          precosDaNota={new Map([['l1', { nota: '2026NE000010', unitario: 90 }], ['l2', { nota: '2026NE000011', unitario: 50 }]])}
+          entregas={entregas}
+          onSair={() => {}}
+          onNovaMinuta={() => {}}
+        />
+      );
+    const livre = render2(new Map());
+    expect(livre).toContain('Órgão que recebe *');
+    expect(livre).toContain('retificador-trocar-beneficiario-l2');
+    const entregue = render2(new Map([['l2', [{ etapa: 'ENTREGUE' } as EntregaDaLinha]]]));
+    expect(entregue).not.toContain('retificador-trocar-beneficiario-l2');
+    expect(entregue).toContain('o órgão não muda mais');
   });
 
   it('retificador: pede o SEI, mostra o ofício anterior e esconde o SIOP e as marcas', () => {
