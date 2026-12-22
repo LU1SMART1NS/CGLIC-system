@@ -93,6 +93,9 @@ import { adesoesDaSenasp, papelDoItem } from '../utils/quantitativosOutroOrgao';
 import { useQuantitativosDoItem } from '../hooks/useQuantitativosDoItem';
 import { adesoesNoLimite, usadoNoLimite } from '../utils/remanejamentoNaoParticipante';
 import { AdesoesTab } from './item-balances/AdesoesTab';
+import { InformarPrecoDoTermoModal } from './item-balances/InformarPrecoDoTermoModal';
+import { OrigemDoPreco, TermoSemPrecoAviso } from './item-balances/OrigemDoPreco';
+import { ROTULO_PRECO_DO_ITEM, usePrecoDoItem } from '../hooks/usePrecoDoItem';
 import { EmendasDoItemTab } from './item-balances/EmendasDoItemTab';
 import { formatNumber, formatDate, isGerenciadoraUasg, getContractPncpUrl } from './item-balances/itemBalanceUtils';
 import { formatCnpj } from '../utils/format';
@@ -185,6 +188,17 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
   // Quantitativo SENASP do item (base do saldo na Ata, nos dashboards e na central de prazos): é gravado em
   // segundo plano para todos os itens; aqui só o botão Atualizar relê o deste item.
   const { mutate: syncSenasp } = useSyncItemSenasp();
+
+  // Atas de outros órgãos: o termo que mudou o preço (migration 359). Nas da CGLIC, fica na aba Reajuste da ata.
+  const precoPorTermo = ataDeOutroOrgao(arp);
+  const { preco: precoDoItem, consulta: precoDoItemQuery } = usePrecoDoItem(
+    arp.numeroAtaRegistroPreco,
+    arp.codigoUnidadeGerenciadora,
+    String(item.numeroItem),
+    { enabled: precoPorTermo }
+  );
+  const [informandoPreco, setInformandoPreco] = useState(false);
+  const abrirPreco = precoPorTermo && canEditData && !naoCarregou(precoDoItemQuery) ? () => setInformandoPreco(true) : undefined;
 
   const [expandedContracts, setExpandedContracts] = useState<Record<string, boolean>>({});
 
@@ -717,6 +731,7 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
     ...(leituraAdesoes?.falhaAoVivo && leituraAdesoes.copia
       ? [{ rotulo: 'adesões do item no Compras.gov.br', query: { data: leituraAdesoes, isError: true, error: new Error(leituraAdesoes.falhaAoVivo), refetch: adesoesQuery.refetch } }]
       : []),
+    ...(precoPorTermo ? [{ rotulo: ROTULO_PRECO_DO_ITEM, query: precoDoItemQuery }] : []),
     ...(ataDaCglic ? [{ rotulo: ROTULO_GRUPOS_UASGS, query: gruposGtiQuery }] : []),
     ...(verContratos
       ? [
@@ -821,6 +836,7 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
         onGoTo={(tab) => setActiveTab(tab)}
         verContratos={verContratos}
         onOpenAta={onOpenAta}
+        origemDoPreco={precoPorTermo ? <OrigemDoPreco preco={precoDoItem} onInformar={abrirPreco} /> : undefined}
         verMais={ataDaCglic ? <InteresseGtiBotao fatias={fatiasGti} aberto={gtiAberto} onToggle={() => setGtiAberto((v) => !v)} /> : undefined}
       />
 
@@ -843,6 +859,7 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
       </Instrument360Head>
 
       <FontesComFalhaAviso falhas={leituras.falhas} onTentar={() => void leituras.tentarDeNovo()} tentando={leituras.tentando} onde="do item" testIdPrefix="item360-fontes" />
+      <TermoSemPrecoAviso preco={precoDoItem} onInformar={abrirPreco} />
 
       <Instrument360TabPanel idPrefix="item" activeTab={activeTab}>
         {activeTab === 'quantitativos' ? (
@@ -1369,6 +1386,15 @@ export const ItemBalances: React.FC<ItemBalancesProps> = ({ arp, item, onBack, b
           enrichedOfficialLinks.find((l) => l.contractKey === notaParaVincular?.contractKey)?.numeroContratoFormatado ?? notaParaVincular?.contractKey ?? ''
         }
         onFechar={() => setNotaParaVincular(null)}
+      />
+
+      <InformarPrecoDoTermoModal
+        aberto={informandoPreco}
+        itemKey={canonicalItemKey}
+        tituloItem={tituloItem}
+        precoAtual={Number(item.valorUnitario) || 0}
+        seiSugerido={precoDoItem.semLeitura?.sei ?? precoDoItem.vigente?.sei ?? null}
+        onFechar={() => setInformandoPreco(false)}
       />
     </Instrument360Page>
   );

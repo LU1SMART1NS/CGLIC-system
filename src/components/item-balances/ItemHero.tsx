@@ -67,6 +67,8 @@ export interface ItemHeroProps {
   onOpenAta?: () => void;
   /** Botões "Ver mais" abaixo dos indicadores (ex.: Interesse por GTI); encolhem junto com o cartão. */
   verMais?: React.ReactNode;
+  /** Ao lado do valor unitário: termo que mudou o preço (atas de outros órgãos, migration 359). */
+  origemDoPreco?: React.ReactNode;
 }
 
 /** Situação do saldo pela régua única do sistema (balanceService.classifyArpItemSaldo): resta <20% crítico, <50% atenção. */
@@ -94,7 +96,8 @@ export const ItemHero: React.FC<ItemHeroProps> = ({
   onGoTo,
   verContratos = true,
   onOpenAta,
-  verMais
+  verMais,
+  origemDoPreco
 }) => {
   // O item não tem gestor próprio: vale o da ata. Se a consulta falhar, o bloco some (não vira "Não atribuído").
   const { data: gestorAta, isLoading: carregandoGestor, isError: erroGestor } = useAtaManager(chaveGestaoDaArp(arp));
@@ -209,7 +212,7 @@ export const ItemHero: React.FC<ItemHeroProps> = ({
         { label: 'Processo', value: formatProcessoSei(arp.processoCompra) || undefined },
         { label: 'Tipo', value: item.tipoItem },
         { label: /servi/i.test(item.tipoItem || '') ? 'CATSER' : 'CATMAT', value: item.codigoItem ? String(item.codigoItem) : undefined },
-        { label: 'Valor unitário', value: Number(item.valorUnitario) > 0 ? formatCurrency(item.valorUnitario) : undefined },
+        { label: 'Valor unitário', value: Number(item.valorUnitario) > 0 ? <>{formatCurrency(item.valorUnitario)}{origemDoPreco}</> : origemDoPreco },
         { label: 'PDM', value: item.codigoPdm ? String(item.codigoPdm) : undefined }
       ]}
     >

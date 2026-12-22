@@ -8,6 +8,7 @@
  *      - edital da compra, uma vez: índice e data do orçamento da cláusula de reajuste (só sugestão);
  *      - arquivos novos da ata no PNCP (apostilamentos e termos aditivos): percentual, período e efeitos;
  *      - preço homologado dos itens que ainda não têm (resultado do item no PNCP).
+ *   Antes dela, as atas de outros órgãos: preço novo dos termos publicados (termosDePrecoSyncService, migration 359).
  *   Cada ata é gravada assim que lida (gravar_reajuste_fontes); o que não couber fica para a próxima.
  *
  * A data-base do reajuste é o Termo de Conformidade da pesquisa de preços, que fica no SEI (não é público):
@@ -30,6 +31,7 @@ import {
   resolverEfeito,
   type ClausulaDoEdital
 } from './reajusteFontesParser';
+import { sincronizarTermosDePreco } from './termosDePrecoSyncService';
 
 export const RECURSO_REAJUSTE_ATAS = 'reajuste_atas' as const;
 export const FONTE_PNCP_REAJUSTE = 'PNCP (editais e apostilamentos)';
@@ -42,7 +44,7 @@ export const ORCAMENTO_REAJUSTE_ATAS_MS = 95_000;
 const VALIDADE_REAJUSTE = '2 hours';
 
 /** O PNCP devolve uma página HTML de bloqueio quando recebe pedidos seguidos demais (medido em 23/10/2026). */
-const PAUSA_ENTRE_PEDIDOS_MS = 1_200;
+export const PAUSA_ENTRE_PEDIDOS_MS = 1_200;
 const TENTATIVAS = 3;
 const ESPERA_POR_TENTATIVA_MS = 4_000;
 const FALHAS_SEGUIDAS_PARA_PARAR = 4;
@@ -53,7 +55,7 @@ const TEMPO_DOWNLOAD_MS = 60_000;
 
 const URL_SGS_IPCA = '/api-bcb/dados/serie/bcdata.sgs.433/dados';
 const URL_FOCUS_MENSAL = '/api-bcb-olinda/olinda/servico/Expectativas/versao/v1/odata/ExpectativaMercadoMensais';
-const URL_PNCP = '/api-pncp/api/pncp/v1/orgaos';
+export const URL_PNCP = '/api-pncp/api/pncp/v1/orgaos';
 
 const dormir = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -86,7 +88,7 @@ export interface OpcoesReajuste {
 // Rede
 // ------------------------------------------------------------------------------
 
-class FonteBloqueada extends Error {}
+export class FonteBloqueada extends Error {}
 class NaoEncontrado extends Error {}
 
 async function pedir(url: string, fetcher: typeof fetch, esperar: (ms: number) => Promise<void>, init?: RequestInit, tentativas = TENTATIVAS): Promise<Response> {
@@ -301,7 +303,7 @@ export interface AtaDaFila {
   edital_tentativas?: number;
 }
 
-interface ArquivoPncp {
+export interface ArquivoPncp {
   sequencialDocumento: number;
   titulo?: string;
   tipoDocumentoNome?: string;
@@ -680,6 +682,13 @@ export async function sincronizarReajusteAtas(opts: OpcoesReajuste): Promise<Res
       }
     }
 
+    // Atas de outros órgãos: só o preço novo que a gerenciadora publicou (migration 359).
+    const termos = await sincronizarTermosDePreco(ctx);
+    if (termos.falhas > 0) {
+      fontesComFalha.add(FONTE_PNCP_REAJUSTE);
+      problemas.push(`o preço de ${termos.falhas} ${termos.falhas === 1 ? 'ata' : 'atas'} de outros órgãos não pôde ser lido (${termos.primeiroErro})`);
+    }
+
     const fila = await filaDoBanco();
     // Preço homologado em lote, uma leitura por UASG na execução (só se alguma ata da fila precisar).
     const lotes = new Map<string, ResultadosDaUasg | null>();
@@ -702,12 +711,12 @@ export async function sincronizarReajusteAtas(opts: OpcoesReajuste): Promise<Res
     let gravadas = 0;
     let falhas = 0;
     let seguidas = 0;
-    let pendentes = 0;
+    let pendentes = termos.pendentes;
     let primeiroErro: string | null = null;
 
     for (let i = 0; i < fila.length; i++) {
       if (restaMs() < 15_000) {
-        pendentes = fila.length - i;
+        pendentes += fila.length - i;
         break;
       }
       const ata = fila[i];
@@ -758,7 +767,7 @@ export async function sincronizarReajusteAtas(opts: OpcoesReajuste): Promise<Res
         fontesComFalha.add(FONTE_PNCP_REAJUSTE);
         console.warn(`[reajuste] ata ${ata.numero_ata} não pôde ser lida:`, mensagemDeErro(err));
         if (err instanceof FonteBloqueada || seguidas >= FALHAS_SEGUIDAS_PARA_PARAR) {
-          pendentes = fila.length - i - 1;
+          pendentes += fila.length - i - 1;
           break;
         }
       }
