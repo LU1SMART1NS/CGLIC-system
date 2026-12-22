@@ -12,6 +12,7 @@ const banco = vi.hoisted(() => ({
 vi.mock('../supabaseClient', () => ({
   supabase: {
     rpc: vi.fn(async (nome: string, args: Record<string, unknown>) => {
+      if (nome === 'atas_para_termos_de_preco') return { data: [], error: null };
       if (nome === 'atas_para_reajuste') return { data: banco.fila, error: null };
       if (nome === 'gravar_reajuste_fontes') {
         banco.gravacoes.push(args.p_payload as Record<string, unknown>);
