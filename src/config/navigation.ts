@@ -559,7 +559,7 @@ export const navigationConfig: NavItem[] = [
         allowedRoles: ['admin', 'gestor', 'gestor_saldos', 'leitor']
       },
       {
-        // Cadastro das unidades internas usadas na alocação de itens. Edição: admin e gestor_saldos.
+        // Cadastro das unidades internas usadas na alocação de itens. Edição: admin, gestor_saldos e gestor_pca.
         id: 'admin-unidades-internas',
         label: 'Unidades Internas',
         icon: Building2,
@@ -567,7 +567,7 @@ export const navigationConfig: NavItem[] = [
         status: 'active',
         group: 'Gestão',
         matchPrefixes: ['/admin/departamentos'],
-        allowedRoles: ['admin', 'gestor', 'gestor_saldos', 'leitor']
+        allowedRoles: ['admin', 'gestor', 'gestor_saldos', 'gestor_pca', 'leitor']
       },
       {
         // Cadastro de apoio das emendas: fica em Ajustes, longe do trabalho do dia (Pedidos, Itens, Kits).

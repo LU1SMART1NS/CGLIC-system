@@ -8,6 +8,7 @@ export type MutationErrorCode =
   | 'INVALID_PAYLOAD'
   | 'INVALID_DEPARTMENT'
   | 'INACTIVE_DEPARTMENT'
+  | 'DEPARTMENT_HAS_ACTIVE_CHILDREN'
   | 'INVALID_ALLOCATION'
   | 'DUPLICATE_LINK'
   | 'INVALID_PROCESS_SEI'
@@ -210,6 +211,8 @@ export interface RpcDepartmentItem {
   nome_completo: string;
   descricao?: string | null;
   ativo: boolean;
+  tipo?: string | null;
+  superior_id?: string | null;
   created_at: string;
   updated_at: string;
 }
