@@ -121,6 +121,8 @@ export function dfdDoItem(e: EstadoDemandas, id: string): Dfd | undefined {
   return e.dfds.find((d) => d.itens.includes(id));
 }
 
+export const pedidoDoItem = (e: EstadoDemandas, i: ItemDemanda) => (i.pedido ? e.pedidos.find((p) => p.num === i.pedido) : undefined);
+
 export function contratacaoDoItem(e: EstadoDemandas, id: string): Contratacao | undefined {
   return e.contratacoes.find((c) => c.itens.includes(id));
 }
@@ -163,6 +165,8 @@ export function impedimentosDoEnvio(e: EstadoDemandas, d: Demanda): string[] {
   if (d.porta === 'politica' && [p.nome, p.beneficiarios, p.objetivos, p.resultados].some((x) => !x.trim())) falta.push('Preencha a identificação da política.');
   if (!d.itens.length) falta.push('Adicione ao menos um item.');
   if (!d.justificativa.trim()) falta.push('Escreva a justificativa da demanda.');
+  const recusados = d.itens.filter((i) => pedidoDoItem(e, i)?.situacao === 'Recusado');
+  if (recusados.length) falta.push(`Troque ou retire o que a CGLIC recusou: ${unicos(recusados.map((i) => i.pdm)).join(', ')}.`);
   if (!e.pontosFocais[d.dir]) falta.push(`${siglaDaUnidade(d.dir)} ainda não tem ponto focal: a CGLIC precisa vincular um.`);
   return falta;
 }
@@ -204,11 +208,11 @@ export function incluirItem(e: EstadoDemandas, num: string, item: Omit<ItemDeman
   return { ...mudaDemanda(base, num, (x) => ({ ...x, itens: [...x.itens, novo] })), seq: e.seq + 1 };
 }
 
-/** Decisão 28: tirar o item cancela o pedido que ainda não teve resposta. */
+/** Decisão 28: tirar o item cancela o pedido que ainda não teve resposta. O item que já está em DFD não sai: a demanda pode ter voltado por causa de outro (decisão 35). */
 export function removerItem(e: EstadoDemandas, num: string, id: string): EstadoDemandas {
   const d = e.demandas.find((x) => x.num === num);
   const item = d?.itens.find((i) => i.id === id);
-  if (!d || !item || !podeEditar(d)) return e;
+  if (!d || !item || !podeEditar(d) || dfdDoItem(e, id)) return e;
   const novo = mudaDemanda(e, num, (x) => ({ ...x, itens: x.itens.filter((i) => i.id !== id) }));
   return { ...novo, pedidos: troca(novo.pedidos, (p) => p.num === item.pedido && p.situacao === 'Pendente', (p) => ({ ...p, situacao: 'Cancelado' })) };
 }
@@ -217,7 +221,14 @@ export function removerItem(e: EstadoDemandas, num: string, id: string): EstadoD
 
 export const pedeCodigo = (t: TipoPedido) => t === 'Código no catálogo' || t === 'Classificar item';
 
-/** Recusar exige resposta; aprovar um pedido de código exige o código, que passa para o item da demanda. */
+/** Decisão 35: a recusa devolve a demanda à Coordenação, para trocar ou retirar o item. A que já está com ela só ganha o registro. */
+const recusarNaDemanda = (d: Demanda, item: string, resposta: string): Demanda => {
+  const motivo = `A CGLIC recusou o pedido do item ${item}: ${resposta} Troque ou retire o item.`;
+  if (d.situacao === 'Rascunho') return { ...d, historico: [...d.historico, `Pedido do item ${item} recusado pela CGLIC`] };
+  return { ...d, situacao: 'Devolvida', ajuste: d.situacao === 'Devolvida' && d.ajuste ? `${d.ajuste} ${motivo}` : motivo, historico: [...d.historico, `Devolvida para ajuste: a CGLIC recusou o pedido do item ${item}`] };
+};
+
+/** Recusar exige resposta e devolve a demanda; aprovar um pedido de código exige o código, que passa para o item. */
 export function decidirPedido(e: EstadoDemandas, num: string, aprovar: boolean, resposta: string, codigo = ''): { estado: EstadoDemandas; erro?: string } {
   const p = e.pedidos.find((x) => x.num === num);
   if (!p || p.situacao !== 'Pendente') return { estado: e };
@@ -233,7 +244,7 @@ export function decidirPedido(e: EstadoDemandas, num: string, aprovar: boolean, 
       })),
       demandas: aprovar && pedeCodigo(p.tipo)
         ? e.demandas.map((d) => ({ ...d, itens: troca(d.itens, (i) => i.pedido === num && !i.codigo, (i) => ({ ...i, codigo: cod })) }))
-        : e.demandas
+        : aprovar ? e.demandas : troca(e.demandas, (d) => d.itens.some((i) => i.pedido === num), (d) => recusarNaDemanda(d, p.item, /[.!?]$/.test(texto) ? texto : `${texto}.`))
     }
   };
 }
@@ -250,12 +261,13 @@ export function acharItem(e: EstadoDemandas, id: string): ItemComOrigem | undefi
   return undefined;
 }
 
-/** Itens aceitos da Diretoria que ainda não estão em DFD. Sem código, o item espera a CGLIC. */
-export function itensSemDfd(e: EstadoDemandas, dir: string): { prontos: ItemComOrigem[]; semCodigo: ItemComOrigem[] } {
+/** Itens aceitos da Diretoria que ainda não estão em DFD. Sem código ou com pedido pendente, o item espera a CGLIC. */
+export function itensSemDfd(e: EstadoDemandas, dir: string): { prontos: ItemComOrigem[]; esperando: ItemComOrigem[] } {
   const livres = e.demandas
     .filter((d) => d.dir === dir && d.situacao === 'Aceita')
     .flatMap((demanda) => demanda.itens.filter((i) => !dfdDoItem(e, i.id)).map((item) => ({ item, demanda })));
-  return { prontos: livres.filter((x) => x.item.codigo), semCodigo: livres.filter((x) => !x.item.codigo) };
+  const espera = (x: ItemComOrigem) => !x.item.codigo || pedidoDoItem(e, x.item)?.situacao === 'Pendente';
+  return { prontos: livres.filter((x) => !espera(x)), esperando: livres.filter(espera) };
 }
 
 export function criarDfd(e: EstadoDemandas, dir: string, itens: string[]): { estado: EstadoDemandas; id: string } {

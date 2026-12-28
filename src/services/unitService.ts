@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import type { TipoUnidade } from '../utils/unidadesInternas';
 import { 
   saveDepartmentRpc, 
   deleteDepartmentRpc, 
@@ -11,6 +12,10 @@ export interface InternalDepartment {
   nomeCompleto: string;
   descricao?: string;
   ativo: boolean;
+  /** Nulo na unidade ainda sem classificação (migration 361). */
+  tipo?: TipoUnidade | null;
+  /** Id da unidade a que esta se liga; nulo na Diretoria e no Gabinete. */
+  superiorId?: string | null;
   criadoEm?: string;
 }
 
@@ -41,6 +46,8 @@ export async function fetchDepartments(): Promise<InternalDepartment[]> {
     nomeCompleto: d.nome_completo || d.nomeCompleto || '',
     descricao: d.descricao || '',
     ativo: d.ativo !== false,
+    tipo: d.tipo ?? null,
+    superiorId: d.superior_id ?? null,
     criadoEm: d.created_at
   }));
 }

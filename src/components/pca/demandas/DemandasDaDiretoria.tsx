@@ -36,7 +36,7 @@ export const DemandasDaDiretoria: React.FC<VisaoProps> = ({ estado, mudar }) => 
 
   const unidade = ESTRUTURA_SENASP.find((u) => u.sigla === dir);
   const recebidas = estado.demandas.filter((d) => d.dir === dir && d.situacao !== 'Rascunho');
-  const { prontos, semCodigo } = itensSemDfd(estado, dir);
+  const { prontos, esperando } = itensSemDfd(estado, dir);
   const dfds = estado.dfds.filter((d) => d.dir === dir).reverse();
   const semEnvio = (unidade?.coordenacoes ?? []).filter((c) => !recebidas.some((d) => d.coord === c.nome));
   const q = semAcento(busca);
@@ -72,7 +72,7 @@ export const DemandasDaDiretoria: React.FC<VisaoProps> = ({ estado, mudar }) => 
       </div>
       <SummaryBar testId="demandas-diretoria-resumo" items={[
         { label: 'Para analisar', value: String(recebidas.filter((d) => d.situacao === 'Enviada').length), unit: '' },
-        { label: 'Itens aceitos sem DFD', value: String(prontos.length + semCodigo.length), unit: '' },
+        { label: 'Itens aceitos sem DFD', value: String(prontos.length + esperando.length), unit: '' },
         { label: 'DFDs a lançar no PGC', value: String(dfds.filter((d) => !d.registrado).length), unit: '' },
         { label: 'Coordenações sem envio', value: String(semEnvio.length), unit: '' }
       ]} />
@@ -105,7 +105,7 @@ export const DemandasDaDiretoria: React.FC<VisaoProps> = ({ estado, mudar }) => 
         </AdminListShell>
       )}
       {etapa === 'montar' && (
-        <MontarDfds prontos={prontos} semCodigo={semCodigo} marcados={marcados} setMarcados={setMarcados} abertos={dfds.filter((d) => !d.registrado)}
+        <MontarDfds prontos={prontos} esperando={esperando} marcados={marcados} setMarcados={setMarcados} abertos={dfds.filter((d) => !d.registrado)}
           onCriar={(ids) => { const r = criarDfd(estado, dir, ids); mudar(r.estado); setMarcados([]); ir('dfds'); setDfdAberto(r.id); }}
           onIncluir={(id, ids) => { mudar(incluirNoDfd(estado, id, ids)); setMarcados([]); ir('dfds'); setDfdAberto(id); }} />
       )}
@@ -149,12 +149,12 @@ const DemandaRecebidaModal: React.FC<VisaoProps & { demanda: Demanda; onClose: (
 };
 
 interface MontarProps {
-  prontos: ItemComOrigem[]; semCodigo: ItemComOrigem[]; marcados: string[]; setMarcados: (ids: string[]) => void; abertos: Dfd[];
+  prontos: ItemComOrigem[]; esperando: ItemComOrigem[]; marcados: string[]; setMarcados: (ids: string[]) => void; abertos: Dfd[];
   onCriar: (ids: string[]) => void; onIncluir: (dfd: string, ids: string[]) => void;
 }
 
 /** O agrupamento é livre; o sistema só sugere juntar o mesmo item com a mesma finalidade. */
-const MontarDfds: React.FC<MontarProps> = ({ prontos, semCodigo, marcados, setMarcados, abertos, onCriar, onIncluir }) => {
+const MontarDfds: React.FC<MontarProps> = ({ prontos, esperando, marcados, setMarcados, abertos, onCriar, onIncluir }) => {
   const [destino, setDestino] = useState('');
   const grupos = new Map<string, ItemComOrigem[]>();
   for (const x of prontos) {
@@ -166,7 +166,7 @@ const MontarDfds: React.FC<MontarProps> = ({ prontos, semCodigo, marcados, setMa
   return (
     <>
       <p style={texto}>Marque os itens aceitos e crie o DFD. O agrupamento é livre; o sistema sugere juntar o mesmo item com a mesma finalidade.</p>
-      {semCodigo.length > 0 && <NoticeBar tone="warning">{plural(semCodigo.length, 'item aceito espera', 'itens aceitos esperam')} o código do catálogo e só entra em DFD depois da resposta da CGLIC: {lista(semCodigo.map((x) => x.item.pdm))}.</NoticeBar>}
+      {esperando.length > 0 && <NoticeBar tone="warning">{plural(esperando.length, 'item aceito espera', 'itens aceitos esperam')} a resposta da CGLIC e só depois dela vai para o DFD: {lista(esperando.map((x) => x.item.pdm))}.</NoticeBar>}
       {!prontos.length && <NoticeBar tone="success">Todos os itens aceitos com código já estão em algum DFD.</NoticeBar>}
       {[...grupos].map(([titulo, itens]) => {
         const ids = itens.map((x) => x.item.id);

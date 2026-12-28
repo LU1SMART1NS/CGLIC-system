@@ -220,7 +220,7 @@ const DecidirPedido: React.FC<VisaoProps & { pedido: Pedido; onClose: () => void
   return (
     <PedidoModal pedido={p} onClose={onClose} rodape={<><AppButton variant="outline" onClick={() => decidir(false)} data-testid="demandas-recusar">Recusar</AppButton><AppButton onClick={() => decidir(true)} data-testid="demandas-aprovar">Aprovar</AppButton></>}>
       {pedeCodigo(p.tipo) && <AppInput label="Código do catálogo (para aprovar)" inputMode="numeric" value={codigo} onChange={(e) => { setCodigo(e.target.value); setErro(''); }} hint="O código passa para o item da demanda, que fica pronto para o DFD." data-testid="demandas-codigo" />}
-      <AppTextarea label="Resposta à Coordenação (obrigatória para recusar)" rows={3} value={resposta} onChange={(e) => { setResposta(e.target.value); setErro(''); }} data-testid="demandas-resposta" />
+      <AppTextarea label="Resposta à Coordenação (obrigatória para recusar)" hint={p.demanda ? "Se recusar, a demanda volta à Coordenação, para trocar ou retirar o item." : undefined} rows={3} value={resposta} onChange={(e) => { setResposta(e.target.value); setErro(''); }} data-testid="demandas-resposta" />
       {erro && <NoticeBar tone="danger" testId="demandas-pedido-erro">{erro}</NoticeBar>}
     </PedidoModal>
   );

@@ -12,7 +12,7 @@ function proximoPasso(e: EstadoDemandas, d: Demanda): string {
   switch (situacaoDaDemanda(e, d)) {
     case 'Rascunho': return 'Terminar e enviar';
     case 'Com o ponto focal': return 'Em análise no ponto focal da Diretoria';
-    case 'Devolvida para ajuste': return 'Ajustar o que o ponto focal pediu';
+    case 'Devolvida para ajuste': return 'Fazer o ajuste pedido';
     case 'Aceita': return 'Ponto focal vai lançar no DFD';
     case 'Lançada no DFD': return `No DFD ${d.itens.map((i) => dfdDoItem(e, i.id)).find((x) => x?.registrado)?.numero} · CGLIC avaliando`;
     default: return `Contratação ${d.itens.map((i) => contratacaoDoItem(e, i.id)).find((x) => x?.registrada)?.numero}`;
