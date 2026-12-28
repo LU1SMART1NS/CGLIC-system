@@ -17,7 +17,7 @@ import {
   type GrupoPrincipal,
   type ModoFiltroGti
 } from './gruposGti';
-import type { BeneficiarioEmenda, ItemCaep, PedidoEmenda } from '../services/emendasService';
+import type { BeneficiarioEmenda, ItemCaep, LinhaPedido, PedidoEmenda } from '../services/emendasService';
 import type { PrecoDoItem } from '../services/emendasQuadroService';
 import { linhasAtivas, valorDaLinha } from '../utils/emendasPedidos';
 
@@ -114,7 +114,9 @@ export function fatiasDaCaptacao(
   pedidos: PedidoEmenda[],
   grupos: Map<string, GrupoBeneficiario>,
   itens: Map<string, ItemCaep>,
-  precos?: Map<string, PrecoDoItem>
+  precos?: Map<string, PrecoDoItem>,
+  /** Valor de cada linha; sem ele, o preço de hoje. O Pedido 360 passa o empenhado (valorDaLinhaNoPedido). */
+  valorDe: (l: LinhaPedido) => number = (l) => valorDaLinha(l, itens, precos)
 ): FatiasDaAta & { porBeneficiario: BeneficiariosDaFatia[] } {
   const porGrupo = new Map<GrupoDaFatia, Map<string, number>>();
   for (const p of pedidos) {
@@ -123,7 +125,7 @@ export function fatiasDaCaptacao(
       if (!l.beneficiarioId) continue;
       const g: GrupoDaFatia = grupos.get(l.beneficiarioId) ?? 'A_CONFIRMAR';
       const m = porGrupo.get(g) ?? new Map<string, number>();
-      m.set(l.beneficiarioId, (m.get(l.beneficiarioId) ?? 0) + valorDaLinha(l, itens, precos));
+      m.set(l.beneficiarioId, (m.get(l.beneficiarioId) ?? 0) + valorDe(l));
       porGrupo.set(g, m);
     }
   }
