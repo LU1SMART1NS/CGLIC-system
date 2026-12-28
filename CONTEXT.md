@@ -33,7 +33,7 @@ Perfis: **A** = Coordenador (`admin`), **G** = Gestor de atas e contratos (`gest
 | --- | --- | --- | --- |
 | Início | Painel | `/instrumentos` | A G GS L |
 | | Distribuição | `/atas/distribuicao` | A L |
-| Planejamento (PCA) | DFDs (com "Abrir DFD" pelo número) · Contratações · Itens · Execução | `/pca/dfds` (e `/pca/dfds/<ano>/<número>`, DFD 360) · `/pca/contratacoes` · `/pca/itens` · `/pca/execucao` (`/pca/consulta` leva aos DFDs) | A GP L (importa, devolve, aceita achado, grava o planejamento, ajusta a execução e liga as compras da UASG ao PCA: A GP) |
+| Planejamento (PCA) | DFDs (com "Abrir DFD" pelo número) · Contratações · Itens · Execução · Demandas (protótipo da coleta, dados fictícios e sem gravação; só coordenador e gestor de PCA) | `/pca/dfds` (e `/pca/dfds/<ano>/<número>`, DFD 360) · `/pca/contratacoes` · `/pca/itens` · `/pca/execucao` · `/pca/demandas` (`/pca/consulta` leva aos DFDs) | A GP L (importa, devolve, aceita achado, grava o planejamento, ajusta a execução e liga as compras da UASG ao PCA: A GP) |
 | Licitação | EPCs | `/licitacao/epcs` | A (só o coordenador, até a entrega 3) |
 | Carteira | Atas · Contratos · Itens | `/atas` · `/contratos` · `/itens` | A G GS L (GE: Atas e Itens) |
 | | Ata 360 · Item · Contrato 360 | `/atas/detalhe/:ataKey` · `…/itens/:numeroItem` · `/contratos/:contractKey` | A G GS L |

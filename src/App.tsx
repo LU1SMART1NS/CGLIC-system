@@ -61,6 +61,7 @@ const PcaCargasPage = lazyComRecarga(() => import('./components/pca/PcaCargasPag
 const PcaDfdsPage = lazyComRecarga(() => import('./components/pca/PcaDfdsPage').then((m) => ({ default: m.PcaDfdsPage })));
 const PcaContratacoesPage = lazyComRecarga(() => import('./components/pca/PcaContratacoesPage').then((m) => ({ default: m.PcaContratacoesPage })));
 const PcaExecucaoPage = lazyComRecarga(() => import('./components/pca/PcaExecucaoPage').then((m) => ({ default: m.PcaExecucaoPage })));
+const DemandasPage = lazyComRecarga(() => import('./components/pca/demandas/DemandasPage').then((m) => ({ default: m.DemandasPage })));
 const PcaItensPage = lazyComRecarga(() => import('./components/pca/PcaItensPage').then((m) => ({ default: m.PcaItensPage })));
 const EtapasLicitacaoPage = lazyComRecarga(() => import('./components/licitacao/EtapasLicitacaoPage').then((m) => ({ default: m.EtapasLicitacaoPage })));
 const ModelosCronogramaPage = lazyComRecarga(() => import('./components/licitacao/ModelosCronogramaPage').then((m) => ({ default: m.ModelosCronogramaPage })));
@@ -649,6 +650,14 @@ const AppContent: React.FC = () => {
               element={
                 <RequireRole allowedRoles={['admin', 'gestor_pca', 'leitor']}>
                   <PcaExecucaoPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/pca/demandas"
+              element={
+                <RequireRole allowedRoles={['admin', 'gestor_pca']}>
+                  <DemandasPage />
                 </RequireRole>
               }
             />

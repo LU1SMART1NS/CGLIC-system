@@ -81,7 +81,7 @@ Seguir o modelo das emendas (migration 155):
 - **Início:** o gestor de PCA entra no Painel dele (`/pca/inicio`), como o gestor de fiscalização; o coordenador e a
   consulta veem o grupo PCA no Início deles.
 
-As áreas requisitantes **não** usam o módulo na primeira versão. Elas continuam a receber a devolução pelo PGC, com o despacho que o módulo preparou. Uma visão de leitura por área (a qualidade dos próprios DFDs) fica para depois.
+As áreas requisitantes **não** usam o módulo na primeira versão. Elas continuam a receber a devolução pelo PGC, com o despacho que o módulo preparou. Uma visão de leitura por área (a qualidade dos próprios DFDs) fica para depois. Para o PCA 2028 está em protótipo a coleta de demandas, em que as Coordenações e os pontos focais passam a usar o sistema (seção 8.1).
 
 ## 6. Telas
 
@@ -221,6 +221,31 @@ Decisões de 14/12/2026:
 
   A chave da contratação sem o ano não foi mudada: no PCA publicado, o número da contratação sempre termina no ano do próprio PCA (13 de 13 em 2026 e 80 de 80 em 2027).
 
+### 8.1 Coleta de demandas (em protótipo)
+
+Situação em 28/12/2026: o protótipo está no sistema, em Planejamento › Demandas (`/pca/demandas`, `src/components/pca/demandas/`), no padrão visual das outras telas. Uma aba para cada papel: Coordenação, Ponto focal, Consolidação, Finalidades e Pontos focais. Só o coordenador e o gestor de PCA veem. Os dados são fictícios e ficam só na memória da tela: nada é gravado, e recarregar volta ao começo. Ainda não tem número de entrega, migration nem data. As regras estão em funções puras (`demandasEstado.ts`), com testes; na construção, as travas passam para o banco. **O repositório é público:** demandas, valores e justificativas reais não entram no código.
+
+**Fluxo:** a Coordenação cadastra a demanda → envia ao ponto focal da Diretoria → o ponto focal aceita ou devolve, agrupa os itens em DFDs, lança no PGC e registra o nº do DFD → a CGLIC consolida, forma as contratações e registra o nº do PGC → a carga do CSV confirma. O sistema continua sem gravar no PGC.
+
+| Tela | Quem usa | Para quê |
+|---|---|---|
+| Minhas demandas (Demandas · Meus pedidos à CGLIC) | Coordenação | cadastrar a demanda por política ou por item, com uma justificativa por demanda; acompanhar a situação; ver a resposta da CGLIC a cada pedido |
+| Demandas da Diretoria (Recebidas · Montar DFDs · DFDs · Conferência com o PGC) | Ponto focal | aceitar ou devolver; agrupar; copiar o pacote para o PGC; registrar o nº do DFD; ver as diferenças da carga |
+| Unidades e pontos focais | CGLIC | cadastrar, alterar, inativar e reativar Diretorias, Coordenações-Gerais e Coordenações; vincular titular e substituto por Diretoria |
+| Consolidação (Acompanhamento · Consolidar · Contratações · Pedidos à CGLIC) | CGLIC | ver todas as etapas; formar contratações; decidir os pedidos |
+
+**Situações:**
+- **Demanda:** Rascunho → Enviada ao ponto focal → Devolvida para ajuste (volta à Coordenação) ou aceita → Lançada no DFD → Em contratação.
+- **DFD:** A lançar → Lançado no PGC → Confirmado pela carga ou Diferente na carga. Reaberto, até a publicação do PCA.
+- **Contratação:** A registrar → Registrada no PGC → Confirmada pela carga.
+- **Pedido à CGLIC:** Pendente → Aprovado ou Recusado. Cancelado, se a Coordenação remover o item antes da resposta.
+
+**Item da demanda:** busca em linguagem comum → área (só aquelas em que o item é objeto) → finalidade → código indicado pela CGLIC → adaptações → quantidade e valor. Todos os CATMATs em uso do PDM aparecem, com selo (indicada, alternativa, atenção, não recomendada, sem avaliação). O catálogo foi lido na API do catálogo web (`cnbs.estaleiro.serpro.gov.br/cnbs-api`), que informa os itens suspensos; os dados abertos não informam. Antes de construir, conferir se essa API pode ser usada pelo servidor (princípio 2: só fontes públicas ou exportadas).
+
+**Em aberto:**
+- o cadastro de unidades na construção: `internal_departments` já existe, mas é plano (sigla e nome, sem tipo nem unidade superior) e é editado por quem tem `departments.manage`, permissão que precisa ser conferida para o perfil da CGLIC que usará a tela;
+- modelos de mercado: levantados só para as pick-ups; os valores do protótipo são fictícios.
+
 ## 9. Testes
 
 - **Funções puras:** leitura do CSV, nível do item, cada regra do detector, diferença entre cargas, texto do despacho. Usam o CSV real do PCA 2027 com os dados pessoais trocados.
@@ -232,7 +257,7 @@ Decisões de 14/12/2026:
 ## 10. Fora da primeira versão
 
 - **Leitura da justificativa (Q5) e uso de IA.** Só seria possível se a responsável enviasse o PDF do DFD, um por vez. Com o PDF, o servidor extrairia a justificativa e uma IA sugeriria os itens do catálogo. A decisão sobre o uso de IA ficou para depois.
-- **Visão das áreas requisitantes.**
+- **Visão das áreas requisitantes.** Retomada no protótipo da coleta de demandas (seção 8.1).
 - **Q6**, enquanto o campo não estiver em nenhuma fonte.
 - **Gravação no PGC:** nunca.
 
@@ -252,7 +277,7 @@ Tomadas em 10/12/2026:
 
 1. Perfil próprio **Gestor de PCA** (`gestor_pca`).
 2. Consolidação (entrega 3) antes do PCA publicado (entrega 4).
-3. As áreas requisitantes não usam o módulo na primeira versão.
+3. As áreas requisitantes não usam o módulo na primeira versão. (Revista em dezembro de 2026 para a coleta de demandas: decisão 15.)
 4. Tela **Consulta DFD** na entrega 1: a pessoa escolhe a área requisitante (a "Unidade") e informa o número e o ano do DFD; a resposta mostra em que contratação entrou cada item. A UASG fica como terceiro campo (200331 por padrão). No PGC o número do DFD é único na UASG (no PCA 2027, nenhum dos 129 DFDs aparece em duas áreas); se o DFD for de outra área, a tela diz de qual.
 5. O CSV do PCA 2027 é a base de testes.
 
@@ -271,3 +296,29 @@ Tomadas em 14/12/2026 (entrega 4):
 12. A conferência com o PCA publicado fica na aba Contratações (coluna e filtro), e o histórico de alterações na janela da contratação.
 13. A Q4 sai do plano: o objeto do DFD só aparece no publicado, depois da aprovação, e sem o número do DFD.
 14. O servidor lê o publicado uma vez por dia; a gestora de PCA pode pedir a leitura na hora.
+
+Tomadas em dezembro de 2026 (protótipo da coleta de demandas, seção 8.1):
+
+15. As Coordenações e os pontos focais das Diretorias passam a usar o sistema para a coleta de demandas. Revê a decisão 3.
+16. O ponto focal aceita ou devolve com motivo, mas não altera o pedido: quem ajusta é a Coordenação. Sem ponto focal vinculado, a demanda da unidade fica em rascunho.
+17. A CGLIC cadastra os pontos focais, com titular e substituto por Diretoria.
+18. O agrupamento em DFDs é livre; o sistema só sugere. No pacote para o PGC, material e serviço têm numeração própria, e o valor unitário é a média ponderada das estimativas, com a faixa de valores.
+19. O DFD pode ser reaberto até a publicação do PCA, que o sistema detecta sozinho.
+20. A CGLIC consolida por finalidade ou por PDM, e cada sugestão cria a sua contratação. Misturar PDMs pede confirmação. A divisão em lotes fica para o Termo de Referência. Itens lançados direto no PGC entram com aviso.
+21. A CGLIC registra o nº da contratação dado pelo PGC, e a carga do CSV confirma.
+22. Item sem orientação, sem código ou fora da lista não trava a demanda: gera um pedido à CGLIC. São cinco tipos: área, finalidade, item na tabela, código no catálogo e classificar item. Recusar exige resposta, e a Coordenação acompanha em "Meus pedidos à CGLIC".
+23. Numeração: demanda no padrão do ComprasSUSP (AAAA + 5 dígitos + `-CGLIC-DGFNSP`) e pedido AAAA + 5 dígitos + `-PED`.
+24. A lista de DFDs do ponto focal segue o padrão da lista de contratações da CGLIC: filtros, situação e ações em ícones; a linha abre o detalhe abaixo.
+
+Tomadas em 28/12/2026 (coleta de demandas):
+
+25. A CGLIC, como setor de contratações, cadastra as Diretorias, as Coordenações-Gerais e as Coordenações. O organograma de 2024 é só a carga inicial. O Gabinete é uma unidade como as outras: a CGLIC vincula o ponto focal dele quando houver.
+26. Por enquanto, um usuário só pode ser ponto focal de uma unidade.
+27. A Coordenação só edita a demanda que está com ela (Rascunho ou Devolvida para ajuste). Quando a situação muda, a demanda fica só para consulta, com os itens travados. Na construção, a trava é conferida no banco (RPC), não só na tela.
+28. Remover da demanda, enquanto ela está com a Coordenação, um item com pedido pendente cancela o pedido, com registro no histórico.
+29. Unidade extinta ou fundida é inativada, não excluída: deixa de cadastrar e enviar demandas novas e sai das listas de escolha; o histórico fica preservado e ela pode ser reativada. No protótipo, as demandas já enviadas seguem até o fim, e uma unidade com outras ativas abaixo dela só pode ser inativada depois delas.
+30. O servidor pode usar a API do catálogo web para saber quais itens estão suspensos.
+31. O cadastro Unidades Internas ganha o tipo e a unidade superior, no lugar de um cadastro novo só para a coleta (construído no commit eeb6cd8f e retirado do branch até a migration, a renumerar, poder ser aplicada). A sigla continua obrigatória também nas Coordenações, porque é por ela que as alocações e as áreas do PGC se ligam à unidade. O Gestor de PCA passa a editar, com o coordenador e o gestor de saldos (escolha feita na construção, a confirmar).
+32. A tabela que orienta a Coordenação (item, finalidade e instituições) é mantida pelo setor de contratações na própria tela: finalidades e instituições podem ser criadas a qualquer momento, sem depender de alteração no sistema.
+33. Força Nacional não é instituição nessa tabela: é uma Diretoria (DFNSP) e fica no organograma, como quem pede.
+34. Um código pode estar em mais de uma finalidade; no pacote do DFD ele é uma linha só, com a divisão por finalidade ao lado.
