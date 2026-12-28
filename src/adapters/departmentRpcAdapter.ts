@@ -4,7 +4,6 @@ import type {
   RpcDeleteDepartmentResult, 
   RpcMergeDepartmentResult 
 } from '../types/rpc';
-import type { TipoUnidade } from '../utils/unidadesInternas';
 import { mapPostgresErrorToAppError } from './rpcErrorAdapter';
 
 export interface DepartmentInput {
@@ -13,9 +12,6 @@ export interface DepartmentInput {
   nomeCompleto: string;
   descricao?: string;
   ativo?: boolean;
-  /** Sem o tipo, o banco mantém o tipo e a unidade superior como estão (migration 360). */
-  tipo?: TipoUnidade;
-  superiorId?: string | null;
 }
 
 /**
@@ -43,8 +39,7 @@ export async function saveDepartmentRpc(input: DepartmentInput): Promise<RpcDepa
       p_sigla: cleanSigla,
       p_nome_completo: cleanNome,
       p_descricao: input.descricao ? input.descricao.trim() : null,
-      p_ativo: input.ativo !== undefined ? Boolean(input.ativo) : true,
-      ...(input.tipo ? { p_tipo: input.tipo, p_superior_id: input.superiorId || null } : {})
+      p_ativo: input.ativo !== undefined ? Boolean(input.ativo) : true
     });
 
     if (error) {

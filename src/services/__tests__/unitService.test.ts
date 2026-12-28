@@ -25,11 +25,11 @@ describe('fetchDepartments: o banco é a única fonte do catálogo', () => {
 
   it('mapeia as linhas do banco', async () => {
     order.mockResolvedValueOnce({
-      data: [{ id: 'uuid-1', sigla: 'DSUSP', nome_completo: 'Diretoria do Sistema Único', descricao: null, ativo: true, tipo: 'coordenacao', superior_id: 'uuid-0', created_at: '2026-10-02' }],
+      data: [{ id: 'uuid-1', sigla: 'DSUSP', nome_completo: 'Diretoria do Sistema Único', descricao: null, ativo: true, created_at: '2026-10-02' }],
       error: null
     });
     await expect(fetchDepartments()).resolves.toEqual([
-      { id: 'uuid-1', sigla: 'DSUSP', nomeCompleto: 'Diretoria do Sistema Único', descricao: '', ativo: true, tipo: 'coordenacao', superiorId: 'uuid-0', criadoEm: '2026-10-02' }
+      { id: 'uuid-1', sigla: 'DSUSP', nomeCompleto: 'Diretoria do Sistema Único', descricao: '', ativo: true, criadoEm: '2026-10-02' }
     ]);
   });
 

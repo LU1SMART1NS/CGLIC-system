@@ -639,7 +639,7 @@ export const navigationConfig: NavItem[] = [
         allowedRoles: ['admin', 'gestor', 'gestor_saldos', 'leitor']
       },
       {
-        // Cadastro das unidades internas usadas na alocação de itens. Edição: admin, gestor_saldos e gestor_pca.
+        // Cadastro das unidades internas usadas na alocação de itens. Edição: admin e gestor_saldos.
         id: 'admin-unidades-internas',
         label: 'Unidades Internas',
         icon: Building2,
@@ -647,7 +647,7 @@ export const navigationConfig: NavItem[] = [
         status: 'active',
         group: 'Atas e Contratos',
         matchPrefixes: ['/admin/departamentos'],
-        allowedRoles: ['admin', 'gestor', 'gestor_saldos', 'gestor_pca', 'leitor']
+        allowedRoles: ['admin', 'gestor', 'gestor_saldos', 'leitor']
       },
       {
         // Cadastro dos programas da Fiscalização (migration 265), no grupo Fiscalização.

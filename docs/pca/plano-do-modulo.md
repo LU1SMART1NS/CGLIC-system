@@ -240,10 +240,10 @@ Situação em 28/12/2026: protótipo navegável com quatro telas, com dados de e
 - **Contratação:** A registrar → Registrada no PGC → Confirmada pela carga.
 - **Pedido à CGLIC:** Pendente → Aprovado ou Recusado. Cancelado, se a Coordenação remover o item antes da resposta.
 
-**Item da demanda:** busca em linguagem comum → área (só aquelas em que o item é objeto) → finalidade → código indicado pela CGLIC → adaptações → quantidade e valor. Todos os CATMATs em uso do PDM aparecem, com selo (indicada, alternativa, atenção, não recomendada, sem avaliação). O catálogo foi lido na API do catálogo web (`cnbs.estaleiro.serpro.gov.br/cnbs-api`), que informa os itens suspensos; os dados abertos não informam. O servidor pode usar essa API (decisão 30).
+**Item da demanda:** busca em linguagem comum → área (só aquelas em que o item é objeto) → finalidade → código indicado pela CGLIC → adaptações → quantidade e valor. Todos os CATMATs em uso do PDM aparecem, com selo (indicada, alternativa, atenção, não recomendada, sem avaliação). O catálogo foi lido na API do catálogo web (`cnbs.estaleiro.serpro.gov.br/cnbs-api`), que informa os itens suspensos; os dados abertos não informam. Antes de construir, conferir se essa API pode ser usada pelo servidor (princípio 2: só fontes públicas ou exportadas).
 
 **Em aberto:**
-- os pontos focais de cada unidade ainda não existem no sistema; o cadastro de unidades já tem tipo e unidade superior (migration 360);
+- o cadastro de unidades na construção: `internal_departments` já existe, mas é plano (sigla e nome, sem tipo nem unidade superior) e é editado por quem tem `departments.manage`, permissão que precisa ser conferida para o perfil da CGLIC que usará a tela;
 - modelos de mercado: levantados só para as pick-ups; os valores do protótipo são fictícios.
 
 ## 9. Testes

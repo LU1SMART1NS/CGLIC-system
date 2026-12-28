@@ -62,16 +62,6 @@ export function mapPostgresErrorToAppError(error: any): AppMutationError {
     };
   }
 
-  if (message.includes('DEPARTMENT_HAS_ACTIVE_CHILDREN')) {
-    const texto = /DEPARTMENT_HAS_ACTIVE_CHILDREN:\s*(.+)$/s.exec(message)?.[1]?.trim();
-    return {
-      code: 'DEPARTMENT_HAS_ACTIVE_CHILDREN',
-      message: texto || 'Esta unidade tem outras ativas ligadas a ela. Desative-as ou mude o vínculo delas antes.',
-      sqlState: '22023',
-      details: error
-    };
-  }
-
   if (message.includes('INACTIVE_DEPARTMENT')) {
     const texto = /INACTIVE_DEPARTMENT:\s*(.+)$/s.exec(message)?.[1]?.trim();
     return {

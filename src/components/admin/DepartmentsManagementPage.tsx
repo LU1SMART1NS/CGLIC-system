@@ -21,7 +21,6 @@ import { useMergeDepartment } from '../../hooks/useMergeDepartment';
 import { useUnidadesEmUso } from '../../hooks/useUnidadesEmUso';
 import { fetchAllAllocationsGlobal } from '../../services/allocationService';
 import type { InternalDepartment } from '../../services/unitService';
-import { TIPOS_UNIDADE, rotuloTipoUnidade, superioresPossiveis, type TipoUnidade } from '../../utils/unidadesInternas';
 
 export const DepartmentsManagementPage: React.FC = () => {
   const { data: departments = [], isLoading: isDepartmentsLoading, isError: isDepartmentsError, error: departmentsError, refetch } = useDepartments();
@@ -33,8 +32,6 @@ export const DepartmentsManagementPage: React.FC = () => {
 
   const [sigla, setSigla] = useState('');
   const [nomeCompleto, setNomeCompleto] = useState('');
-  const [tipo, setTipo] = useState<TipoUnidade | ''>('');
-  const [superiorId, setSuperiorId] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   // Editar não muda a situação nem a descrição (o salvar grava os dois).
   const [editing, setEditing] = useState<InternalDepartment | null>(null);
@@ -43,11 +40,9 @@ export const DepartmentsManagementPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'todas' | 'ativas' | 'inativas'>('todas');
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
-  // Mesma regra do backend (departments.manage): admin, gestor de saldos e gestor de PCA editam; os demais consultam.
-  // Unificar nomes antigos mexe nas alocações (allocations.manage): o gestor de PCA não faz.
+  // Mesma regra do backend (departments.manage): admin e gestor de saldos editam; os demais consultam.
   const { role } = useAuth();
-  const canMerge = role === 'admin' || role === 'gestor_saldos';
-  const canManage = canMerge || role === 'gestor_pca';
+  const canManage = role === 'admin' || role === 'gestor_saldos';
 
   // Detecção de registros legados ou variações com erro de digitação
   const [legacyNames, setLegacyNames] = useState<string[]>([]);
@@ -56,8 +51,8 @@ export const DepartmentsManagementPage: React.FC = () => {
   const isSubmitting = saveMutation.isPending || deleteMutation.isPending || mergeMutation.isPending;
 
   useEffect(() => {
-    if (canMerge) detectLegacyAllocations(departments);
-  }, [departments, canMerge]);
+    detectLegacyAllocations(departments);
+  }, [departments]);
 
   const detectLegacyAllocations = async (currentDeps: InternalDepartment[]) => {
     if (!currentDeps || currentDeps.length === 0) return;
@@ -105,26 +100,13 @@ export const DepartmentsManagementPage: React.FC = () => {
       return;
     }
 
-    // A unidade antiga, sem tipo, pode ser salva sem classificar; a nova, não.
-    if (!tipo && !editing) {
-      toast.error('Informe o tipo da unidade.');
-      return;
-    }
-
-    if (tipo && tipo !== 'diretoria' && !superiorId) {
-      toast.error('Informe a unidade superior.');
-      return;
-    }
-
     try {
       await saveMutation.mutateAsync({
         id: editingId || undefined,
         sigla: cleanSigla,
         nomeCompleto: cleanNome,
         descricao: editing?.descricao || undefined,
-        ativo: editing ? editing.ativo : true,
-        tipo: tipo || undefined,
-        superiorId: superiorId || null
+        ativo: editing ? editing.ativo : true
       });
 
       toast.success(editingId ? `Unidade "${cleanSigla}" atualizada com sucesso.` : `Unidade "${cleanSigla}" cadastrada com sucesso.`);
@@ -140,8 +122,6 @@ export const DepartmentsManagementPage: React.FC = () => {
     setEditing(null);
     setSigla('');
     setNomeCompleto('');
-    setTipo('');
-    setSuperiorId('');
   };
 
   const handleNew = () => {
@@ -149,8 +129,6 @@ export const DepartmentsManagementPage: React.FC = () => {
     setEditing(null);
     setSigla('');
     setNomeCompleto('');
-    setTipo('');
-    setSuperiorId('');
     setIsModalOpen(true);
   };
 
@@ -158,8 +136,6 @@ export const DepartmentsManagementPage: React.FC = () => {
     setEditingId(d.id);
     setEditing(d);
     setSigla(d.sigla);
-    setTipo(d.tipo ?? '');
-    setSuperiorId(d.superiorId ?? '');
     setNomeCompleto(d.nomeCompleto);
     setIsModalOpen(true);
   };
@@ -229,17 +205,14 @@ export const DepartmentsManagementPage: React.FC = () => {
     }
   };
 
-  const siglaPorId = useMemo(() => new Map(departments.map((d) => [d.id, d.sigla])), [departments]);
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return departments.filter((d) => {
       if (statusFilter === 'ativas' && !d.ativo) return false;
       if (statusFilter === 'inativas' && d.ativo) return false;
-      const superior = siglaPorId.get(d.superiorId ?? '') ?? '';
-      return !term || [d.sigla, d.nomeCompleto, superior].some((t) => t.toLowerCase().includes(term));
+      return !term || d.sigla.toLowerCase().includes(term) || d.nomeCompleto.toLowerCase().includes(term);
     });
-  }, [departments, siglaPorId, search, statusFilter]);
-  const superiores = superioresPossiveis(departments, tipo, editing);
+  }, [departments, search, statusFilter]);
   const hasActiveFilters = Boolean(search) || statusFilter !== 'todas';
   const totalAtivas = departments.filter((d) => d.ativo).length;
 
@@ -247,7 +220,7 @@ export const DepartmentsManagementPage: React.FC = () => {
     <PageContainer style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <PageHeader
         title="Unidades Internas"
-        subtitle="Diretorias, coordenações-gerais e coordenações da SENASP, usadas na alocação dos itens e no planejamento."
+        subtitle="Diretorias, coordenações-gerais e coordenações oficiais da SENASP usadas no controle de cotas."
         icon={<Building2 size={26} color="var(--primary)" aria-hidden="true" />}
         actions={
           canManage ? (
@@ -257,7 +230,7 @@ export const DepartmentsManagementPage: React.FC = () => {
       />
 
       {/* Higienização de nomes legados / digitados incorretamente */}
-      {canMerge && legacyNames.length > 0 && (
+      {canManage && legacyNames.length > 0 && (
         <div
           data-testid="departments-legacy-panel"
           style={{ background: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', borderRadius: '8px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
@@ -310,7 +283,7 @@ export const DepartmentsManagementPage: React.FC = () => {
 
       <CarteiraFilterBar
         busca={search}
-        searchPlaceholder="Buscar por sigla, nome ou unidade superior..."
+        searchPlaceholder="Buscar por sigla ou nome..."
         onChangeBusca={setSearch}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={() => {
@@ -351,21 +324,7 @@ export const DepartmentsManagementPage: React.FC = () => {
               priority: 'primary',
               render: (d) => <span style={{ fontWeight: 700, color: d.ativo ? 'var(--primary)' : '#64748b' }}>{d.sigla}</span>
             },
-            { key: 'nomeCompleto', header: 'Nome completo', mobileLabel: 'Nome', sortValue: (d) => d.nomeCompleto, render: (d) => d.nomeCompleto },
-            {
-              key: 'tipo',
-              header: 'Tipo',
-              width: '190px',
-              sortValue: (d) => rotuloTipoUnidade(d.tipo),
-              render: (d) => (d.tipo ? rotuloTipoUnidade(d.tipo) : <StatusBadge label="A classificar" variant="warning" size="sm" dot={false} />)
-            },
-            {
-              key: 'superior',
-              header: 'Ligada a',
-              width: '140px',
-              sortValue: (d) => siglaPorId.get(d.superiorId ?? '') ?? '',
-              render: (d) => siglaPorId.get(d.superiorId ?? '') ?? '—'
-            },
+            { key: 'nomeCompleto', header: 'Nome completo / Diretoria', mobileLabel: 'Nome', sortValue: (d) => d.nomeCompleto, render: (d) => d.nomeCompleto },
             {
               key: 'situacao',
               header: 'Situação',
@@ -433,36 +392,13 @@ export const DepartmentsManagementPage: React.FC = () => {
             required
           />
           <AppInput
-            label="Nome completo *"
+            label="Nome completo / Diretoria *"
             placeholder="Ex: Diretoria da Força Nacional de Segurança Pública"
             value={nomeCompleto}
             onChange={(e) => setNomeCompleto(e.target.value)}
             disabled={isSubmitting}
             required
           />
-          <AppSelect
-            label={editing && !editing.tipo ? 'Tipo' : 'Tipo *'}
-            value={tipo}
-            onChange={(e) => {
-              setTipo(e.target.value as TipoUnidade | '');
-              setSuperiorId('');
-            }}
-            disabled={isSubmitting}
-            required={!editing || Boolean(editing.tipo)}
-          >
-            <option value="">{editing && !editing.tipo ? 'A classificar' : 'Escolha o tipo'}</option>
-            {TIPOS_UNIDADE.map((t) => (
-              <option key={t.id} value={t.id}>{t.label}</option>
-            ))}
-          </AppSelect>
-          {tipo && tipo !== 'diretoria' && (
-            <AppSelect label="Ligada a *" value={superiorId} onChange={(e) => setSuperiorId(e.target.value)} disabled={isSubmitting} required>
-              <option value="">{superiores.length > 0 ? 'Escolha a unidade superior' : 'Cadastre ou classifique antes a Diretoria'}</option>
-              {superiores.map((u) => (
-                <option key={u.id} value={u.id}>{u.sigla} - {u.nomeCompleto}</option>
-              ))}
-            </AppSelect>
-          )}
         </form>
       </Modal>
       {dialog}

@@ -185,7 +185,7 @@ BEGIN
   -- ============================================================
   -- Caso 8: inspeção estática — has_role não pode aparecer em nenhuma das duas RPCs
   -- ============================================================
-  IF pg_get_functiondef('public.save_internal_department_atomic(varchar,varchar,varchar,text,boolean,text,varchar)'::regprocedure) ILIKE '%has_role%' THEN
+  IF pg_get_functiondef('public.save_internal_department_atomic(varchar,varchar,varchar,text,boolean)'::regprocedure) ILIKE '%has_role%' THEN
     RAISE EXCEPTION 'FALHA CRÍTICA (Caso 8): save_internal_department_atomic ainda referencia has_role().';
   END IF;
   IF pg_get_functiondef('public.delete_internal_department_atomic(varchar,boolean)'::regprocedure) ILIKE '%has_role%' THEN
@@ -258,13 +258,13 @@ BEGIN
   -- ============================================================
   -- Caso 10: anon/PUBLIC continuam sem execução
   -- ============================================================
-  IF has_function_privilege('anon', 'public.save_internal_department_atomic(varchar,varchar,varchar,text,boolean,text,varchar)', 'EXECUTE') THEN
+  IF has_function_privilege('anon', 'public.save_internal_department_atomic(varchar,varchar,varchar,text,boolean)', 'EXECUTE') THEN
     RAISE EXCEPTION 'FALHA CRÍTICA (Caso 10): role anon tem EXECUTE em save_internal_department_atomic.';
   END IF;
   IF has_function_privilege('anon', 'public.delete_internal_department_atomic(varchar,boolean)', 'EXECUTE') THEN
     RAISE EXCEPTION 'FALHA CRÍTICA (Caso 10): role anon tem EXECUTE em delete_internal_department_atomic.';
   END IF;
-  IF NOT has_function_privilege('authenticated', 'public.save_internal_department_atomic(varchar,varchar,varchar,text,boolean,text,varchar)', 'EXECUTE') THEN
+  IF NOT has_function_privilege('authenticated', 'public.save_internal_department_atomic(varchar,varchar,varchar,text,boolean)', 'EXECUTE') THEN
     RAISE EXCEPTION 'FALHA (Caso 10): role authenticated deveria continuar com EXECUTE em save_internal_department_atomic.';
   END IF;
   IF NOT has_function_privilege('authenticated', 'public.delete_internal_department_atomic(varchar,boolean)', 'EXECUTE') THEN
