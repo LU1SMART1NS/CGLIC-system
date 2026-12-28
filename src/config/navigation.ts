@@ -263,6 +263,17 @@ export const navigationConfig: NavItem[] = [
         status: 'active',
         matchPrefixes: ['/pca/execucao'],
         allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // Coleta de demandas do próximo PCA: protótipo com dados fictícios, sem gravação (pedido de 28/12/2026). A consulta
+        // não vê, para ninguém tomar os exemplos por dados reais.
+        id: 'pca-demandas',
+        label: 'Demandas',
+        icon: ClipboardList,
+        route: '/pca/demandas',
+        status: 'active',
+        matchPrefixes: ['/pca/demandas'],
+        allowedRoles: ['admin', 'gestor_pca']
       }
     ]
   },
