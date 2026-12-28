@@ -231,21 +231,20 @@ Situação em 28/12/2026: protótipo navegável com quatro telas, com dados de e
 |---|---|---|
 | Minhas demandas (Demandas · Meus pedidos à CGLIC) | Coordenação | cadastrar a demanda por política ou por item, com uma justificativa por demanda; acompanhar a situação; ver a resposta da CGLIC a cada pedido |
 | Demandas da Diretoria (Recebidas · Montar DFDs · DFDs · Conferência com o PGC) | Ponto focal | aceitar ou devolver; agrupar; copiar o pacote para o PGC; registrar o nº do DFD; ver as diferenças da carga |
-| Pontos focais | CGLIC | vincular titular e substituto por Diretoria |
+| Unidades e pontos focais | CGLIC | cadastrar e alterar Diretorias, Coordenações-Gerais e Coordenações; vincular titular e substituto por Diretoria |
 | Consolidação (Acompanhamento · Consolidar · Contratações · Pedidos à CGLIC) | CGLIC | ver todas as etapas; formar contratações; decidir os pedidos |
 
 **Situações:**
 - **Demanda:** Rascunho → Enviada ao ponto focal → Devolvida para ajuste (volta à Coordenação) ou aceita → Lançada no DFD → Em contratação.
 - **DFD:** A lançar → Lançado no PGC → Confirmado pela carga ou Diferente na carga. Reaberto, até a publicação do PCA.
 - **Contratação:** A registrar → Registrada no PGC → Confirmada pela carga.
-- **Pedido à CGLIC:** Pendente → Aprovado ou Recusado.
+- **Pedido à CGLIC:** Pendente → Aprovado ou Recusado. Cancelado, se a Coordenação remover o item antes da resposta.
 
 **Item da demanda:** busca em linguagem comum → área (só aquelas em que o item é objeto) → finalidade → código indicado pela CGLIC → adaptações → quantidade e valor. Todos os CATMATs em uso do PDM aparecem, com selo (indicada, alternativa, atenção, não recomendada, sem avaliação). O catálogo foi lido na API do catálogo web (`cnbs.estaleiro.serpro.gov.br/cnbs-api`), que informa os itens suspensos; os dados abertos não informam. Antes de construir, conferir se essa API pode ser usada pelo servidor (princípio 2: só fontes públicas ou exportadas).
 
 **Em aberto:**
-- o Gabinete terá ponto focal próprio, ou as Coordenações dele enviam a outro;
-- um usuário pode ser ponto focal de mais de uma unidade (o protótipo diz que não);
-- o que acontece com o pedido pendente quando o item que o gerou é removido da demanda;
+- como inativar ou fundir uma unidade que já tem demandas (o protótipo só cadastra e altera);
+- o cadastro de unidades na construção: `internal_departments` já existe, mas é plano (sigla e nome, sem tipo nem unidade superior) e é editado por quem tem `departments.manage`, permissão que precisa ser conferida para o perfil da CGLIC que usará a tela;
 - modelos de mercado: levantados só para as pick-ups; os valores do protótipo são fictícios.
 
 ## 9. Testes
@@ -311,3 +310,10 @@ Tomadas em dezembro de 2026 (protótipo da coleta de demandas, seção 8.1):
 22. Item sem orientação, sem código ou fora da lista não trava a demanda: gera um pedido à CGLIC. São cinco tipos: área, finalidade, item na tabela, código no catálogo e classificar item. Recusar exige resposta, e a Coordenação acompanha em "Meus pedidos à CGLIC".
 23. Numeração: demanda no padrão do ComprasSUSP (AAAA + 5 dígitos + `-CGLIC-DGFNSP`) e pedido AAAA + 5 dígitos + `-PED`.
 24. A lista de DFDs do ponto focal segue o padrão da lista de contratações da CGLIC: filtros, situação e ações em ícones; a linha abre o detalhe abaixo.
+
+Tomadas em 28/12/2026 (coleta de demandas):
+
+25. A CGLIC, como setor de contratações, cadastra as Diretorias, as Coordenações-Gerais e as Coordenações. O organograma de 2024 é só a carga inicial. O Gabinete é uma unidade como as outras: a CGLIC vincula o ponto focal dele quando houver.
+26. Por enquanto, um usuário só pode ser ponto focal de uma unidade.
+27. A Coordenação só edita a demanda que está com ela (Rascunho ou Devolvida para ajuste). Quando a situação muda, a demanda fica só para consulta, com os itens travados. Na construção, a trava é conferida no banco (RPC), não só na tela.
+28. Remover da demanda, enquanto ela está com a Coordenação, um item com pedido pendente cancela o pedido, com registro no histórico. (Proposta decorrente da decisão 27, a confirmar.)
