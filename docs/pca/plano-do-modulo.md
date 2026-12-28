@@ -231,7 +231,7 @@ Situação em 28/12/2026: protótipo navegável com quatro telas, com dados de e
 |---|---|---|
 | Minhas demandas (Demandas · Meus pedidos à CGLIC) | Coordenação | cadastrar a demanda por política ou por item, com uma justificativa por demanda; acompanhar a situação; ver a resposta da CGLIC a cada pedido |
 | Demandas da Diretoria (Recebidas · Montar DFDs · DFDs · Conferência com o PGC) | Ponto focal | aceitar ou devolver; agrupar; copiar o pacote para o PGC; registrar o nº do DFD; ver as diferenças da carga |
-| Unidades e pontos focais | CGLIC | cadastrar e alterar Diretorias, Coordenações-Gerais e Coordenações; vincular titular e substituto por Diretoria |
+| Unidades e pontos focais | CGLIC | cadastrar, alterar, inativar e reativar Diretorias, Coordenações-Gerais e Coordenações; vincular titular e substituto por Diretoria |
 | Consolidação (Acompanhamento · Consolidar · Contratações · Pedidos à CGLIC) | CGLIC | ver todas as etapas; formar contratações; decidir os pedidos |
 
 **Situações:**
@@ -243,7 +243,6 @@ Situação em 28/12/2026: protótipo navegável com quatro telas, com dados de e
 **Item da demanda:** busca em linguagem comum → área (só aquelas em que o item é objeto) → finalidade → código indicado pela CGLIC → adaptações → quantidade e valor. Todos os CATMATs em uso do PDM aparecem, com selo (indicada, alternativa, atenção, não recomendada, sem avaliação). O catálogo foi lido na API do catálogo web (`cnbs.estaleiro.serpro.gov.br/cnbs-api`), que informa os itens suspensos; os dados abertos não informam. Antes de construir, conferir se essa API pode ser usada pelo servidor (princípio 2: só fontes públicas ou exportadas).
 
 **Em aberto:**
-- como inativar ou fundir uma unidade que já tem demandas (o protótipo só cadastra e altera);
 - o cadastro de unidades na construção: `internal_departments` já existe, mas é plano (sigla e nome, sem tipo nem unidade superior) e é editado por quem tem `departments.manage`, permissão que precisa ser conferida para o perfil da CGLIC que usará a tela;
 - modelos de mercado: levantados só para as pick-ups; os valores do protótipo são fictícios.
 
@@ -316,4 +315,5 @@ Tomadas em 28/12/2026 (coleta de demandas):
 25. A CGLIC, como setor de contratações, cadastra as Diretorias, as Coordenações-Gerais e as Coordenações. O organograma de 2024 é só a carga inicial. O Gabinete é uma unidade como as outras: a CGLIC vincula o ponto focal dele quando houver.
 26. Por enquanto, um usuário só pode ser ponto focal de uma unidade.
 27. A Coordenação só edita a demanda que está com ela (Rascunho ou Devolvida para ajuste). Quando a situação muda, a demanda fica só para consulta, com os itens travados. Na construção, a trava é conferida no banco (RPC), não só na tela.
-28. Remover da demanda, enquanto ela está com a Coordenação, um item com pedido pendente cancela o pedido, com registro no histórico. (Proposta decorrente da decisão 27, a confirmar.)
+28. Remover da demanda, enquanto ela está com a Coordenação, um item com pedido pendente cancela o pedido, com registro no histórico.
+29. Unidade extinta ou fundida é inativada, não excluída: deixa de cadastrar e enviar demandas novas e sai das listas de escolha; o histórico fica preservado e ela pode ser reativada. No protótipo, as demandas já enviadas seguem até o fim, e uma unidade com outras ativas abaixo dela só pode ser inativada depois delas.
