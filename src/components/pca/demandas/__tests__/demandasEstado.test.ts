@@ -66,13 +66,45 @@ describe('coleta de demandas: pedidos à CGLIC', () => {
   });
 });
 
+describe('coleta de demandas: recusa do pedido (decisão 35)', () => {
+  const PED = '202700002-PED';
+
+  it('devolve a demanda à Coordenação, que só reenvia depois de trocar ou retirar o item', () => {
+    let e = decidirPedido(estadoDeExemplo(), PED, false, 'Use a finalidade já orientada').estado;
+    expect(situacao(e, '202700112')).toBe('Devolvida para ajuste');
+    expect(demanda(e, '202700112').ajuste).toContain('Use a finalidade já orientada. Troque ou retire');
+    expect(impedimentosDoEnvio(e, demanda(e, '202700112')).join()).toContain('recusou: Veículo Pick-up');
+    expect(situacao(enviarDemanda(e, '202700112'), '202700112')).toBe('Devolvida para ajuste');
+    e = enviarDemanda(removerItem(e, '202700112', 'i6'), '202700112');
+    expect(situacao(e, '202700112')).toBe('Com o ponto focal');
+    expect(e.pedidos.find((p) => p.num === PED)?.situacao).toBe('Recusado');
+  });
+
+  it('o item com pedido pendente espera fora do DFD; o que já está em DFD não sai da demanda devolvida', () => {
+    const aceita = aceitarDemanda(estadoDeExemplo(), '202700112');
+    expect(itensSemDfd(aceita, 'DFNSP').esperando.map((x) => x.item.id)).toEqual(['i6']);
+    const comDfd = decidirPedido(criarDfd(aceita, 'DFNSP', ['i5']).estado, PED, false, 'Não').estado;
+    expect(situacao(comDfd, '202700112')).toBe('Devolvida para ajuste');
+    expect(removerItem(comDfd, '202700112', 'i5')).toBe(comDfd);
+    expect(demanda(removerItem(comDfd, '202700112', 'i6'), '202700112').itens.map((i) => i.id)).toEqual(['i5']);
+  });
+
+  it('o rascunho continua rascunho; a devolvida soma o motivo', () => {
+    const e = decidirPedido(estadoDeExemplo(), '202700005-PED', false, 'Não').estado;
+    expect(situacao(e, '202700106')).toBe('Rascunho');
+    expect(demanda(e, '202700106').historico.at(-1)).toContain('recusado');
+    const dev = decidirPedido(devolverDemanda(estadoDeExemplo(), '202700112', 'Rever.'), PED, false, 'Não').estado;
+    expect(demanda(dev, '202700112').ajuste).toMatch(/^Rever\. A CGLIC recusou/);
+  });
+});
+
 describe('coleta de demandas: DFDs e contratações', () => {
   it('item sem código não entra no DFD', () => {
-    let e = estadoDeExemplo();
+    let e = removerItem(estadoDeExemplo(), '202700106', 'r2');
     e = enviarDemanda(alterarDemanda(e, '202700106', { justificativa: 'x', porta: 'item' }), '202700106');
     e = aceitarDemanda(e, '202700106');
     const r = itensSemDfd(e, 'DFNSP');
-    expect(r.semCodigo.map((x) => x.item.id)).toEqual(['r1', 'r2']);
+    expect(r.esperando.map((x) => x.item.id)).toEqual(['r1']);
     expect(r.prontos.map((x) => x.item.id)).toEqual(['i1', 'i2', 'i7', 'i3', 'i4']);
   });
 

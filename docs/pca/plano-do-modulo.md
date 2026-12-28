@@ -223,7 +223,7 @@ Decisões de 14/12/2026:
 
 ### 8.1 Coleta de demandas (em protótipo)
 
-Situação em 28/12/2026: o protótipo está no sistema, em Planejamento › Demandas (`/pca/demandas`, `src/components/pca/demandas/`), no padrão visual das outras telas. Uma aba para cada papel: Coordenação, Ponto focal, Consolidação, Finalidades e Pontos focais. Só o coordenador e o gestor de PCA veem. Os dados são fictícios e ficam só na memória da tela: nada é gravado, e recarregar volta ao começo. Ainda não tem número de entrega, migration nem data. As regras estão em funções puras (`demandasEstado.ts`), com testes; na construção, as travas passam para o banco. **O repositório é público:** demandas, valores e justificativas reais não entram no código.
+Situação em 28/12/2026: o protótipo está no sistema, em Planejamento › Demandas (`/pca/demandas`, `src/components/pca/demandas/`), no padrão visual das outras telas. Uma aba para cada papel: Coordenação, Ponto focal, Consolidação, Finalidades e Pontos focais. Só o coordenador e o gestor de PCA veem. Os dados são fictícios e ficam só na memória da tela: nada é gravado, e recarregar volta ao começo. A coleta real começa no PCA 2028 (decisão 36); a gravação ainda não tem migration. As regras estão em funções puras (`demandasEstado.ts`), com testes; na construção, as travas passam para o banco. **O repositório é público:** demandas, valores e justificativas reais não entram no código.
 
 **Fluxo:** a Coordenação cadastra a demanda → envia ao ponto focal da Diretoria → o ponto focal aceita ou devolve, agrupa os itens em DFDs, lança no PGC e registra o nº do DFD → a CGLIC consolida, forma as contratações e registra o nº do PGC → a carga do CSV confirma. O sistema continua sem gravar no PGC.
 
@@ -238,7 +238,7 @@ Situação em 28/12/2026: o protótipo está no sistema, em Planejamento › Dem
 - **Demanda:** Rascunho → Enviada ao ponto focal → Devolvida para ajuste (volta à Coordenação) ou aceita → Lançada no DFD → Em contratação.
 - **DFD:** A lançar → Lançado no PGC → Confirmado pela carga ou Diferente na carga. Reaberto, até a publicação do PCA.
 - **Contratação:** A registrar → Registrada no PGC → Confirmada pela carga.
-- **Pedido à CGLIC:** Pendente → Aprovado ou Recusado. Cancelado, se a Coordenação remover o item antes da resposta.
+- **Pedido à CGLIC:** Pendente → Aprovado ou Recusado (a recusa devolve a demanda à Coordenação). Cancelado, se a Coordenação remover o item antes da resposta.
 
 **Item da demanda:** busca em linguagem comum → área (só aquelas em que o item é objeto) → finalidade → código indicado pela CGLIC → adaptações → quantidade e valor. Todos os CATMATs em uso do PDM aparecem, com selo (indicada, alternativa, atenção, não recomendada, sem avaliação). O catálogo foi lido na API do catálogo web (`cnbs.estaleiro.serpro.gov.br/cnbs-api`), que informa os itens suspensos; os dados abertos não informam. Antes de construir, conferir se essa API pode ser usada pelo servidor (princípio 2: só fontes públicas ou exportadas).
 
@@ -322,3 +322,5 @@ Tomadas em 28/12/2026 (coleta de demandas):
 32. A tabela que orienta a Coordenação (item, finalidade e instituições) é mantida pelo setor de contratações na própria tela: finalidades e instituições podem ser criadas a qualquer momento, sem depender de alteração no sistema.
 33. Força Nacional não é instituição nessa tabela: é uma Diretoria (DFNSP) e fica no organograma, como quem pede.
 34. Um código pode estar em mais de uma finalidade; no pacote do DFD ele é uma linha só, com a divisão por finalidade ao lado.
+35. Pedido recusado pela CGLIC devolve a demanda à Coordenação, com a resposta como motivo, para trocar ou retirar o item. Ela não é reenviada com o item recusado. O item com pedido pendente espera fora do DFD, e o que já está em DFD não sai da demanda devolvida. O rascunho continua rascunho.
+36. A coleta real começa no PCA 2028.

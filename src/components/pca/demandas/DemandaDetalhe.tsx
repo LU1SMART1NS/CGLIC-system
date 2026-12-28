@@ -31,7 +31,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ estado, mudar, demanda: d, edi
   const itens = (
     <Bloco titulo="Itens da demanda" subtitulo={d.itens.length ? `Total estimado: ${valorOuVazio(total)}` : undefined} acoes={editando ? <ActionButton action="adicionar" size="sm" label="Adicionar item" onClick={() => setIncluindo(true)} data-testid="demandas-adicionar-item" /> : undefined}>
       <DataTable<ItemDemanda> testId="demandas-itens" data={d.itens} keyExtractor={(i) => i.id} columns={colunasDoItem(onVerPedido)} emptyMessage="Nenhum item cadastrado."
-        rowActions={editando ? (i) => <ActionButton action="remover" size="sm" aria-label={`Remover ${i.pdm}`} onClick={() => mudar(removerItem(estado, d.num, i.id))} /> : undefined} />
+        rowActions={editando ? (i) => dfdDoItem(estado, i.id) ? <span style={texto}>Já está em DFD</span> : <ActionButton action="remover" size="sm" aria-label={`Remover ${i.pdm}`} onClick={() => mudar(removerItem(estado, d.num, i.id))} /> : undefined} />
     </Bloco>
   );
 
@@ -45,7 +45,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ estado, mudar, demanda: d, edi
         </div>
         {!editando && podeEditar(d) && <ActionButton action="editar" size="sm" label={d.situacao === 'Devolvida' ? 'Ajustar a demanda' : 'Editar'} onClick={onEditar} />}
       </div>
-      {d.situacao === 'Devolvida' && <NoticeBar tone="warning" testId="demandas-ajuste"><strong>Ajuste pedido pelo ponto focal:</strong> {d.ajuste}</NoticeBar>}
+      {d.situacao === 'Devolvida' && <NoticeBar tone="warning" testId="demandas-ajuste"><strong>Ajuste pedido:</strong> {d.ajuste}</NoticeBar>}
       {!podeEditar(d) && <NoticeBar tone="info">A demanda não está com a Coordenação: só consulta.</NoticeBar>}
 
       {editando ? (
