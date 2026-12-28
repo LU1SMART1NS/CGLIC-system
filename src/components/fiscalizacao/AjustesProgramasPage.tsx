@@ -17,7 +17,7 @@ import { numero } from '../../utils/fiscalizacaoResumo';
 import { ProgramaModal } from './ProgramaModal';
 
 /**
- * Ajustes › Gestão › Programas (migration 265): o cadastro dos programas da Fiscalização. Programa com itens não se exclui,
+ * Ajustes › Fiscalização › Programas (migration 265): o cadastro dos programas da Fiscalização. Programa com itens não se exclui,
  * só se inativa (como Usuários e Unidades Internas); os itens entram pela tela do programa.
  */
 export const AjustesProgramasPage: React.FC = () => {

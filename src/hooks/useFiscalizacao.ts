@@ -259,7 +259,7 @@ export function useEntregasDasEmendas({ enabled = true }: { enabled?: boolean } 
   return { consulta, porLinha };
 }
 
-/** Programas da Fiscalização (migration 265): cadastro em Ajustes › Gestão › Programas. */
+/** Programas da Fiscalização (migration 265): cadastro em Ajustes › Fiscalização › Programas. */
 export function useProgramasFiscalizacao() {
   const { role } = useAuth();
   return useQuery<ProgramaFiscalizacao[], Error>({

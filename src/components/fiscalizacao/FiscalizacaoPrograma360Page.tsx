@@ -48,7 +48,7 @@ export const FiscalizacaoPrograma360Page: React.FC = () => {
   if (programasQ.isLoading || entregasQ.isLoading) return <Instrument360Page><InstrumentPageState kind="loading" title="Carregando o programa" /></Instrument360Page>;
   const falha = programasQ.error ?? entregasQ.error;
   if (falha) return <Instrument360Page><InstrumentPageState kind="error" title="Não foi possível carregar o programa" message={mensagemDaLeitura(falha)} onRetry={() => { void programasQ.refetch(); void entregasQ.refetch(); }} backLabel={back.label} onBack={back.back} /></Instrument360Page>;
-  if (!prog) return <Instrument360Page><InstrumentPageState kind="notFound" title="Programa não encontrado" message="O endereço não corresponde a nenhum programa do cadastro (Ajustes › Gestão › Programas)." backLabel={back.label} onBack={back.back} /></Instrument360Page>;
+  if (!prog) return <Instrument360Page><InstrumentPageState kind="notFound" title="Programa não encontrado" message="O endereço não corresponde a nenhum programa do cadastro (Ajustes › Fiscalização › Programas)." backLabel={back.label} onBack={back.back} /></Instrument360Page>;
 
   const aEntregar = (e: EntregaFiscalizacao) => e.responsavel === 'SFC' && !foiEntregue(e);
   const noSeg = (e: EntregaFiscalizacao, s: SegItens) => s === 'TODOS' || (s === 'A_ENTREGAR' ? aEntregar(e) : !aEntregar(e));
@@ -76,7 +76,7 @@ export const FiscalizacaoPrograma360Page: React.FC = () => {
           title={prog.nome}
           eyebrow={['Programa', prog.unidadeSigla].filter(Boolean).join(' · ')}
           subtitle={vazio ? undefined : `${qtdTexto(r.unidades, 'unidade', 'unidades')} para ${qtdTexto(new Set(todos.map(chaveDoBeneficiario)).size, 'beneficiário', 'beneficiários')} em ${qtdTexto(ufsDe(todos).length, 'UF', 'UFs')}`}
-          notice={prog.ativo ? undefined : <NoticeBar tone="info" testId="fisc-prog-360-inativo">Programa inativo: não aparece nas listas da Fiscalização. Para incluir itens, ative em Ajustes › Gestão › Programas.</NoticeBar>}
+          notice={prog.ativo ? undefined : <NoticeBar tone="info" testId="fisc-prog-360-inativo">Programa inativo: não aparece nas listas da Fiscalização. Para incluir itens, ative em Ajustes › Fiscalização › Programas.</NoticeBar>}
           actions={podeIncluir ? <AppButton size="sm" variant="secondary" onClick={() => setIncluindo(true)} data-testid="fisc-prog-360-incluir">Incluir itens no programa</AppButton> : undefined}
         >
           {!vazio && (
