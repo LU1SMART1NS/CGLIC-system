@@ -411,7 +411,7 @@ const AppContent: React.FC = () => {
             <Route
               path="/admin/departamentos"
               element={
-                <RequireRole allowedRoles={['admin', 'gestor', 'gestor_saldos', 'leitor']}>
+                <RequireRole allowedRoles={['admin', 'gestor', 'gestor_saldos', 'gestor_pca', 'leitor']}>
                   <DepartmentsRoute />
                 </RequireRole>
               }

@@ -128,7 +128,8 @@ export const PROFILE_DEFINITIONS: ProfileDefinition[] = [
     description: 'Responsável pelo Setor de Contratações da CGLIC: acompanha o Plano de Contratações Anual elaborado no PGC.',
     icon: CalendarRange,
     areas: [
-      { label: 'Planejamento', description: 'PCA: importa o CSV do PGC, faz a triagem dos DFDs e grava a complexidade e o calendário das contratações' }
+      { label: 'Planejamento', description: 'PCA: importa o CSV do PGC, faz a triagem dos DFDs e grava a complexidade e o calendário das contratações' },
+      { label: 'Unidades internas', description: 'Gestão' }
     ],
     scope: 'PCAs das UASGs da CGLIC'
   },

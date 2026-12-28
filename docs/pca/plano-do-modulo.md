@@ -240,10 +240,10 @@ Situação em 28/12/2026: o protótipo está no sistema, em Planejamento › Dem
 - **Contratação:** A registrar → Registrada no PGC → Confirmada pela carga.
 - **Pedido à CGLIC:** Pendente → Aprovado ou Recusado (a recusa devolve a demanda à Coordenação). Cancelado, se a Coordenação remover o item antes da resposta.
 
-**Item da demanda:** busca em linguagem comum → área (só aquelas em que o item é objeto) → finalidade → código indicado pela CGLIC → adaptações → quantidade e valor. Todos os CATMATs em uso do PDM aparecem, com selo (indicada, alternativa, atenção, não recomendada, sem avaliação). O catálogo foi lido na API do catálogo web (`cnbs.estaleiro.serpro.gov.br/cnbs-api`), que informa os itens suspensos; os dados abertos não informam. Antes de construir, conferir se essa API pode ser usada pelo servidor (princípio 2: só fontes públicas ou exportadas).
+**Item da demanda:** busca em linguagem comum → área (só aquelas em que o item é objeto) → finalidade → código indicado pela CGLIC → adaptações → quantidade e valor. Todos os CATMATs em uso do PDM aparecem, com selo (indicada, alternativa, atenção, não recomendada, sem avaliação). O catálogo foi lido na API do catálogo web (`cnbs.estaleiro.serpro.gov.br/cnbs-api`), que informa os itens suspensos; os dados abertos não informam. O servidor pode usar essa API (decisão 30).
 
 **Em aberto:**
-- o cadastro de unidades na construção: `internal_departments` já existe, mas é plano (sigla e nome, sem tipo nem unidade superior) e é editado por quem tem `departments.manage`, permissão que precisa ser conferida para o perfil da CGLIC que usará a tela;
+- os pontos focais de cada unidade ainda não existem no sistema; o cadastro de unidades já tem tipo e unidade superior (migration 361);
 - modelos de mercado: levantados só para as pick-ups; os valores do protótipo são fictícios.
 
 ## 9. Testes
@@ -318,7 +318,7 @@ Tomadas em 28/12/2026 (coleta de demandas):
 28. Remover da demanda, enquanto ela está com a Coordenação, um item com pedido pendente cancela o pedido, com registro no histórico.
 29. Unidade extinta ou fundida é inativada, não excluída: deixa de cadastrar e enviar demandas novas e sai das listas de escolha; o histórico fica preservado e ela pode ser reativada. No protótipo, as demandas já enviadas seguem até o fim, e uma unidade com outras ativas abaixo dela só pode ser inativada depois delas.
 30. O servidor pode usar a API do catálogo web para saber quais itens estão suspensos.
-31. O cadastro Unidades Internas ganha o tipo e a unidade superior, no lugar de um cadastro novo só para a coleta (construído no commit eeb6cd8f e retirado do branch até a migration, a renumerar, poder ser aplicada). A sigla continua obrigatória também nas Coordenações, porque é por ela que as alocações e as áreas do PGC se ligam à unidade. O Gestor de PCA passa a editar, com o coordenador e o gestor de saldos (escolha feita na construção, a confirmar).
+31. O cadastro Unidades Internas ganha o tipo e a unidade superior, no lugar de um cadastro novo só para a coleta (migration 361). A sigla continua obrigatória também nas Coordenações, porque é por ela que as alocações e as áreas do PGC se ligam à unidade. O Gestor de PCA passa a editar, com o coordenador e o gestor de saldos (escolha feita na construção, a confirmar).
 32. A tabela que orienta a Coordenação (item, finalidade e instituições) é mantida pelo setor de contratações na própria tela: finalidades e instituições podem ser criadas a qualquer momento, sem depender de alteração no sistema.
 33. Força Nacional não é instituição nessa tabela: é uma Diretoria (DFNSP) e fica no organograma, como quem pede.
 34. Um código pode estar em mais de uma finalidade; no pacote do DFD ele é uma linha só, com a divisão por finalidade ao lado.
