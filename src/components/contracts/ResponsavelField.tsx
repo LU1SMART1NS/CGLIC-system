@@ -1,4 +1,5 @@
 import React from 'react';
+import { DEMANDANTE_ROLE_ID } from '../../types/user';
 import { useUsers } from '../../hooks/useUsers';
 
 export interface ResponsavelValue {
@@ -21,7 +22,7 @@ export const ResponsavelField: React.FC<{
   gestorLabel: string;
 }> = ({ id, value, onChange, gestorNome, gestorLabel }) => {
   const { data: users = [] } = useUsers();
-  const activeUsers = users.filter((u) => u.ativo);
+  const activeUsers = users.filter((u) => u.ativo && u.perfil !== DEMANDANTE_ROLE_ID);
   const matchedUser = value.nome
     ? activeUsers.find((u) => (value.userId && u.id === value.userId) || u.nome === value.nome)
     : undefined;

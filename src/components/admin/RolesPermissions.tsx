@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PageContainer } from '../../design-system/components/PageContainer';
-import { KeyRound, Shield, UserCheck, Coins, Eye, ScrollText, ClipboardCheck, CalendarRange } from 'lucide-react';
+import { KeyRound, Shield, UserCheck, Coins, Eye, ScrollText, ClipboardCheck, CalendarRange, ClipboardList } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { PageHeader } from '../../design-system/components/PageHeader';
 import { AppCard } from '../../design-system/components/AppCard';
@@ -132,6 +132,16 @@ export const PROFILE_DEFINITIONS: ProfileDefinition[] = [
       { label: 'Unidades internas', description: 'Gestão' }
     ],
     scope: 'PCAs das UASGs da CGLIC'
+  },
+  {
+    id: 'demandante',
+    label: 'Demandante',
+    description: 'Pessoa de uma Coordenação da SENASP que cadastra as demandas para o PCA. Não acessa o resto do sistema.',
+    icon: ClipboardList,
+    areas: [
+      { label: 'Demandas', description: 'As demandas da própria Coordenação' }
+    ],
+    scope: 'A Coordenação escolhida em Usuários'
   },
   {
     id: 'leitor',

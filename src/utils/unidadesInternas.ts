@@ -44,3 +44,14 @@ export function superioresPossiveis<T extends UnidadeDoOrganograma>(
       (u.ativo || u.id === propria?.superiorId)
   );
 }
+
+/** Coordenações a que se liga um Demandante: as ativas e a que já está gravada. */
+export function coordenacoesParaEscolher<T extends UnidadeDoOrganograma>(unidades: T[], atual: string): T[] {
+  return unidades.filter((u) => u.tipo === 'coordenacao' && (u.ativo || u.id === atual));
+}
+
+/** Coordenações da Diretoria, as ligadas direto a ela e as das Coordenações-Gerais dela. */
+export function coordenacoesDaDiretoria<T extends UnidadeDoOrganograma>(unidades: T[], diretoriaId: string): T[] {
+  const superiores = new Set([diretoriaId, ...unidades.filter((u) => u.tipo === 'coordenacao_geral' && u.superiorId === diretoriaId).map((u) => u.id)]);
+  return unidades.filter((u) => u.tipo === 'coordenacao' && u.ativo && superiores.has(u.superiorId ?? ''));
+}

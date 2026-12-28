@@ -13,8 +13,12 @@ import {
   useSaveUser,
   useDeleteUser,
   useDeactivateUser,
-  useReactivateUser
+  useReactivateUser,
+  CoordenacaoNaoGravadaError
 } from '../../hooks/useUsers';
+import { useVinculosDemandas } from '../../hooks/useDemandasVinculos';
+import { useDepartments } from '../../hooks/useDepartments';
+import { coordenacoesParaEscolher } from '../../utils/unidadesInternas';
 import { useRoles } from '../../hooks/useRoles';
 import { AppButton } from '../../design-system/components/AppButton';
 import { ActionButton } from '../../design-system/components/ActionButton';
@@ -30,6 +34,7 @@ import { AppInput, AppSelect } from '../../design-system/components/FormFields';
 import { AdminListShell } from './shared/AdminListShell';
 import type { SystemUser, UserRole } from '../../types/user';
 import {
+  DEMANDANTE_ROLE_ID,
   getPerfilDisplayLabel,
   GESTOR_SALDO_ROLE_ID,
   GESTOR_SALDO_PERMISSIONS_DESCRIPTION
@@ -55,7 +60,14 @@ export const UsersManagement: React.FC = () => {
   const [formNome, setFormNome] = useState('');
   const [formEmail, setFormEmail] = useState('');
   const [formPerfil, setFormPerfil] = useState<UserRole>('gestor');
+  const [formCoordenacao, setFormCoordenacao] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  // Coordenação de cada Demandante (migration 362).
+  const { data: vinculos = [], isLoading: lendoVinculos, isError: vinculosFalharam } = useVinculosDemandas();
+  const { data: unidades = [] } = useDepartments();
+  const coordenacaoDe = (userId: string) => vinculos.find((v) => v.userId === userId && v.papel === 'COORDENACAO')?.unidadeId ?? '';
+  const ehDemandante = formPerfil === DEMANDANTE_ROLE_ID;
+  const coordenacoes = coordenacoesParaEscolher(unidades, editingUser ? coordenacaoDe(editingUser.id) : '');
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
 
@@ -64,6 +76,7 @@ export const UsersManagement: React.FC = () => {
     setFormNome('');
     setFormEmail('');
     setFormPerfil('gestor');
+    setFormCoordenacao('');
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -73,6 +86,7 @@ export const UsersManagement: React.FC = () => {
     setFormNome(u.nome);
     setFormEmail(u.email);
     setFormPerfil(u.perfil);
+    setFormCoordenacao(coordenacaoDe(u.id));
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -83,6 +97,13 @@ export const UsersManagement: React.FC = () => {
       setFormError('Nome e E-mail são obrigatórios.');
       return;
     }
+    if (ehDemandante && !formCoordenacao) {
+      setFormError('Escolha a Coordenação do Demandante.');
+      return;
+    }
+    // Sem mudança não regrava: a Coordenação atual pode ter sido desativada, e o banco só aceita ligar a uma ativa.
+    const mudouCoordenacao = !editingUser || editingUser.perfil !== DEMANDANTE_ROLE_ID || formCoordenacao !== coordenacaoDe(editingUser.id);
+    const coordenacaoId = ehDemandante && mudouCoordenacao ? formCoordenacao : undefined;
 
     // Gestor de Saldo é global no domínio de alocações (administra todas as
     // Atas) — nenhum escopo individual é configurado ou enviado para ele.
@@ -96,7 +117,8 @@ export const UsersManagement: React.FC = () => {
             email: formEmail.trim(),
             perfil: formPerfil,
             ativo: editingUser.ativo
-          }
+          },
+          coordenacaoId
         },
         {
           onSuccess: () => {
@@ -114,7 +136,8 @@ export const UsersManagement: React.FC = () => {
         {
           nome: formNome.trim(),
           email: formEmail.trim(),
-          perfil: formPerfil
+          perfil: formPerfil,
+          coordenacaoId
         },
         {
           onSuccess: () => {
@@ -122,6 +145,11 @@ export const UsersManagement: React.FC = () => {
             toast.success(`Convite oficial enviado com sucesso para ${formEmail.trim()}.`);
           },
           onError: (err: any) => {
+            if (err instanceof CoordenacaoNaoGravadaError) {
+              setIsModalOpen(false);
+              toast.error(err.message);
+              return;
+            }
             setFormError(err.message || 'Erro ao convidar servidor.');
           }
         }
@@ -310,6 +338,11 @@ export const UsersManagement: React.FC = () => {
                       <Shield size={12} />
                       {getPerfilDisplayLabel(user.perfil, roles)}
                     </span>
+                    {user.perfil === DEMANDANTE_ROLE_ID && !lendoVinculos && !vinculosFalharam && (
+                      coordenacaoDe(user.id)
+                        ? <span style={{ fontSize: '0.78rem', color: '#64748b' }}>{unidades.find((d) => d.id === coordenacaoDe(user.id))?.nomeCompleto}</span>
+                        : <span><StatusBadge size="sm" variant="warning" label="Sem Coordenação" /></span>
+                    )}
                   </div>
                 );
               }
@@ -412,6 +445,12 @@ export const UsersManagement: React.FC = () => {
                   </option>
                 ))}
               </AppSelect>
+              {ehDemandante && (
+                <AppSelect label="Coordenação" value={formCoordenacao} onChange={(e) => setFormCoordenacao(e.target.value)} data-testid="user-coordenacao" required>
+                  <option value="">{coordenacoes.length ? 'Escolha a Coordenação' : 'Nenhuma Coordenação em Unidades Internas'}</option>
+                  {coordenacoes.map((u) => <option key={u.id} value={u.id}>{u.sigla} · {u.nomeCompleto}</option>)}
+                </AppSelect>
+              )}
 
             </form>
       </Modal>

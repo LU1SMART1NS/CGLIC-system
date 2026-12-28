@@ -266,14 +266,14 @@ export const navigationConfig: NavItem[] = [
       },
       {
         // Coleta de demandas do próximo PCA: protótipo com dados fictícios, sem gravação (pedido de 28/12/2026). A consulta
-        // não vê, para ninguém tomar os exemplos por dados reais.
+        // não vê, para ninguém tomar os exemplos por dados reais. O Demandante vê só a Coordenação dele, sem os exemplos.
         id: 'pca-demandas',
         label: 'Demandas',
         icon: ClipboardList,
         route: '/pca/demandas',
         status: 'active',
         matchPrefixes: ['/pca/demandas'],
-        allowedRoles: ['admin', 'gestor_pca']
+        allowedRoles: ['admin', 'gestor_pca', 'demandante']
       }
     ]
   },
@@ -713,6 +713,7 @@ export function rotaInicialDoPerfil(role: AppRole | null): string {
   if (role === 'gestor_emendas') return '/emendas/inicio';
   if (role === 'gestor_fiscalizacao') return '/fiscalizacao/inicio';
   if (role === 'gestor_pca') return '/pca/inicio';
+  if (role === 'demandante') return '/pca/demandas';
   return '/instrumentos';
 }
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { DEMANDANTE_ROLE_ID } from '../../../types/user';
 import { Lightbulb } from 'lucide-react';
 import { Modal } from '../../../design-system/components/Modal';
 import { ActionButton } from '../../../design-system/components/ActionButton';
@@ -81,7 +82,7 @@ export const AtribuirGestorModal: React.FC<AtribuirGestorModalProps> = ({ target
   const candidatos = React.useMemo<CandidatoAtribuicao[]>(
     () =>
       users
-        .filter((u) => u.ativo)
+        .filter((u) => u.ativo && u.perfil !== DEMANDANTE_ROLE_ID)
         .map((u) => ({
           nome: u.nome,
           userId: u.id,

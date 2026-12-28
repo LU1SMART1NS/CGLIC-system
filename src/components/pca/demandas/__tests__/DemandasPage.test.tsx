@@ -19,8 +19,7 @@ describe('Planejamento › Demandas', () => {
   it.each([
     ['ponto-focal', 'data-testid="demandas-recebidas"', '202700112-CGLIC-DGFNSP'],
     ['consolidacao', 'data-testid="demandas-acompanhamento"', 'Sem ponto focal'],
-    ['finalidades', 'data-testid="demandas-grupo-aph"', 'A revisar'],
-    ['pontos-focais', 'data-testid="demandas-pontos-focais"', 'Vincular ponto focal']
+    ['finalidades', 'data-testid="demandas-grupo-aph"', 'A revisar']
   ])('a aba %s mostra a tela do papel', (aba, tabela, conteudo) => {
     const t = html(aba);
     expect(t).toContain(tabela);

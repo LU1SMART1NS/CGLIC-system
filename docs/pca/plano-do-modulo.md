@@ -223,7 +223,7 @@ Decisões de 14/12/2026:
 
 ### 8.1 Coleta de demandas (em protótipo)
 
-Situação em 28/12/2026: o protótipo está no sistema, em Planejamento › Demandas (`/pca/demandas`, `src/components/pca/demandas/`), no padrão visual das outras telas. Uma aba para cada papel: Coordenação, Ponto focal, Consolidação, Finalidades e Pontos focais. Só o coordenador e o gestor de PCA veem. Os dados são fictícios e ficam só na memória da tela: nada é gravado, e recarregar volta ao começo. A coleta real começa no PCA 2028 (decisão 36); a gravação ainda não tem migration. As regras estão em funções puras (`demandasEstado.ts`), com testes; na construção, as travas passam para o banco. **O repositório é público:** demandas, valores e justificativas reais não entram no código.
+Situação em 28/12/2026: o protótipo está no sistema, em Planejamento › Demandas (`/pca/demandas`, `src/components/pca/demandas/`), no padrão visual das outras telas. Uma aba para cada papel: Coordenação, Ponto focal, Consolidação, Finalidades e Pontos focais. Só o coordenador e o gestor de PCA veem o protótipo; o Demandante entra na mesma rota e vê só a que Coordenação está ligado. A aba Pontos focais já grava de verdade (migration 362). Nas outras, os dados são fictícios e ficam só na memória da tela: nada é gravado, e recarregar volta ao começo. A coleta real começa no PCA 2028 (decisão 36); a gravação das demandas ainda não tem migration. As regras estão em funções puras (`demandasEstado.ts`), com testes; na construção, as travas passam para o banco. **O repositório é público:** demandas, valores e justificativas reais não entram no código.
 
 **Fluxo:** a Coordenação cadastra a demanda → envia ao ponto focal da Diretoria → o ponto focal aceita ou devolve, agrupa os itens em DFDs, lança no PGC e registra o nº do DFD → a CGLIC consolida, forma as contratações e registra o nº do PGC → a carga do CSV confirma. O sistema continua sem gravar no PGC.
 
@@ -243,7 +243,6 @@ Situação em 28/12/2026: o protótipo está no sistema, em Planejamento › Dem
 **Item da demanda:** busca em linguagem comum → área (só aquelas em que o item é objeto) → finalidade → código indicado pela CGLIC → adaptações → quantidade e valor. Todos os CATMATs em uso do PDM aparecem, com selo (indicada, alternativa, atenção, não recomendada, sem avaliação). O catálogo foi lido na API do catálogo web (`cnbs.estaleiro.serpro.gov.br/cnbs-api`), que informa os itens suspensos; os dados abertos não informam. O servidor pode usar essa API (decisão 30).
 
 **Em aberto:**
-- os pontos focais de cada unidade ainda não existem no sistema; o cadastro de unidades já tem tipo e unidade superior (migration 361);
 - modelos de mercado: levantados só para as pick-ups; os valores do protótipo são fictícios.
 
 ## 9. Testes
@@ -324,3 +323,5 @@ Tomadas em 28/12/2026 (coleta de demandas):
 34. Um código pode estar em mais de uma finalidade; no pacote do DFD ele é uma linha só, com a divisão por finalidade ao lado.
 35. Pedido recusado pela CGLIC devolve a demanda à Coordenação, com a resposta como motivo, para trocar ou retirar o item. Ela não é reenviada com o item recusado. O item com pedido pendente espera fora do DFD, e o que já está em DFD não sai da demanda devolvida. O rascunho continua rascunho.
 36. A coleta real começa no PCA 2028.
+37. Quem é da Coordenação entra com o perfil Demandante, ligado a uma Coordenação só; a Coordenação pode ter várias pessoas (migration 362). O banco fecha a ele tudo o que não é da coleta: `usuario_ativo()` é falso para esse perfil, e o que é da coleta usa `conta_ativa()`.
+38. Só o administrador (coordenador) dá o acesso e liga a pessoa à Coordenação. O ponto focal também é escolhido só por ele, entre pessoas já cadastradas, porque a escolha dá poder sobre as demandas da Diretoria (estendido na construção, a confirmar); o gestor de PCA consulta. Revê a decisão 25 nesse ponto.

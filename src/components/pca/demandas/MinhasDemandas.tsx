@@ -83,7 +83,7 @@ export const MinhasDemandas: React.FC<VisaoProps> = ({ estado, mudar }) => {
       </div>
       {!estado.pontosFocais[dir] && (
         <NoticeBar tone="info" testId="demandas-sem-ponto-focal">
-          {siglaDaUnidade(dir)} ainda não tem ponto focal. As demandas ficam em rascunho até a CGLIC vincular um, na aba Pontos focais.
+          {siglaDaUnidade(dir)} ainda não tem ponto focal. As demandas ficam em rascunho até o administrador escolher um.
         </NoticeBar>
       )}
       <CarteiraSegmentTabs testIdPrefix="demandas-lista" ariaLabel="Minhas demandas e pedidos" active={lista} onSelect={(id) => { setLista(id); limpar(); }}
