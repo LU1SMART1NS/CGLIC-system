@@ -57,6 +57,7 @@ export const PROFILE_DEFINITIONS: ProfileDefinition[] = [
       { label: 'Alocações', description: 'Gestão completa' },
       { label: 'Emendas', description: 'Gestão completa, com o contato da assessoria dos parlamentares' },
       { label: 'Planejamento', description: 'Gestão completa do PCA: importa o CSV do PGC, faz a triagem e grava o planejamento' },
+      { label: 'Licitação', description: 'Gestão das EPCs, das etapas acompanhadas e dos modelos de cronograma' },
       { label: 'Unidades internas e grupos das UASGs', description: 'Gestão' },
       { label: 'Modelos de gestão, alertas e feriados', description: 'Gestão' },
       { label: 'Usuários e servidores', description: 'Gestão' },

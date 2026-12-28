@@ -10,7 +10,7 @@ import type { ProgramaFiscalizacao } from '../../services/fiscalizacaoService';
 interface Rascunho { nome: string; unidadeId: string; ativo: boolean }
 
 /**
- * Cadastro do programa (fisc_programas, migration 265), em Ajustes › Gestão › Programas: nome, área responsável (unidade
+ * Cadastro do programa (fisc_programas, migration 265), em Ajustes › Fiscalização › Programas: nome, área responsável (unidade
  * interna do cadastro, não texto livre) e situação. Programa com itens não se exclui, só se inativa.
  */
 export const ProgramaModal: React.FC<{ programa?: ProgramaFiscalizacao; onClose: () => void }> = ({ programa, onClose }) => {

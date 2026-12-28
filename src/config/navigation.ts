@@ -28,7 +28,9 @@ import {
   Upload,
   CalendarClock,
   Layers,
-  Activity
+  Activity,
+  Gavel,
+  ListTodo
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppRole } from '../types/rbac';
@@ -65,7 +67,7 @@ export interface NavItem {
    * grupo tem "Painel" embaixo, para as telas terem o mesmo desenho (decisão de 11/11/2026).
    */
   segundaLinhaSempre?: boolean;
-  /** Rótulo do grupo em que a aba aparece na barra de abas da área (ex.: Ajustes → Gestão · Emendas · Acesso). */
+  /** Rótulo do grupo em que a aba aparece na barra de abas da área (ex.: Ajustes → Acesso · Planejamento · Licitação). */
   group?: string;
   /** Número ao lado da aba (ex.: Atas › A montar mostra quantas atas faltam montar). */
   contagem?: 'atas-a-montar';
@@ -95,8 +97,11 @@ export interface NavItem {
  *   /pca/consulta leva para lá). Cargas (/pca/cargas) e Áreas (/pca/areas) ficam em Ajustes, no grupo Planejamento. O
  *   Painel do PCA fica no Início (/pca/inicio).
  * - Financeiro (última área antes de Ajustes): Empenhos (/empenhos) · Pagamentos (/pagamentos; a previsão do mês fica em /pagamentos/previsao)
- * - Ajustes (no pé do menu), em grupos: Gestão (Modelos de Gestão · Regras de Alertas ·
- *   Feriados · Unidades Internas), Emendas (Beneficiários), Planejamento (Cargas · Áreas) e Acesso (Usuários e Servidores · Perfis e Permissões)
+ * - Licitação (depois do Planejamento): EPCs (/licitacao/epcs). Só o coordenador, até a entrega 3.
+ * - Ajustes (no pé do menu), em grupos: Acesso (Usuários e Servidores · Perfis e Permissões) e depois as áreas, na mesma
+ *   ordem do menu lateral e do Início (pedido de 28/12/2026): Planejamento (Cargas · Áreas), Licitação (Etapas da licitação ·
+ *   Modelos de cronograma), Atas e Contratos (Modelos de Gestão · Regras de Alertas · Feriados · Grupos das UASGs · Unidades
+ *   Internas), Fiscalização (Programas) e Emendas (Beneficiários · Grupos dos beneficiários · ASPAR dos órgãos)
  */
 export const navigationConfig: NavItem[] = [
   {
@@ -105,7 +110,30 @@ export const navigationConfig: NavItem[] = [
     icon: LayoutDashboard,
     status: 'active',
     segundaLinhaSempre: true,
+    // As abas seguem a ordem do menu lateral, mas o Início continua abrindo em Atas e Contratos.
+    entradaId: 'gestao-instrumentos',
     children: [
+      {
+        // PCA (migration 333): o gestor de PCA tem só o Painel dele, como o gestor de fiscalização; o coordenador e a
+        // consulta veem o grupo PCA no Início deles. Etapa do ciclo, última carga, itens genéricos e áreas sem unidade.
+        id: 'pca-inicio',
+        label: 'Painel',
+        icon: LayoutDashboard,
+        route: '/pca/inicio',
+        status: 'active',
+        matchPrefixes: ['/pca/inicio'],
+        allowedRoles: ['gestor_pca']
+      },
+      {
+        id: 'pca-inicio-coordenador',
+        label: 'Painel',
+        icon: LayoutDashboard,
+        route: '/pca/inicio',
+        status: 'active',
+        matchPrefixes: ['/pca/inicio'],
+        allowedRoles: ['admin', 'leitor'],
+        group: 'Planejamento'
+      },
       {
         id: 'gestao-instrumentos',
         // Grupos como em Ajustes (protótipo aprovado em 25/10/2026): "Atas e Contratos" (Painel · Distribuição) · "Emendas".
@@ -129,28 +157,6 @@ export const navigationConfig: NavItem[] = [
         matchPrefixes: ['/atas/distribuicao'],
         allowedRoles: ['admin'],
         group: 'Atas e Contratos'
-      },
-      {
-        // Início do gestor de emendas: avisos dos pedidos e saldo livre da CAEP (protótipo aprovado em 23/10/2026).
-        id: 'emendas-inicio',
-        label: 'Painel',
-        icon: LayoutDashboard,
-        route: '/emendas/inicio',
-        status: 'active',
-        matchPrefixes: ['/emendas/inicio'],
-        allowedRoles: ['gestor_emendas']
-      },
-      {
-        // O coordenador vê o mesmo resumo das emendas numa aba do Início dele (decisão de 23/10/2026); a consulta
-        // também, só leitura, porque já lê Pedidos e Itens (decisão de 25/10/2026).
-        id: 'emendas-inicio-coordenador',
-        label: 'Painel',
-        icon: LayoutDashboard,
-        route: '/emendas/inicio',
-        status: 'active',
-        matchPrefixes: ['/emendas/inicio'],
-        allowedRoles: ['admin', 'leitor'],
-        group: 'Emendas'
       },
       {
         // Fiscalização de contratos (migration 259): o gestor de fiscalização tem só o Painel dele, como o gestor de
@@ -185,25 +191,26 @@ export const navigationConfig: NavItem[] = [
         group: 'Fiscalização'
       },
       {
-        // PCA (migration 333): o gestor de PCA tem só o Painel dele, como o gestor de fiscalização; o coordenador e a
-        // consulta veem o grupo PCA no Início deles. Etapa do ciclo, última carga, itens genéricos e áreas sem unidade.
-        id: 'pca-inicio',
+        // Início do gestor de emendas: avisos dos pedidos e saldo livre da CAEP (protótipo aprovado em 23/10/2026).
+        id: 'emendas-inicio',
         label: 'Painel',
         icon: LayoutDashboard,
-        route: '/pca/inicio',
+        route: '/emendas/inicio',
         status: 'active',
-        matchPrefixes: ['/pca/inicio'],
-        allowedRoles: ['gestor_pca']
+        matchPrefixes: ['/emendas/inicio'],
+        allowedRoles: ['gestor_emendas']
       },
       {
-        id: 'pca-inicio-coordenador',
+        // O coordenador vê o mesmo resumo das emendas numa aba do Início dele (decisão de 23/10/2026); a consulta
+        // também, só leitura, porque já lê Pedidos e Itens (decisão de 25/10/2026).
+        id: 'emendas-inicio-coordenador',
         label: 'Painel',
         icon: LayoutDashboard,
-        route: '/pca/inicio',
+        route: '/emendas/inicio',
         status: 'active',
-        matchPrefixes: ['/pca/inicio'],
+        matchPrefixes: ['/emendas/inicio'],
         allowedRoles: ['admin', 'leitor'],
-        group: 'Planejamento'
+        group: 'Emendas'
       }
     ]
   },
@@ -256,6 +263,26 @@ export const navigationConfig: NavItem[] = [
         status: 'active',
         matchPrefixes: ['/pca/execucao'],
         allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      }
+    ]
+  },
+  {
+    // Licitação (migration 360; protótipo aprovado em 28/12/2026). Por enquanto só o coordenador vê: o módulo abre para as
+    // EPCs quando os processos e o Início › Licitação entrarem (entregas 2 e 3).
+    id: 'licitacao',
+    label: 'Licitação',
+    icon: Gavel,
+    status: 'active',
+    children: [
+      {
+        // Equipes de Planejamento da Contratação, cadastradas pela portaria.
+        id: 'licitacao-epcs',
+        label: 'EPCs',
+        icon: UsersRound,
+        route: '/licitacao/epcs',
+        status: 'active',
+        matchPrefixes: ['/licitacao/epcs'],
+        allowedRoles: ['admin']
       }
     ]
   },
@@ -373,55 +400,6 @@ export const navigationConfig: NavItem[] = [
     ]
   },
   {
-    // Emendas parlamentares (migration 155): só o gestor de emendas (CAEP) e o coordenador alteram; a consulta lê.
-    id: 'emendas',
-    label: 'Emendas',
-    icon: ScrollText,
-    status: 'active',
-    // Abas na ordem da cadeia (Parlamentares → Emendas → Pedidos → Itens); o trabalho do dia a dia segue abrindo em Pedidos.
-    entradaId: 'emendas-pedidos',
-    children: [
-      {
-        // Parlamentares (protótipo aprovado em 27/10/2026): a linha abre o Parlamentar 360, que também acende Emendas.
-        id: 'emendas-parlamentares',
-        label: 'Parlamentares',
-        icon: Users,
-        route: '/emendas/parlamentares',
-        status: 'active',
-        matchPrefixes: ['/emendas/parlamentares'],
-        allowedRoles: ['admin', 'gestor_emendas', 'leitor']
-      },
-      {
-        // Emendas (protótipo aprovado em 27/10/2026): a linha abre a Emenda 360, que também acende Emendas.
-        id: 'emendas-emendas',
-        label: 'Emendas',
-        icon: FileText,
-        route: '/emendas/emendas',
-        status: 'active',
-        matchPrefixes: ['/emendas/emendas'],
-        allowedRoles: ['admin', 'gestor_emendas', 'leitor']
-      },
-      {
-        id: 'emendas-pedidos',
-        label: 'Pedidos',
-        icon: ClipboardList,
-        route: '/emendas/pedidos',
-        status: 'active',
-        matchPrefixes: ['/emendas/pedidos'],
-        allowedRoles: ['admin', 'gestor_emendas', 'leitor']
-      },
-      {
-        id: 'emendas-itens',
-        label: 'Itens',
-        icon: Boxes,
-        route: '/emendas/itens',
-        status: 'active',
-        matchPrefixes: ['/emendas/itens'],
-        allowedRoles: ['admin', 'gestor_emendas', 'leitor']
-      }
-    ]
-  },
-  {
     // Fiscalização de contratos pela SFC/CGLIC (migration 260): a área de trabalho, como Emendas; o Painel e a
     // Distribuição ficam no Início.
     id: 'fiscalizacao',
@@ -471,6 +449,55 @@ export const navigationConfig: NavItem[] = [
     ]
   },
   {
+    // Emendas parlamentares (migration 155): só o gestor de emendas (CAEP) e o coordenador alteram; a consulta lê.
+    id: 'emendas',
+    label: 'Emendas',
+    icon: ScrollText,
+    status: 'active',
+    // Abas na ordem da cadeia (Parlamentares → Emendas → Pedidos → Itens); o trabalho do dia a dia segue abrindo em Pedidos.
+    entradaId: 'emendas-pedidos',
+    children: [
+      {
+        // Parlamentares (protótipo aprovado em 27/10/2026): a linha abre o Parlamentar 360, que também acende Emendas.
+        id: 'emendas-parlamentares',
+        label: 'Parlamentares',
+        icon: Users,
+        route: '/emendas/parlamentares',
+        status: 'active',
+        matchPrefixes: ['/emendas/parlamentares'],
+        allowedRoles: ['admin', 'gestor_emendas', 'leitor']
+      },
+      {
+        // Emendas (protótipo aprovado em 27/10/2026): a linha abre a Emenda 360, que também acende Emendas.
+        id: 'emendas-emendas',
+        label: 'Emendas',
+        icon: FileText,
+        route: '/emendas/emendas',
+        status: 'active',
+        matchPrefixes: ['/emendas/emendas'],
+        allowedRoles: ['admin', 'gestor_emendas', 'leitor']
+      },
+      {
+        id: 'emendas-pedidos',
+        label: 'Pedidos',
+        icon: ClipboardList,
+        route: '/emendas/pedidos',
+        status: 'active',
+        matchPrefixes: ['/emendas/pedidos'],
+        allowedRoles: ['admin', 'gestor_emendas', 'leitor']
+      },
+      {
+        id: 'emendas-itens',
+        label: 'Itens',
+        icon: Boxes,
+        route: '/emendas/itens',
+        status: 'active',
+        matchPrefixes: ['/emendas/itens'],
+        allowedRoles: ['admin', 'gestor_emendas', 'leitor']
+      }
+    ]
+  },
+  {
     id: 'execucao-financeira',
     label: 'Financeiro',
     icon: Landmark,
@@ -507,15 +534,68 @@ export const navigationConfig: NavItem[] = [
     placement: 'bottom',
     children: [
       {
-        // Cadastro dos programas da Fiscalização (migration 265), antes dos Modelos de Gestão (decisão de 11/11/2026).
-        id: 'config-programas',
-        label: 'Programas',
-        icon: Network,
-        route: '/configuracoes/programas',
+        id: 'admin-usuarios',
+        label: 'Usuários e Servidores',
+        icon: Users,
+        route: '/admin/usuarios',
         status: 'active',
-        group: 'Gestão',
-        matchPrefixes: ['/configuracoes/programas'],
-        allowedRoles: ['admin', 'gestor_fiscalizacao']
+        group: 'Acesso',
+        matchPrefixes: ['/admin/usuarios'],
+        allowedRoles: ['admin']
+      },
+      {
+        id: 'admin-perfis',
+        label: 'Perfis e Permissões',
+        icon: KeyRound,
+        route: '/admin/perfis',
+        status: 'active',
+        group: 'Acesso',
+        matchPrefixes: ['/admin/perfis'],
+        allowedRoles: ['admin']
+      },
+      {
+        // Carga do CSV do PCA exportado do PGC: fonte de dados do Planejamento, fica em Ajustes (14/12/2026).
+        id: 'pca-cargas',
+        label: 'Cargas',
+        icon: Upload,
+        route: '/pca/cargas',
+        status: 'active',
+        group: 'Planejamento',
+        matchPrefixes: ['/pca/cargas'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // De-para da área do PGC para a unidade interna: cadastro do Planejamento, fica em Ajustes (14/12/2026).
+        id: 'pca-areas',
+        label: 'Áreas',
+        icon: Building,
+        route: '/pca/areas',
+        status: 'active',
+        group: 'Planejamento',
+        matchPrefixes: ['/pca/areas'],
+        allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // Etapas acompanhadas e a atividade obrigatória que conclui cada uma (migration 360).
+        id: 'config-etapas-licitacao',
+        label: 'Etapas da licitação',
+        icon: ListTodo,
+        route: '/configuracoes/etapas-licitacao',
+        status: 'active',
+        group: 'Licitação',
+        matchPrefixes: ['/configuracoes/etapas-licitacao'],
+        allowedRoles: ['admin']
+      },
+      {
+        // Atividades e dias úteis de cada modelo de cronograma da licitação (migration 360).
+        id: 'config-cronogramas',
+        label: 'Modelos de cronograma',
+        icon: CalendarClock,
+        route: '/configuracoes/cronogramas',
+        status: 'active',
+        group: 'Licitação',
+        matchPrefixes: ['/configuracoes/cronogramas'],
+        allowedRoles: ['admin']
       },
       {
         id: 'config-modelos',
@@ -523,7 +603,7 @@ export const navigationConfig: NavItem[] = [
         icon: Sliders,
         route: '/configuracoes/modelos',
         status: 'active',
-        group: 'Gestão',
+        group: 'Atas e Contratos',
         matchPrefixes: ['/configuracoes/modelos'],
         allowedRoles: ['admin', 'gestor']
       },
@@ -533,7 +613,7 @@ export const navigationConfig: NavItem[] = [
         icon: BellRing,
         route: '/admin/regras-alertas',
         status: 'active',
-        group: 'Gestão',
+        group: 'Atas e Contratos',
         matchPrefixes: ['/admin/regras-alertas'],
         allowedRoles: ['admin']
       },
@@ -543,7 +623,7 @@ export const navigationConfig: NavItem[] = [
         icon: CalendarOff,
         route: '/admin/feriados',
         status: 'active',
-        group: 'Gestão',
+        group: 'Atas e Contratos',
         matchPrefixes: ['/admin/feriados'],
         allowedRoles: ['admin']
       },
@@ -554,7 +634,7 @@ export const navigationConfig: NavItem[] = [
         icon: Network,
         route: '/admin/grupos-uasgs',
         status: 'active',
-        group: 'Gestão',
+        group: 'Atas e Contratos',
         matchPrefixes: ['/admin/grupos-uasgs'],
         allowedRoles: ['admin', 'gestor', 'gestor_saldos', 'leitor']
       },
@@ -565,9 +645,20 @@ export const navigationConfig: NavItem[] = [
         icon: Building2,
         route: '/admin/departamentos',
         status: 'active',
-        group: 'Gestão',
+        group: 'Atas e Contratos',
         matchPrefixes: ['/admin/departamentos'],
         allowedRoles: ['admin', 'gestor', 'gestor_saldos', 'gestor_pca', 'leitor']
+      },
+      {
+        // Cadastro dos programas da Fiscalização (migration 265), no grupo Fiscalização.
+        id: 'config-programas',
+        label: 'Programas',
+        icon: Network,
+        route: '/configuracoes/programas',
+        status: 'active',
+        group: 'Fiscalização',
+        matchPrefixes: ['/configuracoes/programas'],
+        allowedRoles: ['admin', 'gestor_fiscalizacao']
       },
       {
         // Cadastro de apoio das emendas: fica em Ajustes, longe do trabalho do dia (Pedidos, Itens, Kits).
@@ -601,48 +692,6 @@ export const navigationConfig: NavItem[] = [
         group: 'Emendas',
         matchPrefixes: ['/emendas/aspar'],
         allowedRoles: ['admin', 'gestor_emendas']
-      },
-      {
-        // Carga do CSV do PCA exportado do PGC: fonte de dados do Planejamento, fica em Ajustes (14/12/2026).
-        id: 'pca-cargas',
-        label: 'Cargas',
-        icon: Upload,
-        route: '/pca/cargas',
-        status: 'active',
-        group: 'Planejamento',
-        matchPrefixes: ['/pca/cargas'],
-        allowedRoles: ['admin', 'gestor_pca', 'leitor']
-      },
-      {
-        // De-para da área do PGC para a unidade interna: cadastro do Planejamento, fica em Ajustes (14/12/2026).
-        id: 'pca-areas',
-        label: 'Áreas',
-        icon: Building,
-        route: '/pca/areas',
-        status: 'active',
-        group: 'Planejamento',
-        matchPrefixes: ['/pca/areas'],
-        allowedRoles: ['admin', 'gestor_pca', 'leitor']
-      },
-      {
-        id: 'admin-usuarios',
-        label: 'Usuários e Servidores',
-        icon: Users,
-        route: '/admin/usuarios',
-        status: 'active',
-        group: 'Acesso',
-        matchPrefixes: ['/admin/usuarios'],
-        allowedRoles: ['admin']
-      },
-      {
-        id: 'admin-perfis',
-        label: 'Perfis e Permissões',
-        icon: KeyRound,
-        route: '/admin/perfis',
-        status: 'active',
-        group: 'Acesso',
-        matchPrefixes: ['/admin/perfis'],
-        allowedRoles: ['admin']
       }
     ]
   }

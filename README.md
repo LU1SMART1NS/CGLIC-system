@@ -9,12 +9,13 @@ Os dados vêm das fontes oficiais abertas (Compras.gov.br, PNCP, Contratos.gov.b
 | Área | Páginas |
 | --- | --- |
 | **Início** | Painel com o que exige atenção; Distribuição de atas e contratos aos gestores |
+| **Licitação** | EPCs (Equipes de Planejamento da Contratação); em construção, só o coordenador vê |
 | **Carteira** | Atas · Contratos · Itens, com filtros por situação, unidade, gestor e órgão; telas de detalhe Ata 360, Contrato 360 e Item |
 | **Alocação** | Quantitativo de cada item para as unidades internas |
 | **Vínculos** | Contratos à ata · Empenhos ao contrato · Empenhos aos itens |
 | **Financeiro** | Empenhos · Pagamentos (ciclo da Portaria 50) · Previsão mensal |
 | **Emendas** | Pedidos · Parlamentares · Emendas · Itens (CAEP); telas de detalhe Pedido 360, Parlamentar 360 e Emenda 360 |
-| **Ajustes** | Modelos de gestão, regras de alertas, feriados, unidades internas, beneficiários das emendas, usuários e perfis |
+| **Ajustes** | Usuários e perfis; cargas e áreas do PCA; etapas e modelos de cronograma da licitação; modelos de gestão, regras de alertas, feriados e unidades internas; programas da Fiscalização; beneficiários das emendas |
 
 Perfis: **Coordenador** (`admin`), **Gestor de atas e contratos** (`gestor`), **Gestor de saldos** (`gestor_saldos`), **Gestor de emendas** (`gestor_emendas`, da CAEP), **Gestor de PCA** (`gestor_pca`) e **Consulta** (`leitor`). O detalhe de quem vê e faz o quê está em [CONTEXT.md](CONTEXT.md).
 

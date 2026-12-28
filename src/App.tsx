@@ -62,6 +62,9 @@ const PcaDfdsPage = lazyComRecarga(() => import('./components/pca/PcaDfdsPage').
 const PcaContratacoesPage = lazyComRecarga(() => import('./components/pca/PcaContratacoesPage').then((m) => ({ default: m.PcaContratacoesPage })));
 const PcaExecucaoPage = lazyComRecarga(() => import('./components/pca/PcaExecucaoPage').then((m) => ({ default: m.PcaExecucaoPage })));
 const PcaItensPage = lazyComRecarga(() => import('./components/pca/PcaItensPage').then((m) => ({ default: m.PcaItensPage })));
+const EtapasLicitacaoPage = lazyComRecarga(() => import('./components/licitacao/EtapasLicitacaoPage').then((m) => ({ default: m.EtapasLicitacaoPage })));
+const ModelosCronogramaPage = lazyComRecarga(() => import('./components/licitacao/ModelosCronogramaPage').then((m) => ({ default: m.ModelosCronogramaPage })));
+const EpcsPage = lazyComRecarga(() => import('./components/licitacao/EpcsPage').then((m) => ({ default: m.EpcsPage })));
 const PcaDfd360Page = lazyComRecarga(() => import('./components/pca/PcaDfd360Page').then((m) => ({ default: m.PcaDfd360Page })));
 const EmendasInicioPage = lazyComRecarga(() => import('./components/emendas/EmendasInicioPage').then((m) => ({ default: m.EmendasInicioPage })));
 const EmendasPedidosPage = lazyComRecarga(() => import('./components/emendas/EmendasPedidosPage').then((m) => ({ default: m.EmendasPedidosPage })));
@@ -563,6 +566,32 @@ const AppContent: React.FC = () => {
               element={
                 <RequireRole allowedRoles={['admin', 'gestor_fiscalizacao', 'leitor']}>
                   <FiscalizacaoInicioPage />
+                </RequireRole>
+              }
+            />
+            {/* Licitação (migration 360): só o coordenador até a entrega 3. */}
+            <Route path="/licitacao" element={<Navigate to="/licitacao/epcs" replace />} />
+            <Route
+              path="/licitacao/epcs"
+              element={
+                <RequireRole allowedRoles={['admin']}>
+                  <EpcsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/configuracoes/etapas-licitacao"
+              element={
+                <RequireRole allowedRoles={['admin']}>
+                  <EtapasLicitacaoPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/configuracoes/cronogramas"
+              element={
+                <RequireRole allowedRoles={['admin']}>
+                  <ModelosCronogramaPage />
                 </RequireRole>
               }
             />
