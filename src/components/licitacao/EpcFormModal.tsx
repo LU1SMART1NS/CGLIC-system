@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DEMANDANTE_ROLE_ID } from '../../types/user';
 import { ActionButton, AppButton, AppDateInput, AppInput, AppSelect, CampoComPesquisa, NoticeBar, useToast } from '../../design-system';
 import { useUsers } from '../../hooks/useUsers';
 import { useSalvarEpc } from '../../hooks/useLicitacao';
@@ -19,7 +20,7 @@ export const EpcFormModal: React.FC<{ epc?: Epc; onClose: () => void }> = ({ epc
   const [tentou, setTentou] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  const ativos = (usuarios.data ?? []).filter((u) => u.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const ativos = (usuarios.data ?? []).filter((u) => u.ativo && u.perfil !== DEMANDANTE_ROLE_ID).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const mudar = (i: number, m: Partial<MembroDaEpc>) => setMembros((l) => l.map((x, k) => (k === i ? { ...x, ...m } : x)));
   const erros = tentou && !aguarda ? errosDaPortaria(portaria, hoje) : {};
   const equipe = erroDaEquipe(membros);

@@ -543,8 +543,40 @@ export const SYSTEM_ROLES: RoleDefinition[] = [
       gerenciarUsuarios: false,
       gerenciarPerfis: false
     }
+  },
+  {
+    // Coleta de demandas (migration 362): pessoa da Coordenação, id idêntico ao role_id de backend. O banco nega a ela
+    // tudo o que não é da coleta (usuario_ativo() é falso para este perfil).
+    id: 'demandante',
+    nome: 'Demandante',
+    badgeColor: '#be185d',
+    descricao: 'Pessoa de uma Coordenação da SENASP: cadastra as demandas da própria Coordenação para o PCA. Sem acesso ao resto do sistema.',
+    isCustom: false,
+    permissoes: {
+      contractScope: 'ASSIGNED',
+      visualizarTodosContratos: false,
+      visualizarContratos: false,
+      visualizarAtas: false,
+      visualizarItens: false,
+      distribuirContratos: false,
+      editarTarefasContratuais: false,
+      aplicarTemplates: false,
+      visualizarEmpenhos: false,
+      sincronizarEmpenhos: false,
+      visualizarPagamentos: false,
+      registrarPagamentos: false,
+      visualizarPrazos: false,
+      gerenciarEventosContratuais: false,
+      gerenciarDepartamentos: false,
+      exportarRelatorios: false,
+      gerenciarUsuarios: false,
+      gerenciarPerfis: false
+    }
   }
 ];
+
+/** Id do perfil Demandante, igual ao de public.roles. Pede a Coordenação da pessoa no cadastro. */
+export const DEMANDANTE_ROLE_ID = 'demandante';
 
 /** Id do perfil funcional Gestor de Saldo — idêntico ao role_id de backend (public.roles.id). */
 export const GESTOR_SALDO_ROLE_ID = 'gestor_saldos';

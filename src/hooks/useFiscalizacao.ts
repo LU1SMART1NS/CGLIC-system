@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { DEMANDANTE_ROLE_ID } from '../types/user';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { useUsers } from './useUsers';
@@ -86,7 +87,7 @@ export function useFiscaisAtivos() {
   const usuarios = useUsers();
   const { fiscais, servidores } = useMemo(() => {
     const ativos = (usuarios.data ?? [])
-      .filter((u) => u.ativo)
+      .filter((u) => u.ativo && u.perfil !== DEMANDANTE_ROLE_ID)
       .map((u) => ({ id: u.id, nome: u.nome, perfil: u.perfil as string }))
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     return { servidores: ativos, fiscais: ativos.filter((u) => podeSerFiscal(u.perfil)) };

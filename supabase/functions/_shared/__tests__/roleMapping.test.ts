@@ -14,6 +14,10 @@ describe('mapPerfilToDbRole — Fase 0.1 (fail-closed RBAC)', () => {
     expect(mapPerfilToDbRole('consulta')).toBe('leitor');
   });
 
+  it('perfil "demandante" -> "demandante" (migration 362)', () => {
+    expect(mapPerfilToDbRole('demandante')).toBe('demandante');
+  });
+
   it('Fase 3A: perfil "gestor_saldos" -> "gestor_saldos"', () => {
     expect(mapPerfilToDbRole('gestor_saldos')).toBe('gestor_saldos');
   });

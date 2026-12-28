@@ -20,6 +20,7 @@ Regras que valem para o sistema inteiro. Antes de criar um indicador, uma sugest
   - **Gestor de saldos** (`gestor_saldos`): aloca quantitativo às unidades internas, confirma remanejamentos entre órgãos; não vê o Financeiro nem a Administração.
   - **Gestor de emendas** (`gestor_emendas`): da CAEP; monta kits com os itens alocados à CAEP e cadastra beneficiários; na Carteira só consulta Atas e Itens.
   - **Gestor de PCA** (`gestor_pca`): do Setor de Contratações; importa o CSV do PCA exportado do PGC, usa a Consulta DFD e liga as áreas do PGC às unidades internas e mantém o cadastro delas (migration 360). Vê o Início do PCA e o menu PCA (migration 333). A carga com linha que não pôde ser lida não grava: ela trocaria o PCA inteiro e tiraria itens que continuam no PGC.
+  - **Demandante** (`demandante`): pessoa de uma Coordenação da SENASP, de fora da CGLIC (migration 362). Só entra na coleta de demandas; o banco não devolve a ele nenhum dado do resto. Por isso tabela, view ou função nova que leia sem conferir perfil não pode ser liberada: a tabela leva a política "Somente usuario ativo", e a função ou a view que roda com o dono confere `has_role`, `has_permission` ou `usuario_ativo()`. Só o que é da coleta usa `conta_ativa()`.
   - **Leitor** (`leitor`): só consulta.
 
 ## Atas e itens

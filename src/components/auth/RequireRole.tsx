@@ -23,6 +23,7 @@ function getSafeFallbackRoute(role: AppRole | null): string {
   if (role === 'gestor_emendas') return '/emendas/inicio';
   if (role === 'gestor_fiscalizacao') return '/fiscalizacao/inicio';
   if (role === 'gestor_pca') return '/pca/inicio';
+  if (role === 'demandante') return '/pca/demandas';
   return '/instrumentos';
 }
 

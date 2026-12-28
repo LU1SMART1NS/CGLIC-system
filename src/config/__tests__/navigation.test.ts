@@ -112,7 +112,7 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
 
     it('Licitação só aparece para o coordenador até o módulo abrir para as EPCs', () => {
       expect(filterNavigationByRole(navigationConfig, 'admin').find((i) => i.id === 'licitacao')?.children?.map((c) => c.route)).toEqual(['/licitacao/epcs']);
-      for (const role of ['gestor', 'gestor_saldos', 'gestor_emendas', 'gestor_fiscalizacao', 'gestor_pca', 'leitor'] as const) {
+      for (const role of ['gestor', 'gestor_saldos', 'gestor_emendas', 'gestor_fiscalizacao', 'gestor_pca', 'demandante', 'leitor'] as const) {
         const menu = filterNavigationByRole(navigationConfig, role);
         expect(menu.map((i) => i.id)).not.toContain('licitacao');
         expect(menu.find((i) => i.id === 'configuracoes')?.children?.map((c) => c.group) ?? []).not.toContain('Licitação');
@@ -376,6 +376,12 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
         ['ASPAR dos órgãos', '/emendas/aspar', 'Emendas']
       ]);
       expect(findAreaForTabs(visible, '/emendas/beneficiarios')?.id).toBe('configuracoes');
+    });
+
+    it('Demandante só vê Planejamento › Demandas e entra por ela', () => {
+      const menu = filterNavigationByRole(navigationConfig, 'demandante');
+      expect(menu.flatMap((i) => i.children?.map((c) => c.route) ?? [i.route])).toEqual(['/pca/demandas']);
+      expect(rotaInicialDoPerfil('demandante')).toBe('/pca/demandas');
     });
 
     it('Gestor de PCA vê o Painel dele no Início e a área Planejamento (DFDs · Contratações · Itens · Execução · Demandas) e, em Ajustes, Cargas, Áreas e Unidades Internas; a consulta também vê o PCA', () => {
