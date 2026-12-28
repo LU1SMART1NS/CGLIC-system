@@ -1142,7 +1142,8 @@ const PrecoDaLinha: React.FC<{
       </span>
     );
   }
-  const diferente = Math.abs(emp.unitario - hojeUn) > 0.004;
+  // O unitário da nota pode ter quatro casas (686,9032 x 686,90, migration 363): isso não é preço diferente.
+  const diferente = Math.abs(emp.unitario - hojeUn) > 0.0051;
   const origem = NOTA_DA_FONTE[emp.fonte]?.(emp.detalhe) ?? '';
   if (diferente && peloPrecoDeHoje) {
     return (

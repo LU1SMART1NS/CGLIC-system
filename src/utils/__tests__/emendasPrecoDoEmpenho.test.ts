@@ -76,6 +76,11 @@ describe('valorDaLinhaNoPedido: empenhado pelo preço da nota (28/12/2026)', () 
     expect(valorDaLinhaNoPedido(mira, { etapa: 'CONTRATACAO', minutaPrecos: null }, ligada, itens, undefined, { precos })).toEqual({ valor: 8242.8, unitario: 686.9, fonte: 'NOTA', nota: '2026NE000244' });
     expect(valorDaLinhaNoPedido(mira, { etapa: 'CGOFI', minutaPrecos: null }, ligada, itens, undefined, { precos }).fonte).toBe('NOTA');
   });
+  it('com o unitário de quatro casas, as linhas somam o total da nota ao centavo (migration 363)', () => {
+    const quatro = new Map([['l1', { nota: '2026NE000244', unitario: 686.9032 }]]);
+    const valor = (quantidade: number) => valorDaLinhaNoPedido({ ...mira, quantidade }, { etapa: 'CONTRATACAO', minutaPrecos: null }, ligada, itens, undefined, { precos: quatro }).valor;
+    expect([valor(7), valor(12)]).toEqual([4808.32, 8242.84]);
+  });
   it('antes do empenho, ou fora da nota, o preço de hoje', () => {
     expect(valorDaLinhaNoPedido(mira, { etapa: 'OFICIO', minutaPrecos: null }, undefined, itens)).toMatchObject({ valor: 9014.28, fonte: 'HOJE' });
     expect(valorDaLinhaNoPedido(mira, { etapa: 'EMPENHADO', minutaPrecos: { [k]: 686.9 } }, { nota: null, empenhoId: null, motivo: 'FORA_DA_NOTA' }, itens).fonte).toBe('HOJE');
