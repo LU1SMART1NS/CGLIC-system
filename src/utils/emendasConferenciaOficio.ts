@@ -7,7 +7,7 @@
  */
 import type { ItemCaep, ItemDoKit, LinhaPedido, LinhaParaSalvar, PedidoEmenda } from '../services/emendasService';
 import type { PrecoDoItem } from '../services/emendasQuadroService';
-import { itensDaLinha, linhasAtivas, precoParaEmenda, valorDoPedidoNaEtapa } from './emendasPedidos';
+import { itensDaLinha, jaEmpenhado, linhasAtivas, precoParaEmenda, valorDaLinha, valorDoPedidoNaEtapa } from './emendasPedidos';
 
 /** O que se confere no SIOP. Na compra direta o beneficiário no SIOP é o próprio MJ e não há objeto. */
 export const PONTOS_SIOP: ReadonlyArray<{
@@ -288,4 +288,36 @@ export function travaDoBeneficiario(entregas: ReadonlyArray<{ etapa: string }> |
     ordemEnviada: es.some((e) => (ORDEM_DAS_ETAPAS[e.etapa] ?? 0) >= ORDEM_DAS_ETAPAS.ORDEM),
     temEntrega: es.length > 0
   };
+}
+
+export interface ValorDaLinhaNoPedido {
+  /** null só enquanto os preços das notas ainda estão carregando (não mostra o preço de hoje por engano). */
+  valor: number | null;
+  /** Preço unitário usado (item avulso ou um kit inteiro). */
+  unitario: number | null;
+  /** HOJE = ainda não empenhado; HOJE_SEM_NOTA = empenhado, mas sem o preço da nota: o valor não é o empenhado. */
+  fonte: 'NOTA' | 'MINUTA' | 'HOJE' | 'HOJE_SEM_NOTA';
+  nota: string | null;
+}
+
+/**
+ * Valor de uma linha nas telas do pedido (28/12/2026, miras do Diego Garcia: empenhadas a R$ 686,90 e mostradas a
+ * R$ 751,19 depois do reajuste da ata). O que já foi empenhado vale pelo preço da nota (precoUnitarioEmpenhado); o preço
+ * de hoje fica para o que ainda não foi. A linha com nota ligada conta como empenhada mesmo antes de o pedido chegar lá.
+ */
+export function valorDaLinhaNoPedido(
+  l: LinhaPedido,
+  p: Pick<PedidoEmenda, 'etapa' | 'minutaPrecos'>,
+  nota: { nota: string | null; empenhoId: string | null; motivo: string | null } | undefined,
+  itens: Map<string, ItemCaep>,
+  precos?: Map<string, PrecoDoItem>,
+  daNota?: { precos?: Map<string, PrecoDaNota>; carregando?: boolean }
+): ValorDaLinhaNoPedido {
+  const hoje = { valor: valorDaLinha(l, itens, precos), unitario: precoUnitarioDeHoje(l, itens, precos), nota: null };
+  const empenhada = Boolean(nota?.nota) || (jaEmpenhado(p.etapa) && !linhaSemEmpenho(l, nota));
+  if (!empenhada) return { ...hoje, fonte: 'HOJE' };
+  if (daNota?.carregando) return { valor: null, unitario: null, fonte: 'NOTA', nota: nota?.nota ?? null };
+  const e = precoUnitarioEmpenhado(l, p, { notaDaLinha: daNota?.precos });
+  if (e.unitario == null) return { ...hoje, fonte: 'HOJE_SEM_NOTA' };
+  return { valor: centavos(l.quantidade * e.unitario), unitario: e.unitario, fonte: e.fonte === 'NOTA' ? 'NOTA' : 'MINUTA', nota: e.fonte === 'NOTA' ? e.detalhe : null };
 }

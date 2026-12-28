@@ -14,6 +14,7 @@ import { numeroDaChave } from '../../utils/contractKeyUtils';
 import { formatCurrency } from '../../utils/format';
 import { descricaoItemEmFrase } from '../../utils/textCase';
 import { formatarCnpj, localDoBeneficiario, type AutorEmenda, type BeneficiarioEmenda, type ItemCaep, type LinhaPedido, type NotaDaLinha } from '../../services/emendasService';
+import type { ValorDaLinhaNoPedido } from '../../utils/emendasConferenciaOficio';
 import { NumeroSeiEtiqueta } from '../../design-system/components/NumeroSeiEtiqueta';
 
 const TIPO: Record<AutorEmenda['tipo'], string> = { DEPUTADO: 'Deputado', SENADOR: 'Senador', BANCADA: 'Bancada' };
@@ -317,6 +318,25 @@ export const PrecoDaEmenda: React.FC<{ valor: number; reajuste?: ReajusteDoItem;
     {reajuste?.rotulo && <span style={{ ...carteiraDetalhe, whiteSpace: 'nowrap', color: 'var(--color-warning-text, #8a5300)' }}>{reajuste.rotulo}</span>}
   </span>
 );
+
+/** Valor de uma linha do pedido: o empenhado (preço da nota) depois do empenho; antes, o preço de hoje da ata. */
+export const ValorDaLinhaDoPedido: React.FC<{ v: ValorDaLinhaNoPedido; quantidade: number; testId?: string }> = ({ v, quantidade, testId }) => {
+  if (v.valor == null) return <span style={carteiraDetalhe} data-testid={testId}>carregando…</span>;
+  const dica = {
+    NOTA: `Valor empenhado: preço do item na nota${v.nota ? ` ${v.nota}` : ''}`,
+    MINUTA: 'Empenhado: preço da minuta do ofício, porque o da nota ainda não foi lido',
+    HOJE: 'Preço de hoje da ata (item ainda não empenhado)',
+    HOJE_SEM_NOTA: 'O preço da nota deste item ainda não foi lido: este é o preço de hoje da ata, não o empenhado'
+  }[v.fonte];
+  return (
+    <span title={dica} data-testid={testId} data-fonte={v.fonte} style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+      <span style={carteiraNumero}>{formatCurrency(v.valor)}</span>
+      {quantidade > 1 && v.unitario != null && <span style={{ ...carteiraDetalhe, whiteSpace: 'nowrap' }}>{formatCurrency(v.unitario)} cada</span>}
+      {v.fonte === 'MINUTA' && <span style={{ ...carteiraDetalhe, whiteSpace: 'nowrap' }}>pela minuta</span>}
+      {v.fonte === 'HOJE_SEM_NOTA' && <span style={{ ...carteiraDetalhe, whiteSpace: 'nowrap', color: 'var(--color-warning-text, #8a5300)' }}>preço de hoje da ata</span>}
+    </span>
+  );
+};
 
 /** Valor do pedido: o do ofício depois de informado; antes, o previsto pelos itens (ver valorDoPedidoNaEtapa). */
 export const ValorDoPedido: React.FC<{ valor: number; fonte: 'OFICIO' | 'PREVISTO' }> = ({ valor, fonte }) => (

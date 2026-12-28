@@ -23,7 +23,6 @@ import {
   rodadasDoPedido,
   situacaoDaLinha,
   solicitacoesAssinadasSemEnvio,
-  valorDaLinha,
   type GrupoDeLinhas,
   type RodadaDoPedido,
   type TarefaDoPedido
@@ -31,7 +30,8 @@ import {
 import type { BeneficiarioEmenda, ConferenciaEmpenho, ItemCaep, LinhaPedido, NotaDaLinha, PedidoEmenda } from '../../services/emendasService';
 import { chaveAvisoEmpenho, etiquetaDaConferencia, type EtiquetaConferencia } from '../../utils/emendasEmpenho';
 import type { PrecoDoItem } from '../../services/emendasQuadroService';
-import { BeneficiarioDaLinha, LinhaDoPedido, SituacaoDaLinhaEtiqueta, PrecoDaEmenda } from './emendasPartes';
+import { BeneficiarioDaLinha, LinhaDoPedido, SituacaoDaLinhaEtiqueta, ValorDaLinhaDoPedido } from './emendasPartes';
+import { valorDaLinhaNoPedido, type PrecoDaNota } from '../../utils/emendasConferenciaOficio';
 import type { AcaoDaJanela, ContextoDaJanela } from './EtapaPedidoModal';
 import { podeMontarQuadros } from '../../utils/emendasAutorizacao';
 import { proximaAcaoDaJanela } from './proximaAcaoDaJanela';
@@ -78,6 +78,8 @@ interface BlocosProps {
   beneficiarios: Map<string, BeneficiarioEmenda>;
   notas: Map<string, NotaDaLinha>;
   precos?: Map<string, PrecoDoItem>;
+  /** Preço de cada linha na nota de empenho: o que já foi empenhado não acompanha o reajuste da ata. */
+  daNota?: { precos?: Map<string, PrecoDaNota>; carregando?: boolean };
   podeGerir: boolean;
   podeVerContratos: boolean;
   hoje: string;
@@ -118,8 +120,9 @@ function pendenciasDoGrupo(p: PedidoEmenda, g: GrupoDeLinhas, notas: Map<string,
  * valor e pendências; dentro, as solicitações de empenho da ata (uma por rodada, com as linhas que cada uma cobre) e
  * as linhas com a situação de cada uma. O bloco nasce aberto só com pendência ou com o item de onde o gestor veio.
  */
-export const LinhasPorAta: React.FC<BlocosProps> = ({ p, itens, beneficiarios, notas, precos, podeGerir, podeVerContratos, hoje, itemDeOrigem, onAcao, conferencia, resolvidos, entregas, onInformarBeneficiario }) => {
+export const LinhasPorAta: React.FC<BlocosProps> = ({ p, itens, beneficiarios, notas, precos, daNota, podeGerir, podeVerContratos, hoje, itemDeOrigem, onAcao, conferencia, resolvidos, entregas, onInformarBeneficiario }) => {
   const grupos = linhasPorAta(p, itens);
+  const valorDe = (l: LinhaPedido) => valorDaLinhaNoPedido(l, p, notas.get(l.id), itens, precos, daNota);
   const temItem = (l: LinhaPedido) => Boolean(itemDeOrigem) && itensDaLinha(l).some((x) => x.itemKey === itemDeOrigem);
   const depoisDaSolicitacao = ORDEM_ETAPA[p.etapa] >= ORDEM_ETAPA.SOLICITADO;
   const autorizado = ORDEM_ETAPA[p.etapa] >= ORDEM_ETAPA.AUTORIZADO;
@@ -173,7 +176,7 @@ export const LinhasPorAta: React.FC<BlocosProps> = ({ p, itens, beneficiarios, n
       )
     },
     { key: 'qtd', header: 'Qtd.', align: 'right', nowrap: true, render: (l) => <span style={carteiraNumero}>{formatNumber(l.quantidade)}</span> },
-    { key: 'valor', header: 'Valor', align: 'right', nowrap: true, render: (l) => <PrecoDaEmenda valor={valorDaLinha(l, itens, precos)} /> },
+    { key: 'valor', header: 'Valor', align: 'right', nowrap: true, render: (l) => <ValorDaLinhaDoPedido v={valorDe(l)} quantidade={l.quantidade} testId={`emendas-linha-valor-${l.id}`} /> },
     {
       key: 'situacao',
       header: 'Situação',
@@ -233,7 +236,8 @@ export const LinhasPorAta: React.FC<BlocosProps> = ({ p, itens, beneficiarios, n
         const pend = pendenciasDoGrupo(p, g, notas, hoje);
         const estaAberto = aberto(g);
         const un = g.linhas.reduce((s, l) => s + l.quantidade, 0);
-        const valor = g.linhas.reduce((s, l) => s + valorDaLinha(l, itens, precos), 0);
+        const valores = g.linhas.map((l) => valorDe(l).valor);
+        const valor = valores.some((v) => v == null) ? null : valores.reduce<number>((s, v) => s + (v ?? 0), 0);
         const falta = g.chave !== 'KITS' && depoisDaSolicitacao && g.situacao === 'falta';
         return (
           <section key={g.chave} className={`emendas-bloco-ata${pend.length ? ' emendas-bloco-ata--pend' : ''}`} data-testid={`emendas-pedido-ata-${g.numeroAta ?? 'kits'}`}>
@@ -251,7 +255,7 @@ export const LinhasPorAta: React.FC<BlocosProps> = ({ p, itens, beneficiarios, n
                 {g.vigenciaFinal && <span className="emendas-bloco-ata__forn"> · até {dataBR(g.vigenciaFinal)}</span>}
               </span>
               <span className="emendas-bloco-ata__num">
-                {g.linhas.length} {g.linhas.length === 1 ? 'item' : 'itens'} · {formatNumber(un)} un · {formatCurrency(valor)}
+                {g.linhas.length} {g.linhas.length === 1 ? 'item' : 'itens'} · {formatNumber(un)} un{valor == null ? '' : ` · ${formatCurrency(valor)}`}
               </span>
               <span className="emendas-bloco-ata__sit">
                 {pend.map((x) => (

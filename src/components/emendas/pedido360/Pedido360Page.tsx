@@ -31,6 +31,7 @@ import { fatiasDaCaptacao } from '../../../config/captacaoEmendas';
 import { CaptacaoBotao, CaptacaoNoTopo } from '../CaptacaoDoPedido';
 import { usePrecosParaEmenda } from '../../../hooks/useEmendasQuadro';
 import { avisosDoPedido, linhasAtivas, reservadoPorItem, ultimoContatoPorAutor, valorDoPedidoNaEtapa, AUTOR_A_DEFINIR } from '../../../utils/emendasPedidos';
+import { valorDaLinhaNoPedido } from '../../../utils/emendasConferenciaOficio';
 import { nomeDoPedido, rotaDoPedido } from '../../../utils/emendasNomeDoPedido';
 import type { AutorEmenda, NotaDaLinha } from '../../../services/emendasService';
 import type { CredorNoPedido } from '../../../utils/emendasConferenciaNota';
@@ -112,8 +113,9 @@ export const Pedido360Page: React.FC = () => {
   const [conferindo, setConferindo] = useState<{ devolvendo: boolean } | null>(null);
   // Ofício retificador (migration 249): o pedido inteiro abre no mesmo lugar da conferência.
   const [retificando, setRetificando] = useState(false);
-  // Preço do item na nota de cada linha (migration 336): só com o retificador aberto.
-  const { data: precosDaNota } = usePrecosDaNota(retificando && pedido ? pedido.id : null);
+  // Preço do item na nota de cada linha (migration 336): o valor empenhado na aba Itens, na captação e no retificador.
+  const temNota = Boolean(pedido && (jaEmpenhado(pedido.etapa) || linhasAtivas(pedido).some((l) => notas.get(l.id)?.nota)));
+  const { data: precosDaNota, isLoading: carregandoPrecosDaNota } = usePrecosDaNota(pedido && (retificando || temNota) ? pedido.id : null);
   // Captação principal (migration 218): botão no cartão e gaveta entre o cartão e as abas, como na Ata 360.
   const gruposDosBeneficiarios = useMapaGruposBeneficiarios();
   const [captacaoAberta, setCaptacaoAberta] = useState(false);
@@ -169,7 +171,7 @@ export const Pedido360Page: React.FC = () => {
   // Só para o número do indicador Etapa ("2 com você"); a aba monta a mesma mesa, com as mesmas entregas.
   const mesa = mesaDoPedido(p, itens, notas, avisos, hoje, podeGerir, beneficiarios, precos, entregasDasLinhas);
   const valor = valorDoPedidoNaEtapa(p, itens, precos);
-  const captacao = fatiasDaCaptacao([p], gruposDosBeneficiarios, itens, precos);
+  const captacao = fatiasDaCaptacao([p], gruposDosBeneficiarios, itens, precos, (l) => valorDaLinhaNoPedido(l, p, notas.get(l.id), itens, precos, { precos: precosDaNota }).valor ?? 0);
   // Com a migration 248, o envio para contratação é por ata (cada uma vai ao seu gestor); sem ela, o pedido inteiro.
   const porAta = temSituacaoNaCcga(p);
   const onAcao = (acao: AcaoDaJanela, contexto?: ContextoDaJanela) =>
@@ -276,6 +278,7 @@ export const Pedido360Page: React.FC = () => {
                 beneficiarios={beneficiarios}
                 notas={notas}
                 precos={precos}
+                daNota={{ precos: precosDaNota, carregando: carregandoPrecosDaNota }}
                 podeGerir={podeGerir}
                 podeVerContratos={podeVerContratos}
                 hoje={hoje}

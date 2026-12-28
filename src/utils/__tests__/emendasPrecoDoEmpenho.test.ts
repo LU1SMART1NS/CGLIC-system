@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ajustesFeitos, linhaSemEmpenho, linhasParaSalvar, precoUnitarioEmpenhado, travaDoBeneficiario, trocouBeneficiario } from '../emendasConferenciaOficio';
+import { ajustesFeitos, linhaSemEmpenho, linhasParaSalvar, precoUnitarioEmpenhado, travaDoBeneficiario, trocouBeneficiario, valorDaLinhaNoPedido } from '../emendasConferenciaOficio';
 
 const linha = (id: string, extra: Record<string, unknown> = {}) => ({ id, tipo: 'ITEM' as const, itemKey: '00031/2025-200331-00002', kitComposicao: null, ...extra });
 
@@ -61,5 +61,28 @@ describe('beneficiário no retificador (migration 358)', () => {
     expect(travaDoBeneficiario(undefined)).toEqual({ trava: null, ordemEnviada: false, temEntrega: false });
     expect(travaDoBeneficiario([{ etapa: 'ORDEM' }])).toEqual({ trava: null, ordemEnviada: true, temEntrega: true });
     expect(travaDoBeneficiario([{ etapa: 'TRD' }]).trava).toContain('recebimento definitivo');
+  });
+});
+
+describe('valorDaLinhaNoPedido: empenhado pelo preço da nota (28/12/2026)', () => {
+  const k = '00048/2025-200331-00001';
+  // A ata foi reajustada de 686,90 para 751,19 depois do empenho.
+  const itens = new Map([[k, { itemKey: k, valorUnitario: 751.19 }]]) as unknown as Parameters<typeof valorDaLinhaNoPedido>[3];
+  const mira = { ...linha('l1', { itemKey: k }), quantidade: 12, complementar: false } as unknown as Parameters<typeof valorDaLinhaNoPedido>[0];
+  const ligada = { nota: '2026NE000244', empenhoId: 'e1', motivo: null };
+  const precos = new Map([['l1', { nota: '2026NE000244', unitario: 686.9 }]]);
+
+  it('com a nota lida, o preço da nota e não o reajustado', () => {
+    expect(valorDaLinhaNoPedido(mira, { etapa: 'CONTRATACAO', minutaPrecos: null }, ligada, itens, undefined, { precos })).toEqual({ valor: 8242.8, unitario: 686.9, fonte: 'NOTA', nota: '2026NE000244' });
+    expect(valorDaLinhaNoPedido(mira, { etapa: 'CGOFI', minutaPrecos: null }, ligada, itens, undefined, { precos }).fonte).toBe('NOTA');
+  });
+  it('antes do empenho, ou fora da nota, o preço de hoje', () => {
+    expect(valorDaLinhaNoPedido(mira, { etapa: 'OFICIO', minutaPrecos: null }, undefined, itens)).toMatchObject({ valor: 9014.28, fonte: 'HOJE' });
+    expect(valorDaLinhaNoPedido(mira, { etapa: 'EMPENHADO', minutaPrecos: { [k]: 686.9 } }, { nota: null, empenhoId: null, motivo: 'FORA_DA_NOTA' }, itens).fonte).toBe('HOJE');
+  });
+  it('empenhado sem o preço da nota: a minuta; sem ela, o de hoje marcado; carregando, nenhum valor', () => {
+    expect(valorDaLinhaNoPedido(mira, { etapa: 'EMPENHADO', minutaPrecos: { [k]: 686.9 } }, undefined, itens)).toMatchObject({ valor: 8242.8, fonte: 'MINUTA' });
+    expect(valorDaLinhaNoPedido(mira, { etapa: 'EMPENHADO', minutaPrecos: null }, ligada, itens)).toMatchObject({ valor: 9014.28, fonte: 'HOJE_SEM_NOTA' });
+    expect(valorDaLinhaNoPedido(mira, { etapa: 'EMPENHADO', minutaPrecos: null }, ligada, itens, undefined, { carregando: true }).valor).toBeNull();
   });
 });

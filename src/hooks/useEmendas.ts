@@ -423,7 +423,7 @@ export function useSalvarEmendaSiop() {
 }
 
 /** Ofício retificador antes do empenho (migration 249). */
-/** Preço do item na nota de cada linha do pedido (migration 336); só lê com o retificador aberto. */
+/** Preço do item na nota de cada linha do pedido (migration 336). */
 export function usePrecosDaNota(pedidoId: string | null) {
   return useQuery({ queryKey: [...CHAVE_EMENDAS, 'precos-da-nota', pedidoId], queryFn: () => fetchPrecosDaNota(pedidoId as string), enabled: Boolean(pedidoId) });
 }
