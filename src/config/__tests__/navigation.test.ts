@@ -8,37 +8,42 @@ function flatLabels(items: ReturnType<typeof filterNavigationByRole>): string[] 
 
 describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', () => {
   describe('Menu chave com 4 áreas e páginas como abas', () => {
-    it('deve conter as 9 áreas do menu chave, com Ajustes no pé', () => {
+    it('deve conter as 10 áreas do menu chave, com Ajustes no pé', () => {
       expect(navigationConfig.map((item) => item.id)).toEqual([
         'visao-geral',
         'pca',
+        'licitacao',
         'carteira',
         'alocacao',
         'vinculacao',
-        'emendas',
         'fiscalizacao',
+        'emendas',
         'execucao-financeira',
         'configuracoes'
       ]);
-      expect(navigationConfig.map((item) => item.label)).toEqual(['Início', 'Planejamento', 'Atas e Contratos', 'Alocação', 'Vínculos', 'Emendas', 'Fiscalização', 'Financeiro', 'Ajustes']);
+      expect(navigationConfig.map((item) => item.label)).toEqual(['Início', 'Planejamento', 'Licitação', 'Atas e Contratos', 'Alocação', 'Vínculos', 'Fiscalização', 'Emendas', 'Financeiro', 'Ajustes']);
       expect(navigationConfig.find((i) => i.id === 'configuracoes')?.placement).toBe('bottom');
       expect(navigationConfig.every((i) => (i.children?.length ?? 0) > 0)).toBe(true);
     });
 
-    it('Início tem os grupos Atas e Contratos (Painel · Distribuição) e Emendas, como Ajustes; o Painel das emendas fica sem grupo', () => {
+    it('Início tem os grupos na ordem do menu lateral e continua abrindo em Atas e Contratos; o Painel próprio de cada gestor fica sem grupo', () => {
       const area = navigationConfig.find((i) => i.id === 'visao-geral')!;
       expect(area.children!.map((c) => [c.label, c.route, c.group])).toEqual([
+        ['Painel', '/pca/inicio', undefined],
+        ['Painel', '/pca/inicio', 'Planejamento'],
         ['Painel', '/instrumentos', 'Atas e Contratos'],
         ['Distribuição', '/atas/distribuicao', 'Atas e Contratos'],
-        ['Painel', '/emendas/inicio', undefined],
-        ['Painel', '/emendas/inicio', 'Emendas'],
         ['Painel', '/fiscalizacao/inicio', undefined],
         ['Painel', '/fiscalizacao/inicio', 'Fiscalização'],
         ['Distribuição', '/fiscalizacao/distribuicao', 'Fiscalização'],
-        ['Painel', '/pca/inicio', undefined],
-        ['Painel', '/pca/inicio', 'Planejamento']
+        ['Painel', '/emendas/inicio', undefined],
+        ['Painel', '/emendas/inicio', 'Emendas']
       ]);
-      expect(area.children![0].matchPrefixes).toContain('/prazos');
+      expect(area.children!.find((c) => c.route === '/instrumentos')!.matchPrefixes).toContain('/prazos');
+      const inicioDe = (role: Parameters<typeof filterNavigationByRole>[1]) => areaTarget(filterNavigationByRole(navigationConfig, role).find((i) => i.id === 'visao-geral')!);
+      expect(inicioDe('admin')).toBe('/instrumentos');
+      expect(inicioDe('leitor')).toBe('/instrumentos');
+      expect(inicioDe('gestor_pca')).toBe('/pca/inicio');
     });
 
     it('Carteira tem as abas Atas (Registradas · A montar), Contratos e Itens (unidade interna e órgão partícipe são filtros)', () => {
@@ -80,24 +85,38 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
       expect(area.children!.every((c) => c.status === 'active')).toBe(true);
     });
 
-    it('Ajustes tem os Modelos de Gestão, o cadastro de beneficiários das emendas e a administração do sistema', () => {
+    it('Ajustes tem Acesso primeiro e depois as áreas, na ordem do menu lateral', () => {
       const area = navigationConfig.find((i) => i.id === 'configuracoes')!;
       expect(area.children!.map((c) => [c.label, c.route])).toEqual([
-        ['Programas', '/configuracoes/programas'],
+        ['Usuários e Servidores', '/admin/usuarios'],
+        ['Perfis e Permissões', '/admin/perfis'],
+        ['Cargas', '/pca/cargas'],
+        ['Áreas', '/pca/areas'],
+        ['Etapas da licitação', '/configuracoes/etapas-licitacao'],
+        ['Modelos de cronograma', '/configuracoes/cronogramas'],
         ['Modelos de Gestão', '/configuracoes/modelos'],
         ['Regras de Alertas', '/admin/regras-alertas'],
         ['Feriados', '/admin/feriados'],
         ['Grupos das UASGs', '/admin/grupos-uasgs'],
         ['Unidades Internas', '/admin/departamentos'],
+        ['Programas', '/configuracoes/programas'],
         ['Beneficiários', '/emendas/beneficiarios'],
         ['Grupos dos beneficiários', '/emendas/grupos-beneficiarios'],
-        ['ASPAR dos órgãos', '/emendas/aspar'],
-        ['Cargas', '/pca/cargas'],
-        ['Áreas', '/pca/areas'],
-        ['Usuários e Servidores', '/admin/usuarios'],
-        ['Perfis e Permissões', '/admin/perfis']
+        ['ASPAR dos órgãos', '/emendas/aspar']
       ]);
-      expect(area.children!.map((c) => c.group)).toEqual(['Gestão', 'Gestão', 'Gestão', 'Gestão', 'Gestão', 'Gestão', 'Emendas', 'Emendas', 'Emendas', 'Planejamento', 'Planejamento', 'Acesso', 'Acesso']);
+      const grupos = [...new Set(area.children!.map((c) => c.group))];
+      expect(grupos).toEqual(['Acesso', 'Planejamento', 'Licitação', 'Atas e Contratos', 'Fiscalização', 'Emendas']);
+      const menu = navigationConfig.map((i) => i.label);
+      expect(menu.filter((l) => grupos.includes(l))).toEqual(grupos.slice(1));
+    });
+
+    it('Licitação só aparece para o coordenador até o módulo abrir para as EPCs', () => {
+      expect(filterNavigationByRole(navigationConfig, 'admin').find((i) => i.id === 'licitacao')?.children?.map((c) => c.route)).toEqual(['/licitacao/epcs']);
+      for (const role of ['gestor', 'gestor_saldos', 'gestor_emendas', 'gestor_fiscalizacao', 'gestor_pca', 'leitor'] as const) {
+        const menu = filterNavigationByRole(navigationConfig, role);
+        expect(menu.map((i) => i.id)).not.toContain('licitacao');
+        expect(menu.find((i) => i.id === 'configuracoes')?.children?.map((c) => c.group) ?? []).not.toContain('Licitação');
+      }
     });
 
     it('não deve conter itens legados isolados no menu (SEI, Exportar Excel, Prorrogações soltas)', () => {
@@ -385,19 +404,19 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
     it('o resumo das emendas aparece no Início do gestor de emendas, do coordenador e da consulta (Painel em todos), e de mais ninguém', () => {
       const inicioDoCoordenador = filterNavigationByRole(navigationConfig, 'admin').find((i) => i.id === 'visao-geral');
       expect(inicioDoCoordenador?.children?.map((c) => [c.label, c.route])).toEqual([
+        ['Painel', '/pca/inicio'],
         ['Painel', '/instrumentos'],
         ['Distribuição', '/atas/distribuicao'],
-        ['Painel', '/emendas/inicio'],
         ['Painel', '/fiscalizacao/inicio'],
         ['Distribuição', '/fiscalizacao/distribuicao'],
-        ['Painel', '/pca/inicio']
+        ['Painel', '/emendas/inicio']
       ]);
       const inicioDaConsulta = filterNavigationByRole(navigationConfig, 'leitor').find((i) => i.id === 'visao-geral');
       expect(inicioDaConsulta?.children?.map((c) => [c.label, c.route])).toEqual([
+        ['Painel', '/pca/inicio'],
         ['Painel', '/instrumentos'],
-        ['Painel', '/emendas/inicio'],
         ['Painel', '/fiscalizacao/inicio'],
-        ['Painel', '/pca/inicio']
+        ['Painel', '/emendas/inicio']
       ]);
       for (const role of ['gestor', 'gestor_saldos'] as const) {
         const inicio = filterNavigationByRole(navigationConfig, role).find((i) => i.id === 'visao-geral');
@@ -412,7 +431,7 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
       // Financeiro em consulta: acompanha empenhos e pagamentos dos contratos que fiscaliza.
       expect(menu.find((i) => i.id === 'execucao-financeira')?.children?.map((c) => c.route)).toEqual(['/empenhos', '/pagamentos']);
       expect(menu.find((i) => i.id === 'fiscalizacao')?.children?.map((c) => c.route)).toEqual(['/fiscalizacao/programas', '/fiscalizacao/contratos', '/fiscalizacao/beneficiarios', '/fiscalizacao/itens']);
-      // O cadastro dos programas fica em Ajustes › Gestão, para o gestor de fiscalização e o admin.
+      // O cadastro dos programas fica em Ajustes › Fiscalização, para o gestor de fiscalização e o admin.
       expect(menu.find((i) => i.id === 'configuracoes')?.children?.map((c) => c.route)).toContain('/configuracoes/programas');
       expect(filterNavigationByRole(navigationConfig, 'gestor').find((i) => i.id === 'configuracoes')?.children?.map((c) => c.route)).not.toContain('/configuracoes/programas');
       expect(filterNavigationByRole(navigationConfig, 'gestor').map((i) => i.id)).not.toContain('fiscalizacao');
@@ -447,11 +466,11 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
       const areas = visible.map((i) => i.id);
       expect(areas).not.toContain('vinculacao');
       expect(areas).not.toContain('alocacao');
-      expect(areas).toEqual(['visao-geral', 'pca', 'carteira', 'emendas', 'fiscalizacao', 'execucao-financeira', 'configuracoes']);
+      expect(areas).toEqual(['visao-geral', 'pca', 'carteira', 'fiscalizacao', 'emendas', 'execucao-financeira', 'configuracoes']);
 
       expect(labels).not.toContain('Modelos de Gestão');
       // Ajustes aparece para o leitor só com as consultas dos grupos das UASGs, das unidades internas e dos beneficiários (e dos grupos deles)
-      expect(visible.find((i) => i.id === 'configuracoes')?.children?.map((c) => c.label)).toEqual(['Grupos das UASGs', 'Unidades Internas', 'Beneficiários', 'Grupos dos beneficiários', 'Cargas', 'Áreas']);
+      expect(visible.find((i) => i.id === 'configuracoes')?.children?.map((c) => c.label)).toEqual(['Cargas', 'Áreas', 'Grupos das UASGs', 'Unidades Internas', 'Beneficiários', 'Grupos dos beneficiários']);
       expect(labels).not.toContain('Usuários e Servidores');
       expect(labels).not.toContain('Perfis e Permissões');
     });

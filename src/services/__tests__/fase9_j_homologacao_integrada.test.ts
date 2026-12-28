@@ -32,8 +32,8 @@ describe('FASE 9-J — Homologação Integrada do Frontend com Dados Reais', () 
       }
     });
 
-    it('deve garantir que todas as 9 áreas de navegação possuam itens ativos e rotas vinculadas', () => {
-      expect(navigationConfig.length).toBe(9);
+    it('deve garantir que todas as 10 áreas de navegação possuam itens ativos e rotas vinculadas', () => {
+      expect(navigationConfig.length).toBe(10);
       for (const nav of navigationConfig) {
         if (nav.children) {
           for (const child of nav.children) {

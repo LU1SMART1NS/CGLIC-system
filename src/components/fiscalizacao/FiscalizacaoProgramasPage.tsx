@@ -18,7 +18,7 @@ interface LinhaPrograma { id: string; nome: string; es: EntregaFiscalizacao[]; r
 
 /**
  * Fiscalização › Programas (migration 265; protótipo aprovado em 11/11/2026): um programa ativo por linha, com o
- * contratado, a entrega e os beneficiários. O cadastro fica em Ajustes › Gestão › Programas; os itens entram pela tela
+ * contratado, a entrega e os beneficiários. O cadastro fica em Ajustes › Fiscalização › Programas; os itens entram pela tela
  * do programa (Incluir itens no programa).
  */
 export const FiscalizacaoProgramasPage: React.FC = () => {
@@ -47,7 +47,7 @@ export const FiscalizacaoProgramasPage: React.FC = () => {
       <PageHeader
         title="Programas"
         subtitle="Itens comprados para um programa, em vários contratos: o que já foi entregue e onde."
-        hint={`Os programas são cadastrados em Ajustes › Gestão › Programas; os itens entram pela tela do programa (Incluir itens no programa). As unidades fiscalizadas pela área requisitante contam no total, mas ficam fora do percentual, que é sobre o que a ${NOME_SFC} acompanha.`}
+        hint={`Os programas são cadastrados em Ajustes › Fiscalização › Programas; os itens entram pela tela do programa (Incluir itens no programa). As unidades fiscalizadas pela área requisitante contam no total, mas ficam fora do percentual, que é sobre o que a ${NOME_SFC} acompanha.`}
         icon={<Network size={26} color="var(--primary)" aria-hidden="true" />}
         actions={<HeaderRefreshAction onRefresh={() => Promise.all([programasQ.refetch(), entregasQ.refetch()])} isRefreshing={programasQ.isFetching || entregasQ.isFetching} lastUpdated={entregasQ.dataUpdatedAt || null} dataTestId="fisc-prog-atualizar" tooltipTitle="Recarregar os programas" />}
       />
@@ -60,7 +60,7 @@ export const FiscalizacaoProgramasPage: React.FC = () => {
         onRetry={() => { void programasQ.refetch(); void entregasQ.refetch(); }}
         isEmpty={!carregando && linhas.length === 0}
         emptyTitle="Nenhum programa ativo."
-        emptyDescription="Os programas são cadastrados em Ajustes › Gestão › Programas."
+        emptyDescription="Os programas são cadastrados em Ajustes › Fiscalização › Programas."
       >
         <DataTable<LinhaPrograma> testId="fisc-prog-tabela" className="data-table-container--flush" data={linhas} keyExtractor={(l) => l.id} columns={colunas} rowOpen={(l) => () => navigate(rotaDoPrograma(l.id))} />
       </AdminListShell>

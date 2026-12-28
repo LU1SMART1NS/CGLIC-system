@@ -34,13 +34,15 @@ Perfis: **A** = Coordenador (`admin`), **G** = Gestor de atas e contratos (`gest
 | Início | Painel | `/instrumentos` | A G GS L |
 | | Distribuição | `/atas/distribuicao` | A L |
 | Planejamento (PCA) | DFDs (com "Abrir DFD" pelo número) · Contratações · Itens · Execução | `/pca/dfds` (e `/pca/dfds/<ano>/<número>`, DFD 360) · `/pca/contratacoes` · `/pca/itens` · `/pca/execucao` (`/pca/consulta` leva aos DFDs) | A GP L (importa, devolve, aceita achado, grava o planejamento, ajusta a execução e liga as compras da UASG ao PCA: A GP) |
+| Licitação | EPCs | `/licitacao/epcs` | A (só o coordenador, até a entrega 3) |
 | Carteira | Atas · Contratos · Itens | `/atas` · `/contratos` · `/itens` | A G GS L (GE: Atas e Itens) |
 | | Ata 360 · Item · Contrato 360 | `/atas/detalhe/:ataKey` · `…/itens/:numeroItem` · `/contratos/:contractKey` | A G GS L |
 | Alocação | Itens às unidades | `/alocacao` | A G GS L |
 | Vínculos | Contratos à ata · Empenhos ao contrato · Empenhos aos itens | `/vinculacao/contratos` · `/vinculacao/empenhos-contrato` · `/vinculacao/empenhos-itens` | A G L |
 | Financeiro | Empenhos · Pagamentos · Previsão | `/empenhos` · `/pagamentos` · `/pagamentos/previsao` | A G L |
 | Emendas | Pedidos · Parlamentares · Emendas · Itens (Por item · Por kit) | `/emendas/pedidos` (Pedido 360 em `/emendas/parlamentares/:autor/pedidos/:ano/:nº`; `?pedido=` e `?ver=` redirecionam) · `/emendas/parlamentares` (`/emendas/por-autor` e `/emendas/autores` redirecionam) · `/emendas/emendas` (Emenda 360 em `/emendas/emendas/:ano/:nº`) · `/emendas/itens` (`?ver=kit`; `/emendas/kits` redireciona) | A GE L (edita: A GE) |
-| Ajustes | Modelos de Gestão | `/configuracoes/modelos` | A G |
+| Ajustes (Acesso primeiro; depois os grupos na ordem do menu lateral) | Etapas da licitação · Modelos de cronograma (grupo Licitação) | `/configuracoes/etapas-licitacao` · `/configuracoes/cronogramas` | A |
+| | Modelos de Gestão | `/configuracoes/modelos` | A G |
 | | Regras de Alertas · Feriados | `/admin/regras-alertas` · `/admin/feriados` | A |
 | | Unidades Internas | `/admin/departamentos` | A G GS L (edita: A GS) |
 | | Cargas · Áreas (grupo Planejamento) | `/pca/cargas` · `/pca/areas` | A GP L (importa e liga áreas: A GP) |
