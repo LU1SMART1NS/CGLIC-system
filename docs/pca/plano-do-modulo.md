@@ -319,3 +319,5 @@ Tomadas em 28/12/2026 (coleta de demandas):
 29. Unidade extinta ou fundida é inativada, não excluída: deixa de cadastrar e enviar demandas novas e sai das listas de escolha; o histórico fica preservado e ela pode ser reativada. No protótipo, as demandas já enviadas seguem até o fim, e uma unidade com outras ativas abaixo dela só pode ser inativada depois delas.
 30. O servidor pode usar a API do catálogo web para saber quais itens estão suspensos.
 31. O cadastro Unidades Internas ganha o tipo e a unidade superior, no lugar de um cadastro novo só para a coleta (migration 360). A sigla continua obrigatória também nas Coordenações, porque é por ela que as alocações e as áreas do PGC se ligam à unidade. O Gestor de PCA passa a editar, com o coordenador e o gestor de saldos (escolha feita na construção, a confirmar).
+32. A tabela que orienta a Coordenação (item, finalidade e instituições) é mantida pelo setor de contratações na própria tela: finalidades e instituições podem ser criadas a qualquer momento, sem depender de alteração no sistema.
+33. Força Nacional não é instituição nessa tabela: é uma Diretoria (DFNSP) e fica no organograma, como quem pede.
