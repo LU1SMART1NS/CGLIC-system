@@ -336,6 +336,6 @@ Tomadas em 29/12/2026 (gravação das demandas):
 40. O gestor de PCA (ou o coordenador) define o início e o fim da coleta. Fora do período, a Coordenação consulta, mas não cadastra nem envia. A exceção é a demanda devolvida, que ela corrige e reenvia. Sem período definido, a coleta fica fechada.
 41. Para enviar, todo item precisa do valor estimado; no rascunho ele pode ficar em branco.
 42. A Coordenação pode excluir o rascunho que nunca foi enviado; os pedidos dele sem resposta são cancelados.
-43. A Coordenação só vê a finalidade confirmada pela CGLIC, e nela só o item com código e com instituição. Mudar os itens devolve a finalidade para "a revisar"; mudar nome, observação ou complementos, não (estendido na construção, a confirmar).
+43. A Coordenação só vê a finalidade confirmada pela CGLIC, e nela só o item com código e com instituição. Mudar os itens devolve a finalidade para "a revisar"; mudar nome, observação ou complementos, não.
 44. A planilha recebida serviu só para criar as finalidades iniciais; daí em diante a CGLIC mantém a tabela pela tela.
-45. Aprovar um pedido de área, finalidade ou item na tabela responde à Coordenação, mas não muda a tabela: a CGLIC faz a inclusão na aba Finalidades (estendido na construção, a confirmar).
+45. Aprovar um pedido de área, finalidade ou item na tabela responde à Coordenação, mas não muda a tabela: a CGLIC faz a inclusão na aba Finalidades.
