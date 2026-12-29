@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { ClipboardList } from 'lucide-react';
 import { ActionButton, NoticeBar, PageContainer, PageHeader, Tabs, useConfirmDialog } from '../../../design-system';
 import { useAuth } from '../../../context/AuthContext';
@@ -16,19 +16,18 @@ import { DemandasRecebidas } from './DemandasRecebidas';
 import { FinalidadesInstituicoes } from './FinalidadesInstituicoes';
 import { MinhasDemandas } from './MinhasDemandas';
 import { PedidosDaColeta } from './PedidosDaColeta';
-import { PontosFocais } from './PontosFocais';
 
-type Aba = 'coordenacao' | 'recebidas' | 'acompanhamento' | 'pedidos' | 'pontos-focais' | 'dfds' | 'contratacoes' | 'finalidades';
+type Aba = 'coordenacao' | 'recebidas' | 'acompanhamento' | 'pedidos' | 'dfds' | 'contratacoes' | 'finalidades';
 const ROTULO: Record<Aba, string> = {
-  coordenacao: 'Minha Coordenação', recebidas: 'Minha Diretoria', acompanhamento: 'Acompanhamento', pedidos: 'Pedidos à CGLIC', 'pontos-focais': 'Pontos focais',
+  coordenacao: 'Minha Coordenação', recebidas: 'Minha Diretoria', acompanhamento: 'Acompanhamento', pedidos: 'Pedidos à CGLIC',
   dfds: 'DFDs (protótipo)', contratacoes: 'Contratações (protótipo)', finalidades: 'Finalidades'
 };
-const DA_CGLIC: Aba[] = ['acompanhamento', 'pedidos', 'finalidades', 'pontos-focais', 'dfds', 'contratacoes'];
+const DA_CGLIC: Aba[] = ['acompanhamento', 'pedidos', 'finalidades', 'dfds', 'contratacoes'];
 const PROTOTIPO: Aba[] = ['dfds', 'contratacoes'];
 
 /**
  * Planejamento › Demandas: coleta de demandas do próximo PCA (docs/pca/plano-do-modulo.md, seção 8.1). Cada pessoa vê a parte
- * dela: a Coordenação, a do Demandante; o ponto focal, a da Diretoria dele, com qualquer perfil; o coordenador e o gestor de
+ * dela: o Demandante, a da Coordenação dele; o Requisitante, a da Diretoria dele, com qualquer perfil; o coordenador e o gestor de
  * PCA, tudo. As demandas, os pedidos (migration 363) e a tabela de finalidades (364) são gravados. DFDs e contratações ainda são
  * protótipo, com dados fictícios só na memória da tela, e por isso só a CGLIC vê.
  */
@@ -54,12 +53,14 @@ export const DemandasPage: React.FC = () => {
   const comColeta = (tela: (c: Coleta) => React.ReactNode) => coleta.data ? tela(coleta.data)
     : <AdminListShell isLoading={coleta.isLoading} isError={coleta.isError} errorTitle="Não foi possível carregar as demandas" errorMessage={coleta.error?.message} onRetry={() => void coleta.refetch()}>{null}</AdminListShell>;
 
+  // A aba foi para Ajustes › Pontos focais: o endereço antigo continua valendo.
+  if (ehCglic && params.get('aba') === 'pontos-focais') return <Navigate to="/pca/pontos-focais" replace />;
   return (
     <PageContainer style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <PageHeader
         title="Demandas"
         subtitle={`Coleta de demandas do PCA ${ANO_DO_PCA}: do pedido da Coordenação à contratação.`}
-        hint="A Coordenação cadastra a demanda e envia ao ponto focal da Diretoria. O ponto focal aceita ou devolve com o motivo. A CGLIC define o período da coleta, acompanha e responde aos pedidos."
+        hint="O Demandante cadastra as demandas da Coordenação dele e envia ao Requisitante da Diretoria. O Requisitante aceita ou devolve com o motivo e junta as demandas da unidade para formar os DFDs. A CGLIC define o período da coleta, acompanha e responde aos pedidos."
         icon={<ClipboardList size={26} color="var(--primary)" aria-hidden="true" />}
         actions={prototipo && <ActionButton action="restaurar" size="sm" label="Recomeçar" onClick={() => void recomecar()} data-testid="demandas-recomecar" />}
       />
@@ -76,14 +77,13 @@ export const DemandasPage: React.FC = () => {
       {abas.length > 1 && <Tabs tabs={abas.map((id) => ({ id, label: ROTULO[id] }))} activeTabId={aba} onTabChange={(id) => setParams({ aba: id }, { replace: true })} ariaLabel="Partes da coleta de demandas" testId="demandas-abas" />}
       {!aba ? comColeta(() => (
         <AdminListShell isEmpty emptyTitle={role === 'demandante' ? 'Seu acesso ainda não tem Coordenação' : 'Esta tela é da coleta de demandas'}
-          emptyDescription={role === 'demandante' ? 'Peça à CGLIC para ligar o seu usuário à sua Coordenação.' : 'Ela abre para as Coordenações, os pontos focais das Diretorias e a CGLIC.'}>{null}</AdminListShell>
+          emptyDescription={role === 'demandante' ? 'Peça à CGLIC para ligar o seu usuário à sua Coordenação.' : 'Ela abre para os Demandantes das Coordenações, os Requisitantes das Diretorias e a CGLIC.'}>{null}</AdminListShell>
       )) : (
         <div {...(abas.length > 1 ? { role: 'tabpanel', id: `tabpanel-${aba}`, 'aria-labelledby': `tab-${aba}` } : {})} key={`${aba}-${versao}`} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {aba === 'coordenacao' && comColeta((c) => <MinhasDemandas coleta={c} />)}
           {aba === 'recebidas' && comColeta((c) => <DemandasRecebidas coleta={c} />)}
           {aba === 'acompanhamento' && comColeta((c) => <AcompanhamentoDaColeta coleta={c} />)}
           {aba === 'pedidos' && comColeta((c) => <PedidosDaColeta coleta={c} />)}
-          {aba === 'pontos-focais' && <PontosFocais />}
           {aba === 'dfds' && <DemandasDaDiretoria {...visao} />}
           {aba === 'contratacoes' && <ConsolidacaoDemandas {...visao} />}
           {aba === 'finalidades' && <FinalidadesInstituicoes />}

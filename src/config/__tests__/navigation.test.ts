@@ -92,6 +92,7 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
         ['Perfis e Permissões', '/admin/perfis'],
         ['Cargas', '/pca/cargas'],
         ['Áreas', '/pca/areas'],
+        ['Pontos focais', '/pca/pontos-focais'],
         ['Etapas da licitação', '/configuracoes/etapas-licitacao'],
         ['Modelos de cronograma', '/configuracoes/cronogramas'],
         ['Modelos de Gestão', '/configuracoes/modelos'],
@@ -384,19 +385,19 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
       expect(rotaInicialDoPerfil('demandante')).toBe('/pca/demandas');
     });
 
-    it('o ponto focal ganha Planejamento › Demandas, e nada mais, seja qual for o perfil', () => {
+    it('o Requisitante ganha Planejamento › Demandas, e nada mais, seja qual for o perfil', () => {
       const rotas = (pontoFocal: boolean) => filterNavigationByRole(navigationConfig, 'gestor', pontoFocal).flatMap((i) => i.children?.map((c) => c.route) ?? [i.route]);
       expect(rotas(false)).not.toContain('/pca/demandas');
       expect(rotas(true).filter((r) => !rotas(false).includes(r))).toEqual(['/pca/demandas']);
     });
 
-    it('Gestor de PCA vê o Painel dele no Início e a área Planejamento (DFDs · Contratações · Itens · Execução · Demandas) e, em Ajustes, Cargas, Áreas e Unidades Internas; a consulta também vê o PCA', () => {
+    it('Gestor de PCA vê o Painel dele no Início e a área Planejamento (DFDs · Contratações · Itens · Execução · Demandas) e, em Ajustes, Cargas, Áreas, Pontos focais e Unidades Internas; a consulta também vê o PCA', () => {
       const menu = filterNavigationByRole(navigationConfig, 'gestor_pca');
       expect(menu.map((i) => i.id)).toEqual(['visao-geral', 'pca', 'configuracoes']);
       expect(menu[0].children?.map((c) => [c.label, c.route, c.group])).toEqual([['Painel', '/pca/inicio', undefined]]);
       expect(menu[1].children?.map((c) => [c.label, c.route])).toEqual([['DFDs', '/pca/dfds'], ['Contratações', '/pca/contratacoes'], ['Itens', '/pca/itens'], ['Execução', '/pca/execucao'], ['Demandas', '/pca/demandas']]);
       expect(filterNavigationByRole(navigationConfig, 'leitor').find((i) => i.id === 'pca')?.children?.some((c) => c.id === 'pca-demandas')).toBe(false);
-      expect(menu[2].children?.map((c) => [c.label, c.route, c.group])).toEqual([['Cargas', '/pca/cargas', 'Planejamento'], ['Áreas', '/pca/areas', 'Planejamento'], ['Unidades Internas', '/admin/departamentos', 'Atas e Contratos']]);
+      expect(menu[2].children?.map((c) => [c.label, c.route, c.group])).toEqual([['Cargas', '/pca/cargas', 'Planejamento'], ['Áreas', '/pca/areas', 'Planejamento'], ['Pontos focais', '/pca/pontos-focais', 'Planejamento'], ['Unidades Internas', '/admin/departamentos', 'Atas e Contratos']]);
       expect(rotaInicialDoPerfil('gestor_pca')).toBe('/pca/inicio');
       for (const role of ['admin', 'leitor'] as const) {
         const inicio = filterNavigationByRole(navigationConfig, role).find((i) => i.id === 'visao-geral');

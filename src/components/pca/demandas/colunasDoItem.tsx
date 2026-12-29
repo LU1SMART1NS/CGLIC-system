@@ -5,7 +5,7 @@ import { Detalhe } from './demandasUi';
 
 export const valorOuVazio = (v: number) => (v ? formatCurrency(v) : 'a informar');
 
-/** Colunas do item da demanda, iguais na Coordenação e no ponto focal. */
+/** Colunas do item da demanda, iguais na Coordenação e no Requisitante. */
 export function colunasDoItem(onVerPedido?: (num: string) => void): Column<ItemDemanda>[] {
   return [
     { key: 'item', header: 'Item', priority: 'primary', render: (i) => <><strong>{i.pdm}</strong><Detalhe>{i.descricao}</Detalhe>{i.adaptacoes.length > 0 && <Detalhe>Com: {i.adaptacoes.join(', ')}</Detalhe>}</> },

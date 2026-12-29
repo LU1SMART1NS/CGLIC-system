@@ -12,7 +12,7 @@ import { linhaDeBotoes, texto } from './demandasEstilos';
 import { Detalhe, PedidoModal, SituacaoBadge } from './demandasUi';
 
 const PROXIMO_PASSO: Record<SituacaoBase, string> = {
-  Rascunho: 'Terminar e enviar', Enviada: 'Em análise no ponto focal da Diretoria', Devolvida: 'Fazer o ajuste pedido', Aceita: 'Ponto focal vai lançar no DFD'
+  Rascunho: 'Terminar e enviar', Enviada: 'Em análise com o Requisitante da Diretoria', Devolvida: 'Fazer o ajuste pedido', Aceita: 'O Requisitante vai lançar no DFD'
 };
 
 /** Tela da Coordenação: as demandas dela, que todas as pessoas da Coordenação veem e editam, e os pedidos feitos à CGLIC. */
@@ -69,7 +69,7 @@ export const MinhasDemandas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
       </div>
       {diretoria && !diretoria.pontoFocal && (
         <NoticeBar tone="info" testId="demandas-sem-ponto-focal">
-          {siglaDaUnidade(diretoria.sigla)} ainda não tem ponto focal. As demandas ficam em rascunho até a CGLIC escolher um.
+          {siglaDaUnidade(diretoria.sigla)} ainda não tem Requisitante. As demandas ficam em rascunho até a CGLIC escolher um.
         </NoticeBar>
       )}
       <CarteiraSegmentTabs testIdPrefix="demandas-lista" ariaLabel="Minhas demandas e pedidos" active={lista} onSelect={(id) => { setLista(id); limpar(); }}

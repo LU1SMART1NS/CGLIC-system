@@ -72,7 +72,7 @@ SELECT pg_temp.recusa($q$SELECT public.definir_coordenacao_do_demandante('e00000
 SELECT public.definir_ponto_focal(pg_temp.id_de('T362D'), 'c0000000-0000-0000-0000-000000000362', 'e0000000-0000-0000-0000-000000000362');
 -- Troca titular e substituto de lugar na mesma gravação
 SELECT public.definir_ponto_focal(pg_temp.id_de('T362D'), 'e0000000-0000-0000-0000-000000000362', 'c0000000-0000-0000-0000-000000000362');
-SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal(pg_temp.id_de('T362E'), 'c0000000-0000-0000-0000-000000000362', NULL)$q$, 'já é ponto focal de T362D');
+SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal(pg_temp.id_de('T362E'), 'c0000000-0000-0000-0000-000000000362', NULL)$q$, 'já é Requisitante de T362D');
 SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal(pg_temp.id_de('T362E'), NULL, 'd0000000-0000-0000-0000-000000000362')$q$, 'titular antes');
 SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal(pg_temp.id_de('T362E'), 'd0000000-0000-0000-0000-000000000362', 'd0000000-0000-0000-0000-000000000362')$q$, 'pessoas diferentes');
 SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal(pg_temp.id_de('T362C'), 'd0000000-0000-0000-0000-000000000362', NULL)$q$, 'de uma Diretoria');

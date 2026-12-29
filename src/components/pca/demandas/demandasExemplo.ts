@@ -21,7 +21,7 @@ const item = (id: string, pdm: string, codigo: string, descricao: string, area: 
 const demanda = (num: string, dir: string, coord: string, situacao: Demanda['situacao'], itens: ItemDemanda[], extra: Partial<Demanda> = {}): Demanda => ({
   num, dir, coord, situacao, itens, porta: 'item', politica: { nome: '', beneficiarios: '', objetivos: '', resultados: '' },
   justificativa: 'Justificativa de exemplo.',
-  historico: ['Criada pela Coordenação', ...(situacao === 'Rascunho' ? [] : ['Enviada ao ponto focal']), ...(situacao === 'Aceita' ? ['Aceita pelo ponto focal'] : []), ...(situacao === 'Devolvida' ? ['Devolvida para ajuste pelo ponto focal'] : [])],
+  historico: ['Criada pela Coordenação', ...(situacao === 'Rascunho' ? [] : ['Enviada ao Requisitante']), ...(situacao === 'Aceita' ? ['Aceita pelo Requisitante'] : []), ...(situacao === 'Devolvida' ? ['Devolvida para ajuste pelo Requisitante'] : [])],
   ...extra
 });
 
@@ -118,7 +118,7 @@ export function estadoDeExemplo(): EstadoDemandas {
       { id: 'p4', dir: 'DIOPI', dfd: '171/2027', item: item('p4', RADIO, '636606', 'Rádio satelital com PTT e alcance global', PM, 'Área sem cobertura', 4, 9000, '2028-06', { aviso: 'Exige plano de serviço satelital' }) }
     ],
     contratacoes: [{ id: 'con-a', itens: ['c1', 'c2'], titulo: 'Pick-ups para operações rurais e canil – PCA 2028', prazo: '2028-03-31', numero: '19/2028', registrada: true, confirmada: true }],
-    // Fictícios: os de verdade ficam na aba Pontos focais, gravados no banco (migration 362).
+    // Fictícios: os de verdade ficam em Ajustes › Pontos focais, gravados no banco (migration 362).
     pontosFocais: {
       ...Object.fromEntries(ESTRUTURA_SENASP.filter((u) => u.sigla !== 'DGI').map((u) => [u.sigla, { titular: 'Titular de exemplo', email: 'titular@exemplo.gov.br', substituto: 'Substituto de exemplo', emailSubstituto: 'substituto@exemplo.gov.br' }])),
       DFNSP: { titular: 'Titular de exemplo', email: 'titular@exemplo.gov.br', substituto: '', emailSubstituto: '' },

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { coordenacoesDaDiretoria, coordenacoesParaEscolher } from '../../utils/unidadesInternas';
+import { avisoSemCoordenacao, coordenacoesDaDiretoria, coordenacoesParaEscolher } from '../../utils/unidadesInternas';
 import { definirCoordenacaoDoDemandante, listarVinculosDemandas } from '../../services/demandasVinculosService';
 import { supabase } from '../../services/supabaseClient';
 
@@ -15,6 +15,12 @@ const UNIDADES = [
 ];
 
 describe('Coordenação do Demandante', () => {
+  it('sem nenhuma Coordenação, diz o que falta e quais unidades estão sem tipo', () => {
+    const u = (sigla: string, tipo: 'diretoria' | null, ativo = true) => ({ id: sigla, sigla, tipo, ativo });
+    expect(avisoSemCoordenacao([u('DIR', 'diretoria'), u('COX', null), u('VELHA', null, false)])).toContain('Sem tipo definido: COX. Classifique');
+    expect(avisoSemCoordenacao([u('DIR', 'diretoria')])).not.toContain('Sem tipo');
+  });
+
   beforeEach(() => rpc.mockReset());
 
   it('oferece as Coordenações ativas e a que já está gravada', () => {

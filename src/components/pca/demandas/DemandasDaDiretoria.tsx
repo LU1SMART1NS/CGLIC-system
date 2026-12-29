@@ -18,7 +18,7 @@ type Etapa = 'montar' | 'dfds' | 'conferencia';
 const nomeDoDfd = (d: Dfd) => (d.numero ? `DFD ${d.numero}` : 'DFD em montagem');
 const lista = (nomes: string[]) => [...new Set(nomes)].join(', ');
 
-/** Protótipo da continuação do trabalho do ponto focal: montar os DFDs com os itens aceitos, registrar o lançamento no PGC e conferir com a carga. */
+/** Protótipo da continuação do trabalho do Requisitante: montar os DFDs com os itens aceitos, registrar o lançamento no PGC e conferir com a carga. */
 export const DemandasDaDiretoria: React.FC<VisaoProps> = ({ estado, mudar }) => {
   const comPontoFocal = ESTRUTURA_SENASP.filter((u) => estado.pontosFocais[u.sigla]);
   const [escolhida, setDir] = useState('DFNSP');
@@ -29,7 +29,7 @@ export const DemandasDaDiretoria: React.FC<VisaoProps> = ({ estado, mudar }) => 
   const [marcados, setMarcados] = useState<string[]>([]);
   const [dfdAberto, setDfdAberto] = useState<string | null>(null);
 
-  if (!dir) return <NoticeBar tone="info">Nenhuma Diretoria do exemplo tem ponto focal.</NoticeBar>;
+  if (!dir) return <NoticeBar tone="info">Nenhuma Diretoria do exemplo tem Requisitante.</NoticeBar>;
 
   const { prontos, esperando } = itensSemDfd(estado, dir);
   const dfds = estado.dfds.filter((d) => d.dir === dir).reverse();
@@ -51,7 +51,7 @@ export const DemandasDaDiretoria: React.FC<VisaoProps> = ({ estado, mudar }) => 
   return (
     <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'end' }}>
-        <AppSelect label="Ver como o ponto focal da" value={dir} onChange={(e) => { setDir(e.target.value); limpar(); setMarcados([]); }} data-testid="demandas-diretoria">
+        <AppSelect label="Ver como o Requisitante da" value={dir} onChange={(e) => { setDir(e.target.value); limpar(); setMarcados([]); }} data-testid="demandas-diretoria">
           {comPontoFocal.map((u) => <option key={u.sigla} value={u.sigla}>{siglaDaUnidade(u.sigla)} · {u.nome}</option>)}
         </AppSelect>
       </div>
@@ -59,7 +59,7 @@ export const DemandasDaDiretoria: React.FC<VisaoProps> = ({ estado, mudar }) => 
         { label: 'Itens aceitos sem DFD', value: String(prontos.length + esperando.length), unit: '' },
         { label: 'DFDs a lançar no PGC', value: String(dfds.filter((d) => !d.registrado).length), unit: '' }
       ]} />
-      <CarteiraSegmentTabs<Etapa> testIdPrefix="demandas-etapa" ariaLabel="Etapas do ponto focal" active={etapa} onSelect={ir} segments={[
+      <CarteiraSegmentTabs<Etapa> testIdPrefix="demandas-etapa" ariaLabel="Etapas do Requisitante" active={etapa} onSelect={ir} segments={[
         { id: 'montar', label: 'Montar DFDs', count: prontos.length }, { id: 'dfds', label: 'DFDs', count: dfds.length }, { id: 'conferencia', label: 'Conferência com o PGC' }
       ]} />
 

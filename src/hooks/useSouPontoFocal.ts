@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { listarMeusVinculos, type MeuVinculo } from '../services/demandasVinculosService';
 import { VINCULOS_QUERY_KEY } from './useDemandasVinculos';
 
-/** O ponto focal pode ter qualquer perfil: quem não vê Demandas pelo perfil passa a ver pelo vínculo. */
+/** O Requisitante pode ter qualquer perfil: quem não vê Demandas pelo perfil passa a ver pelo vínculo. */
 export function useSouPontoFocal(): boolean {
   const { role } = useAuth();
   const { data } = useQuery<MeuVinculo[], Error>({

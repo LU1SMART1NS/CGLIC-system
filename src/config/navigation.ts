@@ -12,6 +12,7 @@ import {
   BellRing,
   CalendarOff,
   UsersRound,
+  UserCheck,
   Files,
   ListChecks,
   Building2,
@@ -62,7 +63,7 @@ export interface NavItem {
    * filtro — ver `filterNavigationByRole`.
    */
   allowedRoles?: AppRole[];
-  /** Aparece também para o ponto focal de uma Diretoria, seja qual for o perfil dele. */
+  /** Aparece também para o Requisitante de uma Diretoria, seja qual for o perfil dele. */
   pontoFocal?: boolean;
   /**
    * Área com grupos: mostra a segunda linha (páginas do grupo) mesmo quando o grupo tem uma página só. No Início, todo
@@ -267,7 +268,7 @@ export const navigationConfig: NavItem[] = [
         allowedRoles: ['admin', 'gestor_pca', 'leitor']
       },
       {
-        // Coleta de demandas do próximo PCA (migration 363). O Demandante vê as da Coordenação dele; o ponto focal, de
+        // Coleta de demandas do próximo PCA (migration 363). O Demandante vê as da Coordenação dele; o Requisitante, de
         // qualquer perfil, as da Diretoria dele. DFDs, contratações e finalidades ainda são protótipo, só para a CGLIC.
         id: 'pca-demandas',
         label: 'Demandas',
@@ -588,6 +589,17 @@ export const navigationConfig: NavItem[] = [
         group: 'Planejamento',
         matchPrefixes: ['/pca/areas'],
         allowedRoles: ['admin', 'gestor_pca', 'leitor']
+      },
+      {
+        // Demandante de cada Coordenação e Requisitante de cada Diretoria, na coleta de demandas (migration 362).
+        id: 'pca-pontos-focais',
+        label: 'Pontos focais',
+        icon: UserCheck,
+        route: '/pca/pontos-focais',
+        status: 'active',
+        group: 'Planejamento',
+        matchPrefixes: ['/pca/pontos-focais'],
+        allowedRoles: ['admin', 'gestor_pca']
       },
       {
         // Etapas acompanhadas e a atividade obrigatória que conclui cada uma (migration 360).
