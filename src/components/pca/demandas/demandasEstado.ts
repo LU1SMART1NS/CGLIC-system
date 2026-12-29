@@ -1,10 +1,10 @@
 import { CATALOGO_DEMANDAS } from './catalogoDemandas';
-import { ESTRUTURA_SENASP } from './estruturaSenasp';
 import type { GrupoDeFinalidade, Instituicao, ItemNaFinalidade } from './finalidadesIniciais';
 
 /**
- * Regras da coleta de demandas (docs/pca/plano-do-modulo.md, seção 8.1), em funções puras: cada uma recebe o estado e
- * devolve o estado novo. Nesta fase o estado vive só na memória da tela; na construção, as travas passam para o banco.
+ * Coleta de demandas (docs/pca/plano-do-modulo.md, seção 8.1). As demandas e os pedidos já são gravados e as regras deles
+ * estão no banco (migration 363). Aqui ficam os tipos e o que ainda é protótipo: DFDs, contratações e finalidades, em
+ * funções puras que recebem o estado e devolvem o novo, só na memória da tela.
  */
 export const SUFIXO_DEMANDA = '-CGLIC-DGFNSP';
 export const ANO_DO_PCA = 2028;
@@ -30,9 +30,12 @@ export interface ItemDemanda {
   /** aaaa-mm */
   mes: string;
   prioridade: Prioridade;
+  /** Obrigatório na prioridade alta. */
+  motivoPrioridade?: string;
   adaptacoes: string[];
   aviso?: string;
   pedido?: string;
+  pedidoSituacao?: SituacaoPedido;
 }
 
 export interface Demanda {
@@ -112,9 +115,6 @@ export const numeroCompleto = (num: string) => num + SUFIXO_DEMANDA;
 export const siglaDaUnidade = (sigla: string) => (sigla === 'GAB' ? 'Gabinete' : sigla);
 export const valorDoItem = (i: ItemDemanda) => i.quantidade * i.valorUnitario;
 export const mesBR = (m: string) => (m ? m.split('-').reverse().join('/') : '—');
-export const cgDaCoordenacao = (dir: string, coord: string) =>
-  ESTRUTURA_SENASP.find((d) => d.sigla === dir)?.coordenacoes.find((c) => c.nome === coord)?.cg ?? '';
-
 // Demandas -----------------------------------------------------------------------------------------------------------
 
 export function dfdDoItem(e: EstadoDemandas, id: string): Dfd | undefined {
@@ -127,127 +127,23 @@ export function contratacaoDoItem(e: EstadoDemandas, id: string): Contratacao | 
   return e.contratacoes.find((c) => c.itens.includes(id));
 }
 
+export const ROTULO_DA_SITUACAO: Record<SituacaoBase, SituacaoDemanda> = { Rascunho: 'Rascunho', Enviada: 'Com o ponto focal', Devolvida: 'Devolvida para ajuste', Aceita: 'Aceita' };
+
 /** Depois de aceita, a situação vem do DFD registrado e da contratação registrada. */
 export function situacaoDaDemanda(e: EstadoDemandas, d: Demanda): SituacaoDemanda {
-  if (d.situacao === 'Rascunho') return 'Rascunho';
-  if (d.situacao === 'Enviada') return 'Com o ponto focal';
-  if (d.situacao === 'Devolvida') return 'Devolvida para ajuste';
+  if (d.situacao !== 'Aceita') return ROTULO_DA_SITUACAO[d.situacao];
   if (d.itens.some((i) => contratacaoDoItem(e, i.id)?.registrada)) return 'Em contratação';
   if (d.itens.some((i) => dfdDoItem(e, i.id)?.registrado)) return 'Lançada no DFD';
   return 'Aceita';
 }
 
-/** Decisão 27: a Coordenação só edita a demanda que está com ela. */
-export const podeEditar = (d: Demanda) => d.situacao === 'Rascunho' || d.situacao === 'Devolvida';
-
-const mudaDemanda = (e: EstadoDemandas, num: string, muda: (d: Demanda) => Demanda): EstadoDemandas => ({
-  ...e,
-  demandas: troca(e.demandas, (d) => d.num === num, muda)
-});
-
-export function criarDemanda(e: EstadoDemandas, dir: string, coord: string): { estado: EstadoDemandas; num: string } {
-  const num = String(Math.max(...e.demandas.map((d) => Number(d.num))) + 1);
-  const nova: Demanda = {
-    num, dir, coord, porta: 'politica', politica: { nome: '', beneficiarios: '', objetivos: '', resultados: '' },
-    justificativa: '', situacao: 'Rascunho', itens: [], historico: ['Criada pela Coordenação']
-  };
-  return { estado: { ...e, demandas: [...e.demandas, nova] }, num };
-}
-
-export function alterarDemanda(e: EstadoDemandas, num: string, dados: Partial<Pick<Demanda, 'porta' | 'politica' | 'justificativa'>>): EstadoDemandas {
-  return mudaDemanda(e, num, (d) => (podeEditar(d) ? { ...d, ...dados } : d));
-}
-
-/** O que falta para enviar; vazio = pode enviar. */
-export function impedimentosDoEnvio(e: EstadoDemandas, d: Demanda): string[] {
-  const falta: string[] = [];
-  const p = d.politica;
-  if (d.porta === 'politica' && [p.nome, p.beneficiarios, p.objetivos, p.resultados].some((x) => !x.trim())) falta.push('Preencha a identificação da política.');
-  if (!d.itens.length) falta.push('Adicione ao menos um item.');
-  if (!d.justificativa.trim()) falta.push('Escreva a justificativa da demanda.');
-  const recusados = d.itens.filter((i) => pedidoDoItem(e, i)?.situacao === 'Recusado');
-  if (recusados.length) falta.push(`Troque ou retire o que a CGLIC recusou: ${unicos(recusados.map((i) => i.pdm)).join(', ')}.`);
-  if (!e.pontosFocais[d.dir]) falta.push(`${siglaDaUnidade(d.dir)} ainda não tem ponto focal: a CGLIC precisa vincular um.`);
-  return falta;
-}
-
-export function enviarDemanda(e: EstadoDemandas, num: string): EstadoDemandas {
-  return mudaDemanda(e, num, (d) =>
-    !podeEditar(d) || impedimentosDoEnvio(e, d).length
-      ? d
-      : { ...d, situacao: 'Enviada', historico: [...d.historico, d.situacao === 'Devolvida' ? 'Reenviada após o ajuste' : 'Enviada ao ponto focal'] }
-  );
-}
-
-export function aceitarDemanda(e: EstadoDemandas, num: string): EstadoDemandas {
-  return mudaDemanda(e, num, (d) => (d.situacao === 'Enviada' ? { ...d, situacao: 'Aceita', ajuste: undefined, historico: [...d.historico, 'Aceita pelo ponto focal'] } : d));
-}
-
-export function devolverDemanda(e: EstadoDemandas, num: string, motivo: string): EstadoDemandas {
-  if (!motivo.trim()) return e;
-  return mudaDemanda(e, num, (d) =>
-    d.situacao === 'Enviada' ? { ...d, situacao: 'Devolvida', ajuste: motivo.trim(), historico: [...d.historico, 'Devolvida para ajuste pelo ponto focal'] } : d
-  );
-}
-
 export const quemPediu = (p: Pedido) => `${siglaDaUnidade(p.dir)} · ${p.coord}`;
 
-export type NovoPedido = Pick<Pedido, 'tipo' | 'item' | 'catalogo' | 'dir' | 'coord' | 'demanda' | 'pedido' | 'uso' | 'campos'>;
-
-export function criarPedido(e: EstadoDemandas, p: NovoPedido): { estado: EstadoDemandas; num: string } {
-  const num = `${Math.max(...e.pedidos.map((x) => Number(x.num.slice(0, 9)))) + 1}-PED`;
-  return { estado: { ...e, pedidos: [...e.pedidos, { ...p, num, situacao: 'Pendente', resposta: '' }] }, num };
-}
-
-export function incluirItem(e: EstadoDemandas, num: string, item: Omit<ItemDemanda, 'id' | 'pedido'>, pedido?: Omit<NovoPedido, 'dir' | 'coord' | 'demanda'>): EstadoDemandas {
-  const d = e.demandas.find((x) => x.num === num);
-  if (!d || !podeEditar(d)) return e;
-  const comPedido = pedido ? criarPedido(e, { ...pedido, dir: d.dir, coord: d.coord, demanda: num }) : null;
-  const base = comPedido?.estado ?? e;
-  const novo: ItemDemanda = { ...item, id: `n${e.seq}`, pedido: comPedido?.num };
-  return { ...mudaDemanda(base, num, (x) => ({ ...x, itens: [...x.itens, novo] })), seq: e.seq + 1 };
-}
-
-/** Decisão 28: tirar o item cancela o pedido que ainda não teve resposta. O item que já está em DFD não sai: a demanda pode ter voltado por causa de outro (decisão 35). */
-export function removerItem(e: EstadoDemandas, num: string, id: string): EstadoDemandas {
-  const d = e.demandas.find((x) => x.num === num);
-  const item = d?.itens.find((i) => i.id === id);
-  if (!d || !item || !podeEditar(d) || dfdDoItem(e, id)) return e;
-  const novo = mudaDemanda(e, num, (x) => ({ ...x, itens: x.itens.filter((i) => i.id !== id) }));
-  return { ...novo, pedidos: troca(novo.pedidos, (p) => p.num === item.pedido && p.situacao === 'Pendente', (p) => ({ ...p, situacao: 'Cancelado' })) };
-}
+export type NovoPedido = Pick<Pedido, 'tipo' | 'item' | 'catalogo' | 'pedido' | 'uso' | 'campos'>;
 
 // Pedidos à CGLIC ----------------------------------------------------------------------------------------------------
 
 export const pedeCodigo = (t: TipoPedido) => t === 'Código no catálogo' || t === 'Classificar item';
-
-/** Decisão 35: a recusa devolve a demanda à Coordenação, para trocar ou retirar o item. A que já está com ela só ganha o registro. */
-const recusarNaDemanda = (d: Demanda, item: string, resposta: string): Demanda => {
-  const motivo = `A CGLIC recusou o pedido do item ${item}: ${resposta} Troque ou retire o item.`;
-  if (d.situacao === 'Rascunho') return { ...d, historico: [...d.historico, `Pedido do item ${item} recusado pela CGLIC`] };
-  return { ...d, situacao: 'Devolvida', ajuste: d.situacao === 'Devolvida' && d.ajuste ? `${d.ajuste} ${motivo}` : motivo, historico: [...d.historico, `Devolvida para ajuste: a CGLIC recusou o pedido do item ${item}`] };
-};
-
-/** Recusar exige resposta e devolve a demanda; aprovar um pedido de código exige o código, que passa para o item. */
-export function decidirPedido(e: EstadoDemandas, num: string, aprovar: boolean, resposta: string, codigo = ''): { estado: EstadoDemandas; erro?: string } {
-  const p = e.pedidos.find((x) => x.num === num);
-  if (!p || p.situacao !== 'Pendente') return { estado: e };
-  const texto = resposta.trim();
-  const cod = codigo.trim();
-  if (!aprovar && !texto) return { estado: e, erro: 'Escreva a resposta à Coordenação antes de recusar.' };
-  if (aprovar && pedeCodigo(p.tipo) && !/^\d{3,6}$/.test(cod)) return { estado: e, erro: 'Informe o código do catálogo (só números) para aprovar.' };
-  return {
-    estado: {
-      ...e,
-      pedidos: troca(e.pedidos, (x) => x.num === num, (x) => ({
-        ...x, situacao: aprovar ? 'Aprovado' : 'Recusado', resposta: texto || (pedeCodigo(p.tipo) ? `Código indicado: ${cod}.` : 'Aprovado.')
-      })),
-      demandas: aprovar && pedeCodigo(p.tipo)
-        ? e.demandas.map((d) => ({ ...d, itens: troca(d.itens, (i) => i.pedido === num && !i.codigo, (i) => ({ ...i, codigo: cod })) }))
-        : aprovar ? e.demandas : troca(e.demandas, (d) => d.itens.some((i) => i.pedido === num), (d) => recusarNaDemanda(d, p.item, /[.!?]$/.test(texto) ? texto : `${texto}.`))
-    }
-  };
-}
 
 // DFDs do ponto focal ------------------------------------------------------------------------------------------------
 

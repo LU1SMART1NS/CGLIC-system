@@ -1,10 +1,13 @@
 import React from 'react';
 import { AppCard, Modal, SectionHeader, StatusBadge, ActionButton, type StatusBadgeVariant } from '../../../design-system';
+import { useHistoricoDaDemanda } from '../../../hooks/useDemandasColeta';
 import { fraco } from '../pcaTriagem';
 import { numeroCompleto, quemPediu, type EstadoDemandas, type Pedido } from './demandasEstado';
 import { gradeDeCampos, pilha, texto } from './demandasEstilos';
 
-/** O estado da coleta e como mudá-lo; as cinco visões recebem o mesmo. */
+const dataHoraBR = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+
+/** O estado do protótipo (DFDs, contratações e finalidades) e como mudá-lo. */
 export interface VisaoProps {
   estado: EstadoDemandas;
   mudar: (novo: EstadoDemandas) => void;
@@ -40,9 +43,13 @@ export const Dados: React.FC<{ pares: [string, React.ReactNode][] }> = ({ pares 
   </dl>
 );
 
-export const Historico: React.FC<{ eventos: string[] }> = ({ eventos }) => (
-  <ol style={{ ...texto, paddingLeft: '1.2rem' }}>{eventos.map((h, i) => <li key={`${i}-${h}`}>{h}</li>)}</ol>
-);
+/** O que aconteceu com a demanda, quem fez e quando. */
+export const HistoricoDaDemanda: React.FC<{ id: string }> = ({ id }) => {
+  const { data, isError, error } = useHistoricoDaDemanda(id);
+  if (isError) return <p style={texto}>Não foi possível carregar o histórico: {error.message}</p>;
+  if (!data) return <p style={texto}>Carregando o histórico…</p>;
+  return <ol style={{ ...texto, paddingLeft: '1.2rem' }} data-testid="demandas-historico">{data.map((h) => <li key={`${h.em}-${h.evento}`}>{h.evento} · {h.quem}, {dataHoraBR(h.em)}</li>)}</ol>;
+};
 
 /** Conteúdo do pedido à CGLIC, igual para quem pediu e para quem decide; a decisão entra em `children` e no rodapé. */
 export const PedidoModal: React.FC<{ pedido: Pedido; onClose: () => void; rodape?: React.ReactNode; children?: React.ReactNode }> = ({ pedido: p, onClose, rodape, children }) => (
@@ -51,14 +58,14 @@ export const PedidoModal: React.FC<{ pedido: Pedido; onClose: () => void; rodape
       <div><SituacaoBadge situacao={p.situacao} /></div>
       <Dados pares={[
         ['Quem pediu', quemPediu(p)],
-        ['Demanda de origem', p.demanda ? numeroCompleto(p.demanda) : 'Sem demanda: feito na busca do item'],
+        ['Demanda de origem', p.demanda ? numeroCompleto(p.demanda) : 'Sem demanda'],
         ['Item no catálogo', p.catalogo],
         ['O que pede', p.pedido],
         ['Para que usaria', p.uso],
         ...p.campos
       ]} />
       {p.situacao === 'Pendente' && !children && <p style={texto}>A CGLIC ainda não respondeu.</p>}
-      {p.situacao === 'Cancelado' && <p style={texto}>A Coordenação removeu o item da demanda antes da resposta.</p>}
+      {p.situacao === 'Cancelado' && <p style={texto}>A Coordenação removeu o item ou excluiu a demanda antes da resposta.</p>}
       {p.resposta && <p style={texto}><strong>Resposta da CGLIC:</strong> {p.resposta}</p>}
       {children}
     </div>

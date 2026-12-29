@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { ActionButton, AppButton, AppDateInput, AppInput, AppSelect, AppTextarea, DataTable, Modal, NoticeBar, StatusBadge, type StatusBadgeVariant } from '../../../design-system';
+import { useAcaoDaColeta } from '../../../hooks/useDemandasColeta';
+import { incluirItem, pedirArea } from '../../../services/demandasColetaService';
 import { formatCurrency } from '../../../utils/format';
 import { plural } from '../pcaTriagem';
 import type { ItemDoCatalogo } from './catalogoDemandas';
-import { buscarNoCatalogo, criarPedido, incluirItem, semAcento, type Demanda, type NovoPedido, type Prioridade } from './demandasEstado';
+import { INSTITUICOES_INICIAIS } from './finalidadesIniciais';
+import { ANO_DO_PCA, buscarNoCatalogo, semAcento, type NovoPedido, type Prioridade } from './demandasEstado';
 import { gradeDeCampos, linhaDeBotoes, pilha, texto } from './demandasEstilos';
-import { Bloco, Dados, Detalhe, type VisaoProps } from './demandasUi';
+import { Bloco, Dados, Detalhe } from './demandasUi';
 
 const TIPO: Record<ItemDoCatalogo['tipo'], [string, StatusBadgeVariant]> = {
   orient: ['Orientado pela CGLIC', 'success'],
@@ -33,7 +36,9 @@ function codigosDoItem(item: ItemDoCatalogo, finalidade: string): Codigo[] {
 }
 
 /** Cadastro do item: palavra comum → área → finalidade → código indicado → quantidade e valor. O que falta vira pedido à CGLIC. */
-export const ItemDaDemandaModal: React.FC<VisaoProps & { demanda: Demanda; onClose: () => void }> = ({ estado, mudar, demanda, onClose }) => {
+export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => void }> = ({ demandaId, onClose }) => {
+  const incluir = useAcaoDaColeta(incluirItem);
+  const pedir = useAcaoDaColeta(pedirArea);
   const [busca, setBusca] = useState('');
   const [item, setItem] = useState<ItemDoCatalogo | 'livre' | null>(null);
   const [descricaoLivre, setDescricaoLivre] = useState('');
@@ -48,7 +53,7 @@ export const ItemDaDemandaModal: React.FC<VisaoProps & { demanda: Demanda; onClo
   const [quantidade, setQuantidade] = useState('1');
   const [valor, setValor] = useState('');
   const [complemento, setComplemento] = useState('');
-  const [mes, setMes] = useState('2028-06');
+  const [mes, setMes] = useState(`${ANO_DO_PCA}-06`);
   const [prioridade, setPrioridade] = useState<Prioridade>('Média');
   const [porqueAlta, setPorqueAlta] = useState('');
   const [pedindoArea, setPedindoArea] = useState<{ area: string; uso: string } | null>(null);
@@ -58,7 +63,7 @@ export const ItemDaDemandaModal: React.FC<VisaoProps & { demanda: Demanda; onClo
   const livre = item === 'livre';
   const cat = item && item !== 'livre' ? item : null;
   const orientado = cat?.tipo === 'orient';
-  const instituicoes = estado.instituicoes;
+  const instituicoes = INSTITUICOES_INICIAIS;
   const areas = orientado ? instituicoes.filter((i) => cat.areas.some((a) => a.id === i.id)) : instituicoes;
   const semArea = orientado ? instituicoes.filter((i) => !cat.areas.some((a) => a.id === i.id)) : [];
   const finalidades = orientado ? (cat.areas.find((a) => a.id === area)?.finalidades ?? []) : [];
@@ -87,8 +92,11 @@ export const ItemDaDemandaModal: React.FC<VisaoProps & { demanda: Demanda; onClo
   const enviarPedidoDeArea = () => {
     if (!cat || !pedindoArea?.uso.trim()) { setErro('Conte para que a área usaria o item.'); return; }
     const nome = semArea.find((a) => a.id === pedindoArea.area)?.nome ?? semArea[0].nome;
-    const r = criarPedido(estado, { tipo: 'Área', item: cat.nome, catalogo: cat.det, dir: demanda.dir, coord: demanda.coord, demanda: '', pedido: `Incluir a área ${nome}`, uso: pedindoArea.uso.trim(), campos: [['Área pedida', nome]] });
-    mudar(r.estado); setPedidoFeito(r.num); setPedindoArea(null); setErro('');
+    setErro('');
+    pedir.mutate({ demanda: demandaId, pedido: { tipo: 'Área', item: cat.nome, catalogo: cat.det, pedido: `Incluir a área ${nome}`, uso: pedindoArea.uso.trim(), campos: [['Área pedida', nome]] } }, {
+      onSuccess: (num) => { setPedidoFeito(num); setPedindoArea(null); },
+      onError: (e) => setErro(e.message)
+    });
   };
 
   const salvar = () => {
@@ -111,18 +119,19 @@ export const ItemDaDemandaModal: React.FC<VisaoProps & { demanda: Demanda; onClo
       : cat?.tipo === 'semCodigo' ? { ...base, tipo: 'Código no catálogo' as const, pedido: 'Pedir ao catálogo a criação do item' }
         : cat?.tipo === 'semOrient' ? { ...base, tipo: 'Item na tabela' as const, pedido: 'Orientar o item: hoje não tem finalidade na tabela' }
           : finalidade === OUTRA ? { ...base, tipo: 'Finalidade' as const, pedido: `Nova finalidade: ${outra.trim()}` } : undefined;
-    mudar(incluirItem(estado, demanda.num, {
+    setErro('');
+    incluir.mutate({ demanda: demandaId, item: {
       tipo: 'Material', pdm: nome, area: nomeDaArea, finalidade: f?.nome ?? `Outra: ${outra.trim()}`, codigo, descricao: atual?.classe === 'na' ? atual.caracteristicas : atual?.descricao ?? nome,
-      quantidade: qtd, valorUnitario: unitario, mes, prioridade, adaptacoes,
+      quantidade: qtd, valorUnitario: unitario, mes, prioridade, motivoPrioridade: porqueAlta.trim(), adaptacoes,
       aviso: foraDaTabela ? `Código fora da indicação: ${porque.trim()}` : atual?.alerta || undefined
-    }, pedido));
-    onClose();
+    }, pedido }, { onSuccess: onClose, onError: (e) => setErro(e.message) });
   };
 
   return (
     <Modal isOpen onClose={onClose} size="xl" title="Novo item" subtitle="Diga o que precisa e para quê: o sistema mostra o código que a CGLIC indica." testId="demandas-item-janela"
-      footer={<><ActionButton action="cancelar" onClick={onClose} /><ActionButton action="salvar" label="Salvar item" onClick={salvar} data-testid="demandas-salvar-item" /></>}>
+      footer={<><ActionButton action="cancelar" onClick={onClose} /><ActionButton action="salvar" label="Salvar item" disabled={incluir.isPending} onClick={salvar} data-testid="demandas-salvar-item" /></>}>
       <div style={pilha}>
+        <NoticeBar tone="warning" testId="demandas-lista-provisoria">A lista tem poucos itens por enquanto, e as indicações de código são provisórias até a CGLIC confirmar a tabela. Não achou? Descreva o item, e a CGLIC procura o código.</NoticeBar>
         <Bloco titulo="1. O que você precisa?">
           <AppInput label="Escreva com as suas palavras" value={busca} onChange={(e) => { setBusca(e.target.value); setItem(null); }} placeholder="Ex.: caminhonete, colete, drone, rádio, notebook, pistola" data-testid="demandas-busca-item" />
           {!item && resultados.map((r) => (
@@ -178,7 +187,7 @@ export const ItemDaDemandaModal: React.FC<VisaoProps & { demanda: Demanda; onClo
                   </AppSelect>
                   <AppInput label="Para que a área usaria este item?" value={pedindoArea.uso} onChange={(e) => setPedindoArea({ ...pedindoArea, uso: e.target.value })} />
                   <div style={linhaDeBotoes}>
-                    <AppButton size="sm" variant="outline" onClick={enviarPedidoDeArea}>Enviar pedido</AppButton>
+                    <AppButton size="sm" variant="outline" disabled={pedir.isPending} onClick={enviarPedidoDeArea}>Enviar pedido</AppButton>
                     <ActionButton action="cancelar" size="sm" onClick={() => { setPedindoArea(null); setErro(''); }} />
                   </div>
                 </div>
@@ -223,7 +232,7 @@ export const ItemDaDemandaModal: React.FC<VisaoProps & { demanda: Demanda; onClo
               )}
               <div style={gradeDeCampos}>
                 <AppInput label="Quantidade" type="number" min={1} step={1} value={quantidade} onChange={(e) => setQuantidade(e.target.value)} data-testid="demandas-quantidade" />
-                <AppInput label="Valor unitário (R$)" type="number" min={0} step="0.01" value={valor} onChange={(e) => setValor(e.target.value)} hint="Pode ficar em branco no rascunho." />
+                <AppInput label="Valor unitário (R$)" type="number" min={0} step="0.01" value={valor} onChange={(e) => setValor(e.target.value)} hint="Pode ficar em branco no rascunho; é obrigatório para enviar." />
                 <AppInput label="Complementos (R$ por unidade)" type="number" min={0} step="0.01" value={complemento} onChange={(e) => setComplemento(e.target.value)} />
                 <AppDateInput label="Precisa até" mes value={mes} onValueChange={setMes} />
                 <AppSelect label="Prioridade" value={prioridade} onChange={(e) => setPrioridade(e.target.value as Prioridade)}>

@@ -62,6 +62,8 @@ export interface NavItem {
    * filtro — ver `filterNavigationByRole`.
    */
   allowedRoles?: AppRole[];
+  /** Aparece também para o ponto focal de uma Diretoria, seja qual for o perfil dele. */
+  pontoFocal?: boolean;
   /**
    * Área com grupos: mostra a segunda linha (páginas do grupo) mesmo quando o grupo tem uma página só. No Início, todo
    * grupo tem "Painel" embaixo, para as telas terem o mesmo desenho (decisão de 11/11/2026).
@@ -265,15 +267,16 @@ export const navigationConfig: NavItem[] = [
         allowedRoles: ['admin', 'gestor_pca', 'leitor']
       },
       {
-        // Coleta de demandas do próximo PCA: protótipo com dados fictícios, sem gravação (pedido de 28/12/2026). A consulta
-        // não vê, para ninguém tomar os exemplos por dados reais. O Demandante vê só a Coordenação dele, sem os exemplos.
+        // Coleta de demandas do próximo PCA (migration 363). O Demandante vê as da Coordenação dele; o ponto focal, de
+        // qualquer perfil, as da Diretoria dele. DFDs, contratações e finalidades ainda são protótipo, só para a CGLIC.
         id: 'pca-demandas',
         label: 'Demandas',
         icon: ClipboardList,
         route: '/pca/demandas',
         status: 'active',
         matchPrefixes: ['/pca/demandas'],
-        allowedRoles: ['admin', 'gestor_pca', 'demandante']
+        allowedRoles: ['admin', 'gestor_pca', 'demandante'],
+        pontoFocal: true
       }
     ]
   },
@@ -737,22 +740,22 @@ export function findAreaForTabs(items: NavItem[], pathname: string): NavItem | n
  *   - grupo com `children` desaparece inteiramente se, após o filtro, nenhum
  *     filho sobrar — nunca é exibido um grupo vazio.
  */
-export function filterNavigationByRole(items: NavItem[], role: AppRole | null): NavItem[] {
-  const isAllowed = (allowedRoles?: AppRole[]): boolean => {
-    if (!allowedRoles) return true;
+export function filterNavigationByRole(items: NavItem[], role: AppRole | null, pontoFocal = false): NavItem[] {
+  const isAllowed = ({ allowedRoles, pontoFocal: abreAoPontoFocal }: NavItem): boolean => {
+    if (!allowedRoles || (pontoFocal && abreAoPontoFocal)) return true;
     return role !== null && allowedRoles.includes(role);
   };
 
   return items.reduce<NavItem[]>((acc, item) => {
     if (item.children && item.children.length > 0) {
-      const filteredChildren = filterNavigationByRole(item.children, role);
+      const filteredChildren = filterNavigationByRole(item.children, role, pontoFocal);
       if (filteredChildren.length > 0) {
         acc.push({ ...item, children: filteredChildren });
       }
       return acc;
     }
 
-    if (isAllowed(item.allowedRoles)) {
+    if (isAllowed(item)) {
       acc.push(item);
     }
     return acc;
