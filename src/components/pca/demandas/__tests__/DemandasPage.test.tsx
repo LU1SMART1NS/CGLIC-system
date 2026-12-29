@@ -56,8 +56,8 @@ describe('Demandas para a Coordenação', () => {
     expect([podeEditar({ situacao: 'Rascunho' }, true), podeEditar({ situacao: 'Enviada' }, true), podeEditar({ situacao: 'Aceita' }, true)]).toEqual([true, false, false]);
   });
 
-  it('sem Coordenação, orienta a pedir à CGLIC', () => {
-    expect(html('demandante')).toContain('Seu acesso ainda não tem Coordenação');
+  it('sem unidade, orienta a pedir à CGLIC', () => {
+    expect(html('demandante')).toContain('Seu acesso ainda não tem unidade');
   });
 });
 
@@ -69,6 +69,13 @@ describe('Demandas para o Requisitante', () => {
     expect(t).not.toContain('202700001-CGLIC-DGFNSP');
     expect(t).toContain('Ainda não enviaram: Coordenação dois');
     expect(t).not.toContain('demandas-abas');
+  });
+
+  it('na unidade requisitante, a mesma pessoa tem as duas abas', () => {
+    const t = html('demandante', { coordenacao: { id: 'd1', sigla: 'DIR1', nome: 'Diretoria um', ativa: true, diretoriaId: 'd1' }, pontoFocalDe: 'd1' });
+    expect(t).toContain('Minhas demandas');
+    expect(t).toContain('Demandas recebidas');
+    expect(t).not.toContain('envia para');
   });
 
   it('quem não participa da coleta não vê demanda nenhuma', () => {
@@ -98,7 +105,7 @@ describe('Demandas para a CGLIC', () => {
   });
 });
 
-it('a aba Finalidades é gravada: avisa que a Coordenação só vê as confirmadas', () => {
+it('a aba Finalidades é gravada: avisa que o Demandante só vê as confirmadas', () => {
   vi.mocked(useAuth).mockReturnValue({ role: 'gestor_pca' } as never);
   const cliente = new QueryClient();
   cliente.setQueryData(['demandas-finalidades'], { instituicoes: [], itens: [], finalidades: [{ id: 'f1', nome: 'Resgate', uso: '', ok: false, itens: [] }] });

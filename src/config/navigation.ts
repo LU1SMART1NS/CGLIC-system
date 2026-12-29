@@ -63,7 +63,7 @@ export interface NavItem {
    * filtro — ver `filterNavigationByRole`.
    */
   allowedRoles?: AppRole[];
-  /** Aparece também para o Requisitante de uma Diretoria, seja qual for o perfil dele. */
+  /** Aparece também para quem é ligado a uma unidade na coleta de demandas, seja qual for o perfil. */
   pontoFocal?: boolean;
   /**
    * Área com grupos: mostra a segunda linha (páginas do grupo) mesmo quando o grupo tem uma página só. No Início, todo
@@ -268,8 +268,8 @@ export const navigationConfig: NavItem[] = [
         allowedRoles: ['admin', 'gestor_pca', 'leitor']
       },
       {
-        // Coleta de demandas do próximo PCA (migration 363). O Demandante vê as da Coordenação dele; o Requisitante, de
-        // qualquer perfil, as da Diretoria dele. DFDs, contratações e finalidades ainda são protótipo, só para a CGLIC.
+        // Coleta de demandas do próximo PCA (migration 363). Quem é ligado a uma unidade, com qualquer perfil, vê as
+        // dela; na unidade requisitante, também as recebidas (366). DFDs e contratações ainda são protótipo, só para a CGLIC.
         id: 'pca-demandas',
         label: 'Demandas',
         icon: ClipboardList,
@@ -591,7 +591,7 @@ export const navigationConfig: NavItem[] = [
         allowedRoles: ['admin', 'gestor_pca', 'leitor']
       },
       {
-        // Demandante de cada Coordenação e Requisitante de cada Diretoria, na coleta de demandas (migration 362).
+        // Pessoas de cada unidade requisitante e das unidades abaixo, na coleta de demandas (migration 366).
         id: 'pca-pontos-focais',
         label: 'Pontos focais',
         icon: UserCheck,

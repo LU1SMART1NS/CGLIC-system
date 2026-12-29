@@ -22,7 +22,7 @@ const linhasDe = (t: TabelaDeFinalidades, f: Finalidade): Linha[] => {
 };
 const nomeCurto = (i: ItemDaTabela) => `${i.pdm} ${i.codigo}`.trim();
 
-/** Tabela que orienta a Coordenação: para que serve cada item e quais instituições podem pedi-lo (decisões 32 a 34 e 43). */
+/** Tabela que orienta o Demandante: para que serve cada item e quais instituições podem pedi-lo (decisões 32 a 34 e 43). */
 export const FinalidadesInstituicoes: React.FC = () => {
   const consulta = useFinalidades();
   const [parte, setParte] = useState<Parte>('agrupar');
@@ -41,11 +41,11 @@ export const FinalidadesInstituicoes: React.FC = () => {
       ]} />
       {confirmadas < t.finalidades.length && (
         <NoticeBar tone={confirmadas ? 'info' : 'warning'} testId="demandas-finalidades-aviso">
-          A Coordenação só vê as finalidades confirmadas. {confirmadas ? `Faltam ${t.finalidades.length - confirmadas}.` : 'Nenhuma foi confirmada ainda: confirme as que valem antes de abrir a coleta.'}
+          O Demandante só vê as finalidades confirmadas. {confirmadas ? `Faltam ${t.finalidades.length - confirmadas}.` : 'Nenhuma foi confirmada ainda: confirme as que valem antes de abrir a coleta.'}
         </NoticeBar>
       )}
       <CarteiraSegmentTabs<Parte> testIdPrefix="demandas-finalidades" ariaLabel="Partes da tabela" active={parte} onSelect={setParte} segments={[
-        { id: 'agrupar', label: 'Agrupar itens', count: t.finalidades.length }, { id: 'instituicoes', label: 'Instituições', count: t.instituicoes.length }, { id: 'previa', label: 'Como a Coordenação vê' }
+        { id: 'agrupar', label: 'Agrupar itens', count: t.finalidades.length }, { id: 'instituicoes', label: 'Instituições', count: t.instituicoes.length }, { id: 'previa', label: 'Como o Demandante vê' }
       ]} />
       {parte === 'agrupar' && <Agrupar tabela={t} />}
       {parte === 'instituicoes' && <Instituicoes tabela={t} />}
@@ -81,7 +81,7 @@ const Agrupar: React.FC<{ tabela: TabelaDeFinalidades }> = ({ tabela: t }) => {
   );
   return (
     <>
-      <p style={texto}>Abra uma finalidade, marque as instituições de cada item e confirme. Mudar os itens de uma finalidade confirmada a tira da vista da Coordenação até você confirmar de novo.</p>
+      <p style={texto}>Abra uma finalidade, marque as instituições de cada item e confirme. Mudar os itens de uma finalidade confirmada a tira da vista do Demandante até você confirmar de novo.</p>
       <div style={{ ...linhaDeBotoes, alignItems: 'end' }}>
         <AppInput label="Nova finalidade" value={nova} error={erroNova} maxLength={200} placeholder="Ex.: Policiamento de fronteira" onChange={(e) => { setNova(e.target.value); setErroNova(''); }} data-testid="demandas-nova-finalidade" />
         <ActionButton action="adicionar" label="Criar finalidade" disabled={criar.isPending} onClick={criarFinalidade} data-testid="demandas-criar-finalidade" />
@@ -184,8 +184,8 @@ const ItensDaFinalidade: React.FC<Pick<BlocoProps, 'tabela' | 'finalidade' | 'ma
           )} />
           <div style={linhaDeBotoes}>
             <AppButton variant={f.ok ? 'outline' : 'primary'} disabled={confirmar.isPending || mudar.isPending} data-testid={`demandas-confirmar-${f.id}`}
-              onClick={() => confirmar.mutate({ id: f.id, confirmada: !f.ok }, { onSuccess: () => toast.success(f.ok ? 'Finalidade reaberta.' : 'Finalidade confirmada: a Coordenação já pode usar.'), onError: falhou })}>{f.ok ? 'Reabrir para ajustes' : 'Confirmar finalidade'}</AppButton>
-            <span style={texto}>{semOrientar ? 'Itens com código em avaliação ou sem instituição não aparecem para a Coordenação.' : ''}</span>
+              onClick={() => confirmar.mutate({ id: f.id, confirmada: !f.ok }, { onSuccess: () => toast.success(f.ok ? 'Finalidade reaberta.' : 'Finalidade confirmada: o Demandante já pode usar.'), onError: falhou })}>{f.ok ? 'Reabrir para ajustes' : 'Confirmar finalidade'}</AppButton>
+            <span style={texto}>{semOrientar ? 'Itens com código em avaliação ou sem instituição não aparecem para o Demandante.' : ''}</span>
           </div>
         </>
       ) : (
@@ -215,7 +215,7 @@ const Instituicoes: React.FC<{ tabela: TabelaDeFinalidades }> = ({ tabela: t }) 
   };
   return (
     <>
-      <p style={texto}>Cada instituição vira uma coluna nas finalidades e uma opção de área para a Coordenação. Diretorias, como a DFNSP, ficam no organograma, não aqui.</p>
+      <p style={texto}>Cada instituição vira uma coluna nas finalidades e uma opção de área para o Demandante. Diretorias, como a DFNSP, ficam no organograma, não aqui.</p>
       <div style={{ ...linhaDeBotoes, alignItems: 'end' }}>
         <AppInput label="Nova instituição" value={nome} error={erro} maxLength={200} placeholder="Ex.: Guardas Municipais" onChange={(e) => { setNome(e.target.value); setErro(''); }} data-testid="demandas-inst-nome" />
         <AppInput label="Sigla" value={sigla} maxLength={6} placeholder="Ex.: GM" onChange={(e) => { setSigla(e.target.value); setErro(''); }} data-testid="demandas-inst-sigla" />

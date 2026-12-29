@@ -35,6 +35,7 @@ export const DepartmentsManagementPage: React.FC = () => {
   const [nomeCompleto, setNomeCompleto] = useState('');
   const [tipo, setTipo] = useState<TipoUnidade | ''>('');
   const [superiorId, setSuperiorId] = useState('');
+  const [requisitante, setRequisitante] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   // Editar não muda a situação nem a descrição (o salvar grava os dois).
   const [editing, setEditing] = useState<InternalDepartment | null>(null);
@@ -124,7 +125,8 @@ export const DepartmentsManagementPage: React.FC = () => {
         descricao: editing?.descricao || undefined,
         ativo: editing ? editing.ativo : true,
         tipo: tipo || undefined,
-        superiorId: superiorId || null
+        superiorId: superiorId || null,
+        requisitante
       });
 
       toast.success(editingId ? `Unidade "${cleanSigla}" atualizada com sucesso.` : `Unidade "${cleanSigla}" cadastrada com sucesso.`);
@@ -142,6 +144,7 @@ export const DepartmentsManagementPage: React.FC = () => {
     setNomeCompleto('');
     setTipo('');
     setSuperiorId('');
+    setRequisitante(false);
   };
 
   const handleNew = () => {
@@ -151,6 +154,7 @@ export const DepartmentsManagementPage: React.FC = () => {
     setNomeCompleto('');
     setTipo('');
     setSuperiorId('');
+    setRequisitante(false);
     setIsModalOpen(true);
   };
 
@@ -160,6 +164,7 @@ export const DepartmentsManagementPage: React.FC = () => {
     setSigla(d.sigla);
     setTipo(d.tipo ?? '');
     setSuperiorId(d.superiorId ?? '');
+    setRequisitante(d.requisitante === true);
     setNomeCompleto(d.nomeCompleto);
     setIsModalOpen(true);
   };
@@ -367,6 +372,13 @@ export const DepartmentsManagementPage: React.FC = () => {
               render: (d) => siglaPorId.get(d.superiorId ?? '') ?? '—'
             },
             {
+              key: 'requisitante',
+              header: 'Forma o DFD',
+              width: '130px',
+              sortValue: (d) => (d.requisitante ? 'Sim' : ''),
+              render: (d) => (d.requisitante ? <StatusBadge label="Requisitante" variant="info" size="sm" dot={false} /> : '—')
+            },
+            {
               key: 'situacao',
               header: 'Situação',
               width: '140px',
@@ -446,6 +458,8 @@ export const DepartmentsManagementPage: React.FC = () => {
             onChange={(e) => {
               setTipo(e.target.value as TipoUnidade | '');
               setSuperiorId('');
+              // Na unidade nova, a Diretoria já começa requisitante; na que existe, vale o que está marcado.
+              if (!editing) setRequisitante(e.target.value === 'diretoria');
             }}
             disabled={isSubmitting}
             required={!editing || Boolean(editing.tipo)}
@@ -463,6 +477,13 @@ export const DepartmentsManagementPage: React.FC = () => {
               ))}
             </AppSelect>
           )}
+          <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontSize: '0.86rem', color: '#0f172a' }}>
+            <input type="checkbox" checked={requisitante} onChange={(e) => setRequisitante(e.target.checked)} disabled={isSubmitting} data-testid="departments-requisitante" />
+            <span>
+              Unidade requisitante (forma o DFD)
+              <span style={{ display: 'block', fontSize: '0.76rem', color: '#64748b' }}>Recebe as demandas das unidades abaixo. Quem é ligado a ela também coloca demandas.</span>
+            </span>
+          </label>
         </form>
       </Modal>
       {dialog}

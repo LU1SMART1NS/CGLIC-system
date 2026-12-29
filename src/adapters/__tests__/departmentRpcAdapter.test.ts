@@ -59,10 +59,10 @@ describe('departmentRpcAdapter', () => {
 
     it('envia o tipo e a unidade superior quando informados', async () => {
       mockRpc.mockResolvedValueOnce({ data: { success: true, department: {} }, error: null });
-      await saveDepartmentRpc({ sigla: 'CLOG', nomeCompleto: 'Coordenação de Logística', tipo: 'coordenacao', superiorId: 'dep-1' });
+      await saveDepartmentRpc({ sigla: 'CLOG', nomeCompleto: 'Coordenação de Logística', tipo: 'coordenacao', superiorId: 'dep-1', requisitante: true });
       expect(mockRpc).toHaveBeenCalledWith(
         'save_internal_department_atomic',
-        expect.objectContaining({ p_tipo: 'coordenacao', p_superior_id: 'dep-1' })
+        expect.objectContaining({ p_tipo: 'coordenacao', p_superior_id: 'dep-1', p_requisitante: true })
       );
     });
 

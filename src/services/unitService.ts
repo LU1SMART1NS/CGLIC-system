@@ -16,6 +16,8 @@ export interface InternalDepartment {
   tipo?: TipoUnidade | null;
   /** Id da unidade a que esta se liga; nulo na Diretoria e no Gabinete. */
   superiorId?: string | null;
+  /** Recebe as demandas das unidades abaixo e forma o DFD (migration 366). */
+  requisitante?: boolean;
   criadoEm?: string;
 }
 
@@ -48,6 +50,7 @@ export async function fetchDepartments(): Promise<InternalDepartment[]> {
     ativo: d.ativo !== false,
     tipo: d.tipo ?? null,
     superiorId: d.superior_id ?? null,
+    requisitante: d.requisitante === true,
     criadoEm: d.created_at
   }));
 }

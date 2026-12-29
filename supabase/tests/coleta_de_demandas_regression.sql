@@ -1,5 +1,5 @@
 -- ==============================================================================
--- REGRESSÃO — 20261229000363_coleta_de_demandas.sql
+-- REGRESSÃO — 20261229000363_coleta_de_demandas.sql (vínculos da migration 366)
 -- Garante que:
 --   1) sem período, ou fora dele, a Coordenação não cadastra, não edita e não envia; a devolvida ela corrige e reenvia;
 --   2) todas as pessoas da Coordenação editam a mesma demanda; outra Coordenação não vê nem edita;
@@ -56,10 +56,10 @@ SELECT public.save_internal_department_atomic(NULL, 'T363E', 'Diretoria dois', N
 SELECT public.save_internal_department_atomic(NULL, 'T363G', 'Coordenação-Geral', NULL, TRUE, 'coordenacao_geral', pg_temp.id_de('T363D'));
 SELECT public.save_internal_department_atomic(NULL, 'T363C', 'Coordenação um', NULL, TRUE, 'coordenacao', pg_temp.id_de('T363G'));
 SELECT public.save_internal_department_atomic(NULL, 'T363F', 'Coordenação dois', NULL, TRUE, 'coordenacao', pg_temp.id_de('T363D'));
-SELECT public.definir_coordenacao_do_demandante('c1000000-0000-0000-0000-000000000363', pg_temp.id_de('T363C'));
-SELECT public.definir_coordenacao_do_demandante('c2000000-0000-0000-0000-000000000363', pg_temp.id_de('T363C'));
-SELECT public.definir_coordenacao_do_demandante('d0000000-0000-0000-0000-000000000363', pg_temp.id_de('T363F'));
-SELECT public.definir_ponto_focal(pg_temp.id_de('T363E'), 'f2000000-0000-0000-0000-000000000363', NULL);
+SELECT public.definir_unidade_na_coleta('c1000000-0000-0000-0000-000000000363', pg_temp.id_de('T363C'));
+SELECT public.definir_unidade_na_coleta('c2000000-0000-0000-0000-000000000363', pg_temp.id_de('T363C'));
+SELECT public.definir_unidade_na_coleta('d0000000-0000-0000-0000-000000000363', pg_temp.id_de('T363F'));
+SELECT public.definir_unidade_na_coleta('f2000000-0000-0000-0000-000000000363', pg_temp.id_de('T363E'));
 
 -- 1) Período
 SELECT pg_temp.como('c1');
@@ -78,7 +78,7 @@ SELECT pg_temp.confere(pg_temp.v('{demandas,0,num}') = '209800001' AND pg_temp.v
 SELECT pg_temp.como('c2');
 SELECT pg_temp.confere(public.salvar_demanda((pg_temp.v('{demandas,0,id}'))::UUID, 'item', '{}', 'Justificativa', 1) = 2, 'outra pessoa da Coordenação edita');
 SELECT pg_temp.como('c1');
-SELECT pg_temp.recusa($q$SELECT public.salvar_demanda((pg_temp.v('{demandas,0,id}'))::UUID, 'item', '{}', 'Por cima', 1)$q$, 'Outra pessoa da Coordenação');
+SELECT pg_temp.recusa($q$SELECT public.salvar_demanda((pg_temp.v('{demandas,0,id}'))::UUID, 'item', '{}', 'Por cima', 1)$q$, 'Outra pessoa da unidade');
 SELECT pg_temp.recusa($q$SELECT public.incluir_item_demanda((pg_temp.v('{demandas,0,id}'))::UUID, '{"pdm":"Pistola","area":"PM","finalidade":"x","descricao":"d","quantidade":5,"mes":"2099-06"}')$q$, 'precisa de um pedido');
 SELECT pg_temp.recusa($q$SELECT public.incluir_item_demanda((pg_temp.v('{demandas,0,id}'))::UUID, '{"pdm":"Pistola","area":"PM","finalidade":"x","codigo":"123456","descricao":"d","quantidade":0.5,"mes":"2099-06"}')$q$, 'número inteiro');
 SELECT public.incluir_item_demanda((pg_temp.v('{demandas,0,id}'))::UUID, '{"pdm":"Pick-up","area":"PM","finalidade":"Patrulha","codigo":"483232","descricao":"Pick-up","quantidade":2,"valorUnitario":0,"mes":"2099-06","prioridade":"Média","adaptacoes":["Sirene"]}');
@@ -90,11 +90,11 @@ SELECT pg_temp.confere(public.pedir_area_demanda((pg_temp.v('{demandas,0,id}')):
 SELECT pg_temp.confere(pg_temp.v('{pedidos,0,demanda}') = '' AND jsonb_array_length(pg_temp.ve('{pedidos}')) = 3, 'pedido de área fica sem demanda');
 
 -- 5) O que falta para enviar
-SELECT pg_temp.recusa($q$SELECT public.enviar_demanda((pg_temp.v('{demandas,0,id}'))::UUID)$q$, 'valor estimado de: Pick-up. T363D ainda não tem Requisitante');
+SELECT pg_temp.recusa($q$SELECT public.enviar_demanda((pg_temp.v('{demandas,0,id}'))::UUID)$q$, 'valor estimado de: Pick-up. T363D ainda não tem Requisitante com acesso ativo');
 SELECT pg_temp.recusa($q$SELECT public.alterar_item_demanda((pg_temp.v('{demandas,0,itens,0,id}'))::UUID, 3, 100, '2099-07', 'Alta', ' ')$q$, 'prioridade é alta');
 SELECT public.alterar_item_demanda((pg_temp.v('{demandas,0,itens,0,id}'))::UUID, 3, 100, '2099-07', 'Alta', 'Urgente');
 SELECT pg_temp.como('a0');
-SELECT public.definir_ponto_focal(pg_temp.id_de('T363D'), 'f1000000-0000-0000-0000-000000000363', NULL);
+SELECT public.definir_unidade_na_coleta('f1000000-0000-0000-0000-000000000363', pg_temp.id_de('T363D'));
 
 -- 2) e 3) Quem vê o rascunho
 SELECT pg_temp.como('d0'); SELECT pg_temp.confere(jsonb_array_length(pg_temp.ve('{demandas}')) = 0 AND jsonb_array_length(pg_temp.ve('{pedidos}')) = 0, 'outra Coordenação não vê');
@@ -111,8 +111,8 @@ SELECT pg_temp.recusa($q$SELECT public.decidir_pedido_demanda(current_setting('t
 -- 5) Enviada: a Coordenação só consulta
 SELECT pg_temp.como('c1');
 SELECT public.enviar_demanda(current_setting('t.demanda')::UUID);
-SELECT pg_temp.recusa($q$SELECT public.salvar_demanda(current_setting('t.demanda')::UUID, 'item', '{}', 'x', 2)$q$, 'não está mais com a Coordenação');
-SELECT pg_temp.recusa($q$SELECT public.remover_item_demanda((pg_temp.v('{demandas,0,itens,0,id}'))::UUID)$q$, 'não está mais com a Coordenação');
+SELECT pg_temp.recusa($q$SELECT public.salvar_demanda(current_setting('t.demanda')::UUID, 'item', '{}', 'x', 2)$q$, 'não está mais com a unidade');
+SELECT pg_temp.recusa($q$SELECT public.remover_item_demanda((pg_temp.v('{demandas,0,itens,0,id}'))::UUID)$q$, 'não está mais com a unidade');
 SELECT pg_temp.recusa($q$SELECT public.analisar_demanda(current_setting('t.demanda')::UUID, TRUE)$q$, 'Só o Requisitante');
 SELECT pg_temp.como('f2'); SELECT pg_temp.recusa($q$SELECT public.analisar_demanda(current_setting('t.demanda')::UUID, TRUE)$q$, 'Só o Requisitante');
 SELECT pg_temp.confere(jsonb_array_length(pg_temp.ve('{demandas}')) = 0, 'ponto focal de outra Diretoria não vê');
@@ -163,10 +163,10 @@ SELECT pg_temp.confere(jsonb_array_length(pg_temp.ve('{demandas}')) = 0 AND pg_t
 
 -- Unidade com demanda
 SELECT pg_temp.como('a0');
-SELECT public.definir_coordenacao_do_demandante('c1000000-0000-0000-0000-000000000363', NULL), public.definir_coordenacao_do_demandante('c2000000-0000-0000-0000-000000000363', NULL);
+SELECT public.definir_unidade_na_coleta('c1000000-0000-0000-0000-000000000363', NULL), public.definir_unidade_na_coleta('c2000000-0000-0000-0000-000000000363', NULL);
 SELECT pg_temp.confere((SELECT em_uso FROM public.unidades_internas_em_uso() WHERE sigla = 'T363C'), 'unidade com demanda está em uso');
 SELECT pg_temp.recusa($q$SELECT public.delete_internal_department_atomic(pg_temp.id_de('T363C'))$q$, 'em uso');
-SELECT pg_temp.recusa($q$SELECT public.save_internal_department_atomic(pg_temp.id_de('T363C'), 'T363C', 'Coordenação um', NULL, TRUE, 'coordenacao_geral', pg_temp.id_de('T363D'))$q$, 'tem demandas');
+SELECT pg_temp.recusa($q$SELECT public.save_internal_department_atomic(pg_temp.id_de('T363D'), 'T363D', 'Diretoria um', NULL, TRUE, 'diretoria', NULL, FALSE)$q$, 'já recebeu demandas');
 SELECT pg_temp.como('c1');
 SELECT pg_temp.confere(jsonb_array_length(pg_temp.ve('{demandas}')) = 0, 'quem sai da Coordenação deixa de ver');
 

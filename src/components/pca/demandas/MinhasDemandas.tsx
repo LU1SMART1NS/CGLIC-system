@@ -12,10 +12,10 @@ import { linhaDeBotoes, texto } from './demandasEstilos';
 import { Detalhe, PedidoModal, SituacaoBadge } from './demandasUi';
 
 const PROXIMO_PASSO: Record<SituacaoBase, string> = {
-  Rascunho: 'Terminar e enviar', Enviada: 'Em análise com o Requisitante da Diretoria', Devolvida: 'Fazer o ajuste pedido', Aceita: 'O Requisitante vai lançar no DFD'
+  Rascunho: 'Terminar e enviar', Enviada: 'Em análise com o Requisitante', Devolvida: 'Fazer o ajuste pedido', Aceita: 'O Requisitante vai lançar no DFD'
 };
 
-/** Tela da Coordenação: as demandas dela, que todas as pessoas da Coordenação veem e editam, e os pedidos feitos à CGLIC. */
+/** As demandas da unidade da pessoa, que todas as pessoas dela veem e editam, e os pedidos feitos à CGLIC. */
 export const MinhasDemandas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   const toast = useToast();
   const criar = useAcaoDaColeta(criarDemanda);
@@ -64,16 +64,16 @@ export const MinhasDemandas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   return (
     <>
       <div style={{ ...linhaDeBotoes, justifyContent: 'space-between' }} data-testid="demandas-minha-coordenacao">
-        <p style={texto}><strong>{unidade?.nome}</strong>{diretoria && ` · ${siglaDaUnidade(diretoria.sigla)}`}. Todas as pessoas da Coordenação veem e editam as mesmas demandas.</p>
+        <p style={texto}><strong>{unidade?.nome}</strong>{diretoria && diretoria.id !== unidade?.id && ` · envia para ${siglaDaUnidade(diretoria.sigla)}`}. Todas as pessoas da unidade veem e editam as mesmas demandas.</p>
         {coleta.aberta && <ActionButton action="novo" label="Nova demanda" data-testid="demandas-nova" disabled={criar.isPending} onClick={nova} />}
       </div>
       {diretoria && !diretoria.pontoFocal && (
         <NoticeBar tone="info" testId="demandas-sem-ponto-focal">
-          {siglaDaUnidade(diretoria.sigla)} ainda não tem Requisitante. As demandas ficam em rascunho até a CGLIC escolher um.
+          {siglaDaUnidade(diretoria.sigla)} ainda não tem Requisitante com acesso ativo. As demandas ficam em rascunho até a CGLIC ligar alguém.
         </NoticeBar>
       )}
-      <CarteiraSegmentTabs testIdPrefix="demandas-lista" ariaLabel="Minhas demandas e pedidos" active={lista} onSelect={(id) => { setLista(id); limpar(); }}
-        segments={[{ id: 'demandas', label: 'Minhas demandas', count: minhas.length }, { id: 'pedidos', label: 'Meus pedidos à CGLIC', count: meus.length }]} />
+      <CarteiraSegmentTabs testIdPrefix="demandas-lista" ariaLabel="Demandas e pedidos da unidade" active={lista} onSelect={(id) => { setLista(id); limpar(); }}
+        segments={[{ id: 'demandas', label: 'Demandas', count: minhas.length }, { id: 'pedidos', label: 'Meus pedidos à CGLIC', count: meus.length }]} />
       <AppSelect label="Situação" value={situacao} onChange={(e) => setSituacao(e.target.value)} containerClassName="demandas-situacao">
         <option value="">Todas</option>
         {opcoes.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -82,7 +82,7 @@ export const MinhasDemandas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
         searchPlaceholder={ehDemandas ? 'Buscar por nº ou item...' : 'Buscar por pedido ou item...'}
         counter={ehDemandas ? carteiraCounter(demandas.length, minhas.length, temFiltro, 'demanda', 'demandas') : carteiraCounter(pedidos.length, meus.length, temFiltro, 'pedido', 'pedidos')} />
       {ehDemandas ? (
-        <AdminListShell isEmpty={!demandas.length} emptyTitle={minhas.length ? 'Nenhuma demanda com esses filtros.' : 'A sua Coordenação ainda não tem demandas.'} emptyDescription={minhas.length ? 'Ajuste os filtros.' : coleta.aberta ? 'Use Nova demanda para começar.' : 'O cadastro abre no período da coleta.'}>
+        <AdminListShell isEmpty={!demandas.length} emptyTitle={minhas.length ? 'Nenhuma demanda com esses filtros.' : 'A sua unidade ainda não tem demandas.'} emptyDescription={minhas.length ? 'Ajuste os filtros.' : coleta.aberta ? 'Use Nova demanda para começar.' : 'O cadastro abre no período da coleta.'}>
           <DataTable<DemandaDaColeta> className="data-table-container--flush" testId="demandas-tabela" data={demandas} keyExtractor={(d) => d.id} columns={colunasDemandas}
             rowOpen={(d) => () => setAberta({ id: d.id, editando: false })}
             rowActions={(d) => podeEditar(d, coleta.aberta)
@@ -90,7 +90,7 @@ export const MinhasDemandas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
               : <ActionButton action="verDetalhes" size="sm" aria-label={`Ver a demanda ${d.num}`} onClick={() => setAberta({ id: d.id, editando: false })} />} />
         </AdminListShell>
       ) : (
-        <AdminListShell isEmpty={!pedidos.length} emptyTitle={meus.length ? 'Nenhum pedido com esses filtros.' : 'A sua Coordenação ainda não fez pedidos.'} emptyDescription={meus.length ? 'Ajuste os filtros.' : 'Eles nascem no cadastro do item, quando falta área, finalidade, orientação ou código.'}>
+        <AdminListShell isEmpty={!pedidos.length} emptyTitle={meus.length ? 'Nenhum pedido com esses filtros.' : 'A sua unidade ainda não fez pedidos.'} emptyDescription={meus.length ? 'Ajuste os filtros.' : 'Eles nascem no cadastro do item, quando falta área, finalidade, orientação ou código.'}>
           <DataTable<PedidoDaColeta> className="data-table-container--flush" testId="demandas-pedidos-tabela" data={pedidos} keyExtractor={(p) => p.id} columns={colunasPedidos}
             rowOpen={(p) => () => setPedidoAberto(p.num)}
             rowActions={(p) => <ActionButton action="verDetalhes" size="sm" aria-label={`Ver o pedido ${p.num}`} onClick={() => setPedidoAberto(p.num)} />} />

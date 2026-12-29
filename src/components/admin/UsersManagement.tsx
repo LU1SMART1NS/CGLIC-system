@@ -15,11 +15,11 @@ import {
   useDeleteUser,
   useDeactivateUser,
   useReactivateUser,
-  CoordenacaoNaoGravadaError
+  UnidadeNaoGravadaError
 } from '../../hooks/useUsers';
 import { useVinculosDemandas } from '../../hooks/useDemandasVinculos';
 import { useDepartments } from '../../hooks/useDepartments';
-import { avisoSemCoordenacao, coordenacoesParaEscolher } from '../../utils/unidadesInternas';
+import { unidadesDaColeta } from '../../utils/unidadesInternas';
 import { useRoles } from '../../hooks/useRoles';
 import { AppButton } from '../../design-system/components/AppButton';
 import { ActionButton } from '../../design-system/components/ActionButton';
@@ -63,14 +63,14 @@ export const UsersManagement: React.FC = () => {
   const [formNome, setFormNome] = useState('');
   const [formEmail, setFormEmail] = useState('');
   const [formPerfil, setFormPerfil] = useState<UserRole>('gestor');
-  const [formCoordenacao, setFormCoordenacao] = useState('');
+  const [formUnidade, setFormUnidade] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
-  // Coordenação de cada Demandante (migration 362).
+  // Unidade de cada Demandante na coleta (migration 366).
   const { data: vinculos = [], isLoading: lendoVinculos, isError: vinculosFalharam } = useVinculosDemandas();
   const { data: unidades = [], isLoading: lendoUnidades, isError: unidadesFalharam } = useDepartments();
-  const coordenacaoDe = (userId: string) => vinculos.find((v) => v.userId === userId && v.papel === 'COORDENACAO')?.unidadeId ?? '';
+  const unidadeDe = (userId: string) => vinculos.find((v) => v.userId === userId)?.unidadeId ?? '';
   const ehDemandante = formPerfil === DEMANDANTE_ROLE_ID;
-  const coordenacoes = coordenacoesParaEscolher(unidades, editingUser ? coordenacaoDe(editingUser.id) : '');
+  const unidadesPossiveis = unidadesDaColeta(unidades, editingUser ? unidadeDe(editingUser.id) : '');
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
 
@@ -79,7 +79,7 @@ export const UsersManagement: React.FC = () => {
     setFormNome('');
     setFormEmail('');
     setFormPerfil('gestor');
-    setFormCoordenacao('');
+    setFormUnidade('');
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -89,7 +89,7 @@ export const UsersManagement: React.FC = () => {
     setFormNome(u.nome);
     setFormEmail(u.email);
     setFormPerfil(u.perfil);
-    setFormCoordenacao(coordenacaoDe(u.id));
+    setFormUnidade(unidadeDe(u.id));
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -100,13 +100,13 @@ export const UsersManagement: React.FC = () => {
       setFormError('Nome e E-mail são obrigatórios.');
       return;
     }
-    if (ehDemandante && !formCoordenacao) {
-      setFormError('Escolha a Coordenação do Demandante.');
+    if (ehDemandante && !formUnidade) {
+      setFormError('Escolha a unidade interna do Demandante.');
       return;
     }
-    // Sem mudança não regrava: a Coordenação atual pode ter sido desativada, e o banco só aceita ligar a uma ativa.
-    const mudouCoordenacao = !editingUser || editingUser.perfil !== DEMANDANTE_ROLE_ID || formCoordenacao !== coordenacaoDe(editingUser.id);
-    const coordenacaoId = ehDemandante && mudouCoordenacao ? formCoordenacao : undefined;
+    // Sem mudança não regrava: a unidade atual pode ter sido desativada, e o banco só aceita ligar a uma ativa.
+    const mudouUnidade = !editingUser || editingUser.perfil !== DEMANDANTE_ROLE_ID || formUnidade !== unidadeDe(editingUser.id);
+    const unidadeColetaId = ehDemandante && mudouUnidade ? formUnidade : undefined;
 
     // Gestor de Saldo é global no domínio de alocações (administra todas as
     // Atas) — nenhum escopo individual é configurado ou enviado para ele.
@@ -121,7 +121,7 @@ export const UsersManagement: React.FC = () => {
             perfil: formPerfil,
             ativo: editingUser.ativo
           },
-          coordenacaoId
+          unidadeColetaId
         },
         {
           onSuccess: () => {
@@ -140,7 +140,7 @@ export const UsersManagement: React.FC = () => {
           nome: formNome.trim(),
           email: formEmail.trim(),
           perfil: formPerfil,
-          coordenacaoId
+          unidadeColetaId
         },
         {
           onSuccess: () => {
@@ -148,7 +148,7 @@ export const UsersManagement: React.FC = () => {
             toast.success(`Convite oficial enviado com sucesso para ${formEmail.trim()}.`);
           },
           onError: (err: any) => {
-            if (err instanceof CoordenacaoNaoGravadaError) {
+            if (err instanceof UnidadeNaoGravadaError) {
               setIsModalOpen(false);
               toast.error(err.message);
               return;
@@ -342,9 +342,9 @@ export const UsersManagement: React.FC = () => {
                       {getPerfilDisplayLabel(user.perfil, roles)}
                     </span>
                     {user.perfil === DEMANDANTE_ROLE_ID && !lendoVinculos && !vinculosFalharam && (
-                      coordenacaoDe(user.id)
-                        ? <span style={{ fontSize: '0.78rem', color: '#64748b' }}>{unidades.find((d) => d.id === coordenacaoDe(user.id))?.nomeCompleto}</span>
-                        : <span><StatusBadge size="sm" variant="warning" label="Sem Coordenação" /></span>
+                      unidadeDe(user.id)
+                        ? <span style={{ fontSize: '0.78rem', color: '#64748b' }}>{unidades.find((d) => d.id === unidadeDe(user.id))?.nomeCompleto}</span>
+                        : <span><StatusBadge size="sm" variant="warning" label="Sem unidade" /></span>
                     )}
                   </div>
                 );
@@ -449,15 +449,18 @@ export const UsersManagement: React.FC = () => {
                 ))}
               </AppSelect>
               {ehDemandante && (
-                <AppSelect label="Coordenação" value={formCoordenacao} onChange={(e) => setFormCoordenacao(e.target.value)} data-testid="user-coordenacao" required>
-                  <option value="">{lendoUnidades ? 'Carregando…' : coordenacoes.length ? 'Escolha a Coordenação' : 'Nenhuma Coordenação cadastrada'}</option>
-                  {coordenacoes.map((u) => <option key={u.id} value={u.id}>{u.sigla} · {u.nomeCompleto}</option>)}
+                <AppSelect label="Unidade interna" value={formUnidade} onChange={(e) => setFormUnidade(e.target.value)} data-testid="user-unidade" required>
+                  <option value="">{lendoUnidades ? 'Carregando…' : unidadesPossiveis.length ? 'Escolha a unidade' : 'Nenhuma unidade requisitante'}</option>
+                  {unidadesPossiveis.map((u) => <option key={u.id} value={u.id}>{u.sigla} · {u.nomeCompleto}{u.requisitante ? ' (requisitante)' : ''}</option>)}
                 </AppSelect>
               )}
-              {ehDemandante && !lendoUnidades && coordenacoes.length === 0 && (
-                <NoticeBar tone={unidadesFalharam ? 'danger' : 'warning'} testId="user-sem-coordenacao"
+              {ehDemandante && unidades.find((u) => u.id === formUnidade)?.requisitante && (
+                <NoticeBar tone="info" testId="user-unidade-requisitante">Unidade requisitante: a pessoa coloca demandas e também recebe as das unidades abaixo, para formar o DFD.</NoticeBar>
+              )}
+              {ehDemandante && !lendoUnidades && unidadesPossiveis.length === 0 && (
+                <NoticeBar tone={unidadesFalharam ? 'danger' : 'warning'} testId="user-sem-unidade"
                   action={!unidadesFalharam && <ActionButton action="abrir" size="sm" label="Unidades Internas" onClick={() => navigate('/admin/departamentos')} />}>
-                  {unidadesFalharam ? 'Não foi possível carregar as unidades internas. Recarregue a página.' : avisoSemCoordenacao(unidades)}
+                  {unidadesFalharam ? 'Não foi possível carregar as unidades internas. Recarregue a página.' : 'O Demandante é ligado a uma unidade requisitante ou a uma unidade abaixo dela, e nenhuma está marcada. Marque em Unidades Internas e volte aqui.'}
                 </NoticeBar>
               )}
 

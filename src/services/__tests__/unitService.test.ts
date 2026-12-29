@@ -29,7 +29,7 @@ describe('fetchDepartments: o banco é a única fonte do catálogo', () => {
       error: null
     });
     await expect(fetchDepartments()).resolves.toEqual([
-      { id: 'uuid-1', sigla: 'DSUSP', nomeCompleto: 'Diretoria do Sistema Único', descricao: '', ativo: true, tipo: 'coordenacao', superiorId: 'uuid-0', criadoEm: '2026-10-02' }
+      { id: 'uuid-1', sigla: 'DSUSP', nomeCompleto: 'Diretoria do Sistema Único', descricao: '', ativo: true, tipo: 'coordenacao', superiorId: 'uuid-0', requisitante: false, criadoEm: '2026-10-02' }
     ]);
   });
 
