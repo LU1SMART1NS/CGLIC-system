@@ -70,7 +70,7 @@ export const IncluirNaFinalidadeModal: React.FC<{ finalidade: Finalidade; itens:
   );
 };
 
-/** O que ajuda a Coordenação a escolher: observação, palavras de busca e complementos. */
+/** O que ajuda o Demandante a escolher: observação, palavras de busca e complementos. */
 export const DetalharItemModal: React.FC<{ finalidade: Finalidade; item: ItemDaTabela; adaptacoes: string[]; onClose: () => void }> = ({ finalidade, item, adaptacoes, onClose }) => {
   const gravar = useAcaoDaTabela(detalharItem);
   const [observacao, setObservacao] = useState(item.observacao);
@@ -82,9 +82,9 @@ export const DetalharItemModal: React.FC<{ finalidade: Finalidade; item: ItemDaT
     <Modal isOpen onClose={onClose} size="lg" title="Orientação do item" subtitle={`${item.pdm} · ${item.codigo || 'sem código'}`} testId="demandas-detalhar-janela"
       footer={<><ActionButton action="cancelar" onClick={onClose} /><ActionButton action="salvar" disabled={gravar.isPending} onClick={salvar} data-testid="demandas-detalhar-salvar" /></>}>
       <div style={pilha}>
-        <AppTextarea label="Observação para a Coordenação" rows={3} maxLength={1000} value={observacao} onChange={(e) => setObservacao(e.target.value)} hint="Ex.: um código por tamanho. Vale em todas as finalidades deste item." />
+        <AppTextarea label="Observação para o Demandante" rows={3} maxLength={1000} value={observacao} onChange={(e) => setObservacao(e.target.value)} hint="Ex.: um código por tamanho. Vale em todas as finalidades deste item." />
         <AppInput label="Outras palavras que levam a este item" value={palavras} maxLength={500} onChange={(e) => setPalavras(e.target.value)} hint="Separe por vírgula. Ex.: caminhonete, picape." />
-        <AppTextarea label={`Complementos que a Coordenação pode marcar em ${finalidade.nome}`} rows={4} value={complementos} onChange={(e) => setComplementos(e.target.value)} hint="Um por linha. Ex.: Capa extra." />
+        <AppTextarea label={`Complementos que o Demandante pode marcar em ${finalidade.nome}`} rows={4} value={complementos} onChange={(e) => setComplementos(e.target.value)} hint="Um por linha. Ex.: Capa extra." />
         {erro && <NoticeBar tone="danger">{erro}</NoticeBar>}
       </div>
     </Modal>

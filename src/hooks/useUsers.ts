@@ -9,14 +9,14 @@ import {
   reinviteSystemUser,
   type AllocationScopeInput
 } from '../services/userService';
-import { definirCoordenacaoDoDemandante } from '../services/demandasVinculosService';
+import { definirUnidadeNaColeta } from '../services/demandasVinculosService';
 import { VINCULOS_QUERY_KEY } from './useDemandasVinculos';
 import type { SystemUser, UserRole } from '../types/user';
 
 export const USERS_QUERY_KEY = ['system-users'] as const;
 
-/** O convite saiu, mas a Coordenação não foi gravada: não se convida de novo, completa-se em Editar. */
-export class CoordenacaoNaoGravadaError extends Error {}
+/** O convite saiu, mas a unidade não foi gravada: não se convida de novo, completa-se em Editar. */
+export class UnidadeNaoGravadaError extends Error {}
 
 export function useUsers(ativo = true) {
   return useQuery<SystemUser[], Error>({
@@ -31,12 +31,12 @@ export function useInviteUser() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (params: { email: string; nome: string; perfil: UserRole; scope?: AllocationScopeInput; coordenacaoId?: string }) => {
-      const { coordenacaoId, ...convite } = params;
+    mutationFn: async (params: { email: string; nome: string; perfil: UserRole; scope?: AllocationScopeInput; unidadeColetaId?: string }) => {
+      const { unidadeColetaId, ...convite } = params;
       const criado = await inviteSystemUser(convite);
-      if (coordenacaoId) {
-        await definirCoordenacaoDoDemandante(criado.id, coordenacaoId).catch((e: Error) => {
-          throw new CoordenacaoNaoGravadaError(`O convite foi enviado, mas a Coordenação não foi gravada: ${e.message} Abra Editar e escolha a Coordenação.`);
+      if (unidadeColetaId) {
+        await definirUnidadeNaColeta({ userId: criado.id, unidadeId: unidadeColetaId }).catch((e: Error) => {
+          throw new UnidadeNaoGravadaError(`O convite foi enviado, mas a unidade não foi gravada: ${e.message} Abra Editar e escolha a unidade.`);
         });
       }
       return criado;
@@ -68,10 +68,10 @@ export function useSaveUser() {
     mutationFn: async (input: {
       user: Partial<SystemUser> & { id: string; nome: string; email: string; perfil: UserRole };
       scope?: AllocationScopeInput;
-      coordenacaoId?: string;
+      unidadeColetaId?: string;
     }) => {
       const salvo = await saveSystemUserAsync(input.user, input.scope);
-      if (input.coordenacaoId) await definirCoordenacaoDoDemandante(input.user.id, input.coordenacaoId);
+      if (input.unidadeColetaId) await definirUnidadeNaColeta({ userId: input.user.id, unidadeId: input.unidadeColetaId });
       return salvo;
     },
     onSettled: () => {

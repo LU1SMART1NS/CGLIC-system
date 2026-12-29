@@ -11,7 +11,7 @@ import { gradeDeCampos, pilha, texto } from './demandasEstilos';
 import { ListaDeDemandas } from './DemandasRecebidas';
 import { Bloco, Detalhe } from './demandasUi';
 
-/** Tela da CGLIC: o período da coleta, como está cada Diretoria e todas as demandas, inclusive os rascunhos. */
+/** Tela da CGLIC: o período da coleta, como está cada unidade requisitante e todas as demandas, inclusive os rascunhos. */
 export const AcompanhamentoDaColeta: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   const [visao, setVisao] = useState<'diretorias' | 'demandas'>('diretorias');
   const [mudando, setMudando] = useState(false);
@@ -27,7 +27,7 @@ export const AcompanhamentoDaColeta: React.FC<{ coleta: Coleta }> = ({ coleta })
   return (
     <>
       <Bloco titulo={`Período da coleta do PCA ${ANO_DO_PCA}`} testId="demandas-periodo" acoes={<ActionButton action="editar" size="sm" label={coleta.periodo?.abre ? 'Mudar o período' : 'Definir o período'} onClick={() => setMudando(true)} data-testid="demandas-mudar-periodo" />}>
-        <p style={texto}><strong>{textoDoPeriodo(coleta)}</strong> Fora do período, a Coordenação só consulta. A demanda devolvida é a exceção: ela pode ser corrigida e reenviada.</p>
+        <p style={texto}><strong>{textoDoPeriodo(coleta)}</strong> Fora do período, a unidade só consulta. A demanda devolvida é a exceção: ela pode ser corrigida e reenviada.</p>
       </Bloco>
       <SummaryBar testId="demandas-acompanhamento-resumo" items={[
         { label: 'Demandas', value: String(coleta.demandas.length), unit: '' },
@@ -36,13 +36,13 @@ export const AcompanhamentoDaColeta: React.FC<{ coleta: Coleta }> = ({ coleta })
         { label: 'Pedidos à CGLIC pendentes', value: String(coleta.pedidos.filter((p) => p.situacao === 'Pendente').length), unit: '' }
       ]} />
       <CarteiraSegmentTabs testIdPrefix="demandas-acompanhar" ariaLabel="Acompanhar por" active={visao} onSelect={setVisao}
-        segments={[{ id: 'diretorias', label: 'Por Diretoria', count: linhas.length }, { id: 'demandas', label: 'Todas as demandas', count: coleta.demandas.length }]} />
+        segments={[{ id: 'diretorias', label: 'Por unidade requisitante', count: linhas.length }, { id: 'demandas', label: 'Todas as demandas', count: coleta.demandas.length }]} />
       {visao === 'demandas' ? <ListaDeDemandas demandas={coleta.demandas} testId="demandas-todas" vazio="Nenhuma demanda cadastrada." comDiretoria /> : (
         <>
-          <AdminListShell isEmpty={!linhas.length} emptyTitle="Nenhuma Diretoria cadastrada" emptyDescription="Em Ajustes › Unidades Internas, cadastre as Diretorias e as Coordenações.">
+          <AdminListShell isEmpty={!linhas.length} emptyTitle="Nenhuma unidade requisitante" emptyDescription="Em Ajustes › Unidades Internas, marque quais unidades formam o DFD.">
             <DataTable<Linha> className="data-table-container--flush" testId="demandas-acompanhamento" data={linhas} keyExtractor={(l) => l.id} columns={[
-              { key: 'dir', header: 'Diretoria', priority: 'primary', sortValue: (l) => l.sigla, render: (l) => <><strong>{siglaDaUnidade(l.sigla)}</strong><Detalhe>{l.pontoFocal ? `Requisitante: ${l.pontoFocal}` : 'Sem Requisitante'}</Detalhe></> },
-              { key: 'envio', header: 'Coord. com envio', align: 'right', render: (l) => l.envio },
+              { key: 'dir', header: 'Unidade requisitante', priority: 'primary', sortValue: (l) => l.sigla, render: (l) => <><strong>{siglaDaUnidade(l.sigla)}</strong><Detalhe>{l.pontoFocal ? `Com: ${l.pontoFocal}` : 'Sem Requisitante'}</Detalhe></> },
+              { key: 'envio', header: 'Unidades com envio', align: 'right', render: (l) => l.envio },
               numero('rascunho', 'Rascunho'), numero('focal', 'Com o Requisitante'), numero('devolvida', 'Devolvidas'), numero('aceita', 'Aceitas')
             ]} />
           </AdminListShell>

@@ -136,12 +136,12 @@ export const PROFILE_DEFINITIONS: ProfileDefinition[] = [
   {
     id: 'demandante',
     label: 'Demandante',
-    description: 'Ponto focal de uma Coordenação da SENASP que coloca as demandas dela para o PCA. Não acessa o resto do sistema.',
+    description: 'Ponto focal de uma unidade interna, que coloca as demandas dela para o PCA; se a unidade é requisitante, também forma o DFD. Não acessa o resto do sistema.',
     icon: ClipboardList,
     areas: [
-      { label: 'Demandas', description: 'As demandas da própria Coordenação' }
+      { label: 'Demandas', description: 'As demandas da própria unidade e, na unidade requisitante, as recebidas' }
     ],
-    scope: 'A Coordenação escolhida em Usuários'
+    scope: 'A unidade interna escolhida em Usuários'
   },
   {
     id: 'leitor',

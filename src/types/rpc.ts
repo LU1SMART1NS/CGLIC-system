@@ -213,6 +213,7 @@ export interface RpcDepartmentItem {
   ativo: boolean;
   tipo?: string | null;
   superior_id?: string | null;
+  requisitante?: boolean;
   created_at: string;
   updated_at: string;
 }

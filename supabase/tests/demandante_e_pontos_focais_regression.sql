@@ -3,9 +3,9 @@
 -- Garante que:
 --   1) o Demandante não lê nenhuma linha de tabela ou view do sistema, só o próprio perfil e o próprio vínculo;
 --   2) funções de leitura que não conferiam perfil não respondem a ele, e continuam respondendo aos outros perfis;
---   3) só o administrador liga a pessoa à Coordenação e escolhe o ponto focal;
---   4) uma Coordenação por Demandante; ponto focal de uma unidade só; titular e substituto diferentes;
---   5) quem perde o perfil perde a Coordenação; unidade com pessoas não é excluída nem muda de tipo.
+--   3) só o administrador liga a pessoa à unidade (migration 366);
+--   4) uma unidade por pessoa, com qualquer perfil;
+--   5) a troca de perfil não tira a unidade; unidade com pessoas não é excluída.
 -- Roda numa transação desfeita no fim (ROLLBACK): não deixa dado.
 --
 -- Uso (Postgres local do `supabase start`, nunca contra o projeto remoto):
@@ -61,28 +61,18 @@ SELECT public.save_internal_department_atomic(NULL, 'T362E', 'Diretoria dois', N
 SELECT public.save_internal_department_atomic(NULL, 'T362C', 'Coordenação um', NULL, TRUE, 'coordenacao', pg_temp.id_de('T362D'));
 SELECT public.save_internal_department_atomic(NULL, 'T362F', 'Coordenação dois', NULL, TRUE, 'coordenacao', pg_temp.id_de('T362D'));
 
--- 3) e 4) Vínculos
-SELECT public.definir_coordenacao_do_demandante('c0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362C'));
-SELECT public.definir_coordenacao_do_demandante('d0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362C'));
-SELECT public.definir_coordenacao_do_demandante('d0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362F'));
-SELECT pg_temp.confere((SELECT count(*) = 1 FROM public.demandas_vinculos WHERE user_id = 'd0000000-0000-0000-0000-000000000362'), 'uma Coordenação por pessoa');
-SELECT pg_temp.recusa($q$SELECT public.definir_coordenacao_do_demandante('d0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362D'))$q$, 'Coordenação ativa');
-SELECT pg_temp.recusa($q$SELECT public.definir_coordenacao_do_demandante('e0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362C'))$q$, 'perfil Demandante');
-
-SELECT public.definir_ponto_focal(pg_temp.id_de('T362D'), 'c0000000-0000-0000-0000-000000000362', 'e0000000-0000-0000-0000-000000000362');
--- Troca titular e substituto de lugar na mesma gravação
-SELECT public.definir_ponto_focal(pg_temp.id_de('T362D'), 'e0000000-0000-0000-0000-000000000362', 'c0000000-0000-0000-0000-000000000362');
-SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal(pg_temp.id_de('T362E'), 'c0000000-0000-0000-0000-000000000362', NULL)$q$, 'já é Requisitante de T362D');
-SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal(pg_temp.id_de('T362E'), NULL, 'd0000000-0000-0000-0000-000000000362')$q$, 'titular antes');
-SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal(pg_temp.id_de('T362E'), 'd0000000-0000-0000-0000-000000000362', 'd0000000-0000-0000-0000-000000000362')$q$, 'pessoas diferentes');
-SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal(pg_temp.id_de('T362C'), 'd0000000-0000-0000-0000-000000000362', NULL)$q$, 'de uma Diretoria');
-SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal(pg_temp.id_de('T362E'), gen_random_uuid(), NULL)$q$, 'com perfil no sistema');
-SELECT pg_temp.recusa($q$INSERT INTO public.demandas_vinculos (user_id, unidade_id, papel) VALUES ('d0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362E'), 'TITULAR')$q$, 'permission denied');
+-- 3) e 4) Vínculos (migration 366: um por pessoa, com qualquer perfil)
+SELECT public.definir_unidade_na_coleta('c0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362C'));
+SELECT public.definir_unidade_na_coleta('d0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362C'));
+SELECT public.definir_unidade_na_coleta('d0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362F'));
+SELECT public.definir_unidade_na_coleta('e0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362D'));
+SELECT pg_temp.confere((SELECT count(*) = 1 FROM public.demandas_vinculos WHERE user_id = 'd0000000-0000-0000-0000-000000000362'), 'uma unidade por pessoa');
+SELECT pg_temp.recusa($q$SELECT public.definir_unidade_na_coleta(gen_random_uuid(), pg_temp.id_de('T362D'))$q$, 'com perfil no sistema');
+SELECT pg_temp.recusa($q$INSERT INTO public.demandas_vinculos (user_id, unidade_id) VALUES ('d0000000-0000-0000-0000-000000000362', pg_temp.id_de('T362E'))$q$, 'permission denied');
 
 SELECT pg_temp.como('b0000000-0000-0000-0000-000000000362');
-SELECT pg_temp.confere((SELECT count(*) = 4 FROM public.demandas_vinculos_lista() WHERE email LIKE '%.dem@exemplo.gov.br' OR email LIKE 'dem_@exemplo.gov.br'), 'gestor de PCA vê os vínculos');
-SELECT pg_temp.recusa($q$SELECT public.definir_ponto_focal('x', NULL, NULL)$q$, 'UNAUTHORIZED');
-SELECT pg_temp.recusa($q$SELECT public.definir_coordenacao_do_demandante('c0000000-0000-0000-0000-000000000362', NULL)$q$, 'UNAUTHORIZED');
+SELECT pg_temp.confere((SELECT count(*) = 3 FROM public.demandas_vinculos_lista() WHERE email LIKE '%.dem@exemplo.gov.br' OR email LIKE 'dem_@exemplo.gov.br'), 'gestor de PCA vê os vínculos');
+SELECT pg_temp.recusa($q$SELECT public.definir_unidade_na_coleta('c0000000-0000-0000-0000-000000000362', NULL)$q$, 'UNAUTHORIZED');
 SELECT pg_temp.como('e0000000-0000-0000-0000-000000000362');
 SELECT pg_temp.recusa('SELECT * FROM public.demandas_vinculos_lista()', 'UNAUTHORIZED');
 SELECT pg_temp.confere(public.usuario_ativo() AND NOT public.so_demandante() AND public.has_role('leitor'), 'a Consulta continua igual');
@@ -92,7 +82,6 @@ SELECT pg_temp.confere((SELECT count(*) > 0 FROM public.internal_departments), '
 SELECT pg_temp.como('a0000000-0000-0000-0000-000000000362');
 SELECT pg_temp.confere((SELECT em_uso FROM public.unidades_internas_em_uso() WHERE sigla = 'T362C'), 'unidade com pessoa está em uso');
 SELECT pg_temp.recusa($q$SELECT public.delete_internal_department_atomic(pg_temp.id_de('T362C'))$q$, 'em uso');
-SELECT pg_temp.recusa($q$SELECT public.save_internal_department_atomic(pg_temp.id_de('T362C'), 'T362C', 'Coordenação um', NULL, TRUE, 'coordenacao_geral', pg_temp.id_de('T362D'))$q$, 'tem pessoas da coleta');
 
 -- 1) O que o Demandante lê
 RESET ROLE;
@@ -120,7 +109,7 @@ BEGIN
 END $$;
 SELECT pg_temp.confere((SELECT count(*) = 1 FROM public.user_roles), 'lê só o próprio perfil');
 SELECT pg_temp.recusa($q$INSERT INTO public.user_roles (user_id, role, role_id) VALUES ('c0000000-0000-0000-0000-000000000362', 'admin', 'admin')$q$, 'row-level security');
-SELECT pg_temp.confere((SELECT count(*) = 2 AND bool_or(papel = 'COORDENACAO' AND sigla = 'T362C' AND superior = 'Diretoria um') FROM public.meus_vinculos_demandas()), 'lê os próprios vínculos');
+SELECT pg_temp.confere((SELECT count(*) = 1 AND bool_and(sigla = 'T362C' AND NOT requisitante) FROM public.meus_vinculos_demandas()), 'lê o próprio vínculo');
 SELECT pg_temp.confere(public.conta_ativa() AND NOT public.usuario_ativo() AND public.so_demandante() AND NOT public.has_role('leitor'), 'sem autoridade fora da coleta');
 SELECT pg_temp.recusa('SELECT * FROM public.get_system_users()', 'UNAUTHORIZED');
 SELECT pg_temp.recusa('SELECT * FROM public.prever_vinculos_automaticos_interna(NULL)', 'permission denied');
@@ -147,11 +136,8 @@ END $$;
 -- 5) Troca de perfil e conta desativada
 UPDATE public.user_roles SET role_id = 'leitor' WHERE user_id = 'c0000000-0000-0000-0000-000000000362';
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM public.demandas_vinculos WHERE user_id = 'c0000000-0000-0000-0000-000000000362' AND papel = 'COORDENACAO') THEN
-    RAISE EXCEPTION 'FALHA: perdeu o perfil e ficou com a Coordenação';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.demandas_vinculos WHERE user_id = 'c0000000-0000-0000-0000-000000000362' AND papel = 'SUBSTITUTO') THEN
-    RAISE EXCEPTION 'FALHA: a troca de perfil não deveria tirar o ponto focal';
+  IF NOT EXISTS (SELECT 1 FROM public.demandas_vinculos WHERE user_id = 'c0000000-0000-0000-0000-000000000362') THEN
+    RAISE EXCEPTION 'FALHA: a troca de perfil não deveria tirar a unidade';
   END IF;
 END $$;
 UPDATE auth.users SET banned_until = now() + interval '1 day' WHERE id = 'd0000000-0000-0000-0000-000000000362';

@@ -9,7 +9,7 @@ import { Detalhe, PedidoModal, SituacaoBadge } from './demandasUi';
 
 const TIPOS: TipoPedido[] = ['Área', 'Finalidade', 'Item na tabela', 'Código no catálogo', 'Classificar item'];
 
-/** Os pedidos das Coordenações, que a CGLIC responde. */
+/** Os pedidos das unidades, que a CGLIC responde. */
 export const PedidosDaColeta: React.FC<{ coleta: Coleta }> = ({ coleta: { pedidos } }) => {
   const [busca, setBusca] = useState('');
   const [tipo, setTipo] = useState('');
@@ -37,7 +37,7 @@ export const PedidosDaColeta: React.FC<{ coleta: Coleta }> = ({ coleta: { pedido
       </div>
       <CarteiraFilterBar busca={busca} onChangeBusca={setBusca} hasActiveFilters={temFiltro} onResetFilters={() => { setBusca(''); setSituacao(''); setTipo(''); }} testIdPrefix="demandas-ped" searchPlaceholder="Buscar por pedido, item ou unidade..."
         counter={carteiraCounter(lista.length, pedidos.length, temFiltro, 'pedido', 'pedidos')} />
-      <AdminListShell isEmpty={!lista.length} emptyTitle={pedidos.length ? 'Nenhum pedido com esses filtros.' : 'Nenhum pedido das Coordenações.'}>
+      <AdminListShell isEmpty={!lista.length} emptyTitle={pedidos.length ? 'Nenhum pedido com esses filtros.' : 'Nenhum pedido das unidades.'}>
         <DataTable<PedidoDaColeta> className="data-table-container--flush" testId="demandas-pedidos-cglic" data={lista} keyExtractor={(p) => p.id} columns={colunas} rowOpen={(p) => () => setAberto(p.id)}
           rowActions={(p) => <ActionButton action={p.situacao === 'Pendente' ? 'conferir' : 'verDetalhes'} size="sm" aria-label={`Abrir o pedido ${p.num}`} onClick={() => setAberto(p.id)} />} />
       </AdminListShell>
@@ -60,8 +60,8 @@ const DecidirPedido: React.FC<{ pedido: PedidoDaColeta; onClose: () => void }> =
   return (
     <PedidoModal pedido={p} onClose={onClose} rodape={<><AppButton variant="outline" disabled={gravar.isPending} onClick={() => decidir(false)} data-testid="demandas-recusar">Recusar</AppButton><AppButton disabled={gravar.isPending} onClick={() => decidir(true)} data-testid="demandas-aprovar">Aprovar</AppButton></>}>
       {pedeCodigo(p.tipo) && <AppInput label="Código do catálogo (para aprovar)" inputMode="numeric" maxLength={6} value={codigo} onChange={(e) => { setCodigo(e.target.value); setErro(''); }} hint="O código passa para o item da demanda, que fica pronto para o DFD." data-testid="demandas-codigo" />}
-      {['Área', 'Finalidade', 'Item na tabela'].includes(p.tipo) && <NoticeBar tone="info">Aprovar responde à Coordenação, mas não muda a tabela. Depois de aprovar, faça a inclusão na aba Finalidades.</NoticeBar>}
-      <AppTextarea label="Resposta à Coordenação (obrigatória para recusar)" hint={p.demanda ? 'Se recusar, a demanda volta à Coordenação, para trocar ou retirar o item.' : undefined} rows={3} maxLength={2000} value={resposta} onChange={(e) => { setResposta(e.target.value); setErro(''); }} data-testid="demandas-resposta" />
+      {['Área', 'Finalidade', 'Item na tabela'].includes(p.tipo) && <NoticeBar tone="info">Aprovar responde à unidade, mas não muda a tabela. Depois de aprovar, faça a inclusão na aba Finalidades.</NoticeBar>}
+      <AppTextarea label="Resposta à unidade (obrigatória para recusar)" hint={p.demanda ? 'Se recusar, a demanda volta à unidade, para trocar ou retirar o item.' : undefined} rows={3} maxLength={2000} value={resposta} onChange={(e) => { setResposta(e.target.value); setErro(''); }} data-testid="demandas-resposta" />
       {erro && <NoticeBar tone="danger" testId="demandas-pedido-erro">{erro}</NoticeBar>}
     </PedidoModal>
   );

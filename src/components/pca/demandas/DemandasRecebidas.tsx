@@ -11,7 +11,7 @@ import { Dados, Detalhe, HistoricoDaDemanda, SituacaoBadge } from './demandasUi'
 
 const lista = (nomes: string[]) => [...new Set(nomes)].join(', ');
 
-/** Tela do Requisitante: as demandas já enviadas da Diretoria dele, para aceitar ou devolver. */
+/** Tela do Requisitante: as demandas enviadas para a unidade requisitante dele, para aceitar ou devolver. */
 export const DemandasRecebidas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   const diretoria = coleta.diretorias.find((d) => d.id === coleta.pontoFocalDe);
   const recebidas = coleta.demandas.filter((d) => d.dirId === coleta.pontoFocalDe && d.situacao !== 'Rascunho');
@@ -19,12 +19,12 @@ export const DemandasRecebidas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   const semEnvio = (diretoria?.coordenacoes ?? []).filter((c) => !recebidas.some((d) => d.coordId === c.id));
   return (
     <>
-      <p style={texto}>Você é Requisitante de <strong>{diretoria && `${siglaDaUnidade(diretoria.sigla)} · ${diretoria.nome}`}</strong>. As demandas aparecem aqui depois que a Coordenação envia.</p>
+      <p style={texto}>Você é Requisitante de <strong>{diretoria && `${siglaDaUnidade(diretoria.sigla)} · ${diretoria.nome}`}</strong>. As demandas aparecem aqui depois que a unidade envia.</p>
       <SummaryBar testId="demandas-diretoria-resumo" items={[
         { label: 'Para analisar', value: n('Enviada'), unit: '' },
         { label: 'Devolvidas', value: n('Devolvida'), unit: '' },
         { label: 'Aceitas', value: n('Aceita'), unit: '' },
-        { label: 'Coordenações sem envio', value: String(semEnvio.length), unit: '' }
+        { label: 'Unidades sem envio', value: String(semEnvio.length), unit: '' }
       ]} />
       {semEnvio.length > 0 && <p style={texto}>Ainda não enviaram: {semEnvio.map((c) => c.nome).join(', ')}.</p>}
       <ListaDeDemandas demandas={recebidas} testId="demandas-recebidas" vazio="Nenhuma demanda recebida." analisa />
@@ -32,7 +32,7 @@ export const DemandasRecebidas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   );
 };
 
-/** Lista com filtros e a demanda em janela, para o Requisitante (analisa) e para a CGLIC (consulta, com a Diretoria). */
+/** Lista com filtros e a demanda em janela, para o Requisitante (analisa) e para a CGLIC (consulta, com a unidade requisitante). */
 export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: string; vazio: string; analisa?: boolean; comDiretoria?: boolean }> = ({ demandas, testId, vazio, analisa = false, comDiretoria = false }) => {
   const [unidade, setUnidade] = useState('');
   const [situacao, setSituacao] = useState('');
@@ -47,7 +47,7 @@ export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: st
   const limpar = () => { setUnidade(''); setSituacao(''); setBusca(''); };
   const colunas: Column<DemandaDaColeta>[] = [
     { key: 'num', header: 'Nº da demanda', priority: 'primary', nowrap: true, sortValue: (d) => d.num, render: (d) => <strong>{numeroCompleto(d.num)}</strong> },
-    { key: 'coord', header: 'Coordenação', sortValue: (d) => `${comDiretoria ? d.dir : ''}${d.coord}`, render: (d) => <>{comDiretoria && `${siglaDaUnidade(d.dir)} · `}{d.coord}</> },
+    { key: 'coord', header: 'Unidade', sortValue: (d) => `${comDiretoria ? d.dir : ''}${d.coord}`, render: (d) => <>{comDiretoria && `${siglaDaUnidade(d.dir)} · `}{d.coord}</> },
     { key: 'itens', header: 'Itens', sortValue: (d) => d.itens.length, render: (d) => <>{d.itens.length || '—'}<Detalhe>{lista(d.itens.map((i) => i.pdm))}</Detalhe></> },
     { key: 'avisos', header: 'Avisos', render: (d) => lista(d.itens.flatMap((i) => [...(i.aviso ? [`${i.codigo}: ${i.aviso}`] : []), ...(i.pedidoSituacao === 'Pendente' ? [`${i.pdm}: aguarda a CGLIC`] : [])])) || '—' },
     { key: 'sit', header: 'Situação', sortValue: (d) => ROTULO_DA_SITUACAO[d.situacao], render: (d) => <SituacaoBadge situacao={ROTULO_DA_SITUACAO[d.situacao]} /> }
@@ -55,7 +55,7 @@ export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: st
   return (
     <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <AppSelect label={comDiretoria ? 'Diretoria' : 'Coordenação'} value={unidade} onChange={(e) => setUnidade(e.target.value)}>
+        <AppSelect label={comDiretoria ? 'Unidade requisitante' : 'Unidade'} value={unidade} onChange={(e) => setUnidade(e.target.value)}>
           <option value="">Todas</option>
           {[...new Set(demandas.map(grupo))].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((o) => <option key={o} value={o}>{o}</option>)}
         </AppSelect>
@@ -64,7 +64,7 @@ export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: st
           {Object.values(ROTULO_DA_SITUACAO).filter((o) => comDiretoria || o !== 'Rascunho').map((o) => <option key={o} value={o}>{o}</option>)}
         </AppSelect>
       </div>
-      <CarteiraFilterBar busca={busca} onChangeBusca={setBusca} hasActiveFilters={temFiltro} onResetFilters={limpar} testIdPrefix={testId} searchPlaceholder="Buscar por nº, Coordenação ou item..."
+      <CarteiraFilterBar busca={busca} onChangeBusca={setBusca} hasActiveFilters={temFiltro} onResetFilters={limpar} testIdPrefix={testId} searchPlaceholder="Buscar por nº, unidade ou item..."
         counter={carteiraCounter(filtradas.length, demandas.length, temFiltro, 'demanda', 'demandas')} />
       <AdminListShell isEmpty={!filtradas.length} emptyTitle={demandas.length ? 'Nenhuma demanda com esses filtros.' : vazio}>
         <DataTable<DemandaDaColeta> className="data-table-container--flush" testId={testId} data={filtradas} keyExtractor={(d) => d.id} columns={colunas} rowOpen={(d) => () => setAberta(d.id)}
@@ -75,17 +75,17 @@ export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: st
   );
 };
 
-/** O Requisitante aceita ou devolve com o motivo; quem ajusta o pedido é a Coordenação (decisão 16). */
+/** O Requisitante aceita ou devolve com o motivo; quem ajusta o pedido é a unidade que pediu (decisão 16). */
 const DemandaModal: React.FC<{ demanda: DemandaDaColeta; analisa: boolean; onClose: () => void }> = ({ demanda: d, analisa, onClose }) => {
   const toast = useToast();
   const analisar = useAcaoDaColeta(analisarDemanda);
   const [motivo, setMotivo] = useState<string | null>(null);
   const [erro, setErro] = useState('');
   const gravar = (aceitar: boolean) => {
-    if (!aceitar && !motivo?.trim()) { setErro('Escreva o que a Coordenação precisa ajustar.'); return; }
+    if (!aceitar && !motivo?.trim()) { setErro('Escreva o que a unidade precisa ajustar.'); return; }
     setErro('');
     analisar.mutate({ id: d.id, aceitar, motivo: motivo ?? undefined }, {
-      onSuccess: () => { toast.success(aceitar ? `Demanda ${d.num} aceita.` : `Demanda ${d.num} devolvida à Coordenação.`); onClose(); },
+      onSuccess: () => { toast.success(aceitar ? `Demanda ${d.num} aceita.` : `Demanda ${d.num} devolvida à unidade.`); onClose(); },
       onError: (e) => setErro(e.message)
     });
   };
@@ -93,7 +93,7 @@ const DemandaModal: React.FC<{ demanda: DemandaDaColeta; analisa: boolean; onClo
   return (
     <Modal isOpen onClose={onClose} size="xl" title={`Demanda ${numeroCompleto(d.num)}`} subtitle={`${siglaDaUnidade(d.dir)} · ${d.coord}`} testId="demandas-recebida-janela"
       footer={!analisa || d.situacao !== 'Enviada' ? <ActionButton action="fechar" onClick={onClose} /> : motivo === null
-        ? <><AppButton variant="outline" disabled={analisar.isPending} onClick={() => setMotivo('')} data-testid="demandas-devolver">Devolver à Coordenação</AppButton><AppButton disabled={analisar.isPending} onClick={() => gravar(true)} data-testid="demandas-aceitar">Aceitar a demanda</AppButton></>
+        ? <><AppButton variant="outline" disabled={analisar.isPending} onClick={() => setMotivo('')} data-testid="demandas-devolver">Devolver à unidade</AppButton><AppButton disabled={analisar.isPending} onClick={() => gravar(true)} data-testid="demandas-aceitar">Aceitar a demanda</AppButton></>
         : <><ActionButton action="cancelar" onClick={() => { setMotivo(null); setErro(''); }} /><AppButton disabled={analisar.isPending} onClick={() => gravar(false)} data-testid="demandas-confirmar-devolucao">Confirmar devolução</AppButton></>}>
       <div style={pilha}>
         <div><SituacaoBadge situacao={ROTULO_DA_SITUACAO[d.situacao]} /></div>
@@ -105,7 +105,7 @@ const DemandaModal: React.FC<{ demanda: DemandaDaColeta; analisa: boolean; onClo
         ]} />
         <DataTable testId="demandas-recebida-itens" data={d.itens} keyExtractor={(i) => i.id} columns={colunasDoItem()} emptyMessage="Nenhum item cadastrado." />
         <HistoricoDaDemanda id={d.id} />
-        {motivo !== null && <AppTextarea label="O que a Coordenação precisa ajustar?" rows={3} maxLength={2000} value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(''); }} data-testid="demandas-motivo" />}
+        {motivo !== null && <AppTextarea label="O que a unidade precisa ajustar?" rows={3} maxLength={2000} value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(''); }} data-testid="demandas-motivo" />}
         {erro && <NoticeBar tone="danger" testId="demandas-analise-erro">{erro}</NoticeBar>}
       </div>
     </Modal>

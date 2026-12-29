@@ -17,6 +17,7 @@ interface UnidadeDoOrganograma {
   ativo: boolean;
   tipo?: TipoUnidade | null;
   superiorId?: string | null;
+  requisitante?: boolean;
 }
 
 /** Unidade cadastrada antes da migration 361 ainda não tem tipo. */
@@ -45,21 +46,23 @@ export function superioresPossiveis<T extends UnidadeDoOrganograma>(
   );
 }
 
-/** Coordenações a que se liga um Demandante: as ativas e a que já está gravada. */
-export function coordenacoesParaEscolher<T extends UnidadeDoOrganograma>(unidades: T[], atual: string): T[] {
-  return unidades.filter((u) => u.tipo === 'coordenacao' && (u.ativo || u.id === atual));
+/** A unidade requisitante mais próxima, da própria para cima: é para ela que a demanda vai (demandas_requisitante_de no banco). */
+export function requisitanteDe<T extends UnidadeDoOrganograma>(unidades: T[], id: string): T | null {
+  let atual = unidades.find((u) => u.id === id);
+  for (let nivel = 0; atual && nivel < 5; nivel++) {
+    if (atual.requisitante) return atual;
+    const superior: string | null | undefined = atual.superiorId;
+    atual = unidades.find((u) => u.id === superior);
+  }
+  return null;
 }
 
-/** O que falta em Unidades Internas para ligar um Demandante, quando nenhuma unidade é do tipo Coordenação. */
-export function avisoSemCoordenacao(unidades: UnidadeDoOrganograma[]): string {
-  const semTipo = unidades.filter((u) => u.ativo && !u.tipo).map((u) => u.sigla);
-  return `O Demandante é ligado a uma Coordenação, e nenhuma unidade tem esse tipo ainda. ${semTipo.length
-    ? `Sem tipo definido: ${semTipo.join(', ')}. Classifique a unidade ou cadastre a Coordenação`
-    : 'Cadastre a Coordenação'} em Unidades Internas e volte aqui.`;
+/** Unidades a que se liga uma pessoa da coleta: as ativas que têm requisitante, e a que já está gravada. */
+export function unidadesDaColeta<T extends UnidadeDoOrganograma>(unidades: T[], atual = ''): T[] {
+  return unidades.filter((u) => u.id === atual || (u.ativo && requisitanteDe(unidades, u.id) !== null));
 }
 
-/** Coordenações da Diretoria, as ligadas direto a ela e as das Coordenações-Gerais dela. */
-export function coordenacoesDaDiretoria<T extends UnidadeDoOrganograma>(unidades: T[], diretoriaId: string): T[] {
-  const superiores = new Set([diretoriaId, ...unidades.filter((u) => u.tipo === 'coordenacao_geral' && u.superiorId === diretoriaId).map((u) => u.id)]);
-  return unidades.filter((u) => u.tipo === 'coordenacao' && u.ativo && superiores.has(u.superiorId ?? ''));
+/** Unidades cuja demanda vai para esta requisitante, sem ela mesma. */
+export function unidadesAbaixo<T extends UnidadeDoOrganograma>(unidades: T[], requisitanteId: string): T[] {
+  return unidades.filter((u) => u.id !== requisitanteId && requisitanteDe(unidades, u.id)?.id === requisitanteId);
 }

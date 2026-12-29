@@ -385,7 +385,7 @@ describe('Navigation Config & Breadcrumbs — Fase 9-C2 Shell & Navegação', ()
       expect(rotaInicialDoPerfil('demandante')).toBe('/pca/demandas');
     });
 
-    it('o Requisitante ganha Planejamento › Demandas, e nada mais, seja qual for o perfil', () => {
+    it('quem é ligado a uma unidade na coleta ganha Planejamento › Demandas, e nada mais, seja qual for o perfil', () => {
       const rotas = (pontoFocal: boolean) => filterNavigationByRole(navigationConfig, 'gestor', pontoFocal).flatMap((i) => i.children?.map((c) => c.route) ?? [i.route]);
       expect(rotas(false)).not.toContain('/pca/demandas');
       expect(rotas(true).filter((r) => !rotas(false).includes(r))).toEqual(['/pca/demandas']);

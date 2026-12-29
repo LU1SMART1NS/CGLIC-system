@@ -16,6 +16,8 @@ export interface DepartmentInput {
   /** Sem o tipo, o banco mantém o tipo e a unidade superior como estão (migration 361). */
   tipo?: TipoUnidade;
   superiorId?: string | null;
+  /** Sem informar, o banco mantém como está (migration 366). */
+  requisitante?: boolean;
 }
 
 /**
@@ -44,7 +46,8 @@ export async function saveDepartmentRpc(input: DepartmentInput): Promise<RpcDepa
       p_nome_completo: cleanNome,
       p_descricao: input.descricao ? input.descricao.trim() : null,
       p_ativo: input.ativo !== undefined ? Boolean(input.ativo) : true,
-      ...(input.tipo ? { p_tipo: input.tipo, p_superior_id: input.superiorId || null } : {})
+      ...(input.tipo ? { p_tipo: input.tipo, p_superior_id: input.superiorId || null } : {}),
+      ...(input.requisitante !== undefined ? { p_requisitante: input.requisitante } : {})
     });
 
     if (error) {

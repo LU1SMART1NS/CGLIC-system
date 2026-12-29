@@ -13,7 +13,7 @@ import { Bloco, Dados, HistoricoDaDemanda, SituacaoBadge } from './demandasUi';
 interface Props {
   demanda: DemandaDaColeta;
   coletaAberta: boolean;
-  /** Nome do titular; nulo quando a Diretoria ainda não tem. */
+  /** Quem recebe na unidade requisitante; nulo quando ela ainda não tem ninguém. */
   pontoFocal: string | null;
   editando: boolean;
   onEditar: () => void;
@@ -25,7 +25,7 @@ const textoDe = (d: DemandaDaColeta): TextoDaDemanda => ({ porta: d.porta, polit
 const iguais = (a: TextoDaDemanda, b: TextoDaDemanda) => a.porta === b.porta && a.justificativa === b.justificativa
   && (['nome', 'beneficiarios', 'objetivos', 'resultados'] as const).every((c) => a.politica[c] === b.politica[c]);
 
-/** Demanda aberta: consulta sempre; edição só enquanto ela está com a Coordenação e no prazo. O texto grava em Salvar; os itens, na hora. */
+/** Demanda aberta: consulta sempre; edição só enquanto ela está com a unidade e no prazo. O texto grava em Salvar; os itens, na hora. */
 export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pontoFocal, editando, onEditar, onVoltar, onVerPedido }) => {
   const toast = useToast();
   const confirm = useConfirmDialog();
@@ -66,7 +66,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
     onVoltar();
   });
   const aoExcluir = async () => {
-    if (!(await confirm({ title: 'Excluir a demanda?', message: `A demanda ${d.num} e os itens dela são apagados para toda a Coordenação. Os pedidos à CGLIC sem resposta são cancelados.`, confirmLabel: 'Excluir', tone: 'danger' }))) return;
+    if (!(await confirm({ title: 'Excluir a demanda?', message: `A demanda ${d.num} e os itens dela são apagados para toda a unidade. Os pedidos à CGLIC sem resposta são cancelados.`, confirmLabel: 'Excluir', tone: 'danger' }))) return;
     await tentar(async () => { await excluir.mutateAsync(d.id); toast.success(`Demanda ${d.num} excluída.`); onVoltar(); });
   };
   const aoRemover = async (i: ItemDemanda) => {
@@ -102,7 +102,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
         {!editando && podeEditar(d, coletaAberta) && <ActionButton action="editar" size="sm" label={d.situacao === 'Devolvida' ? 'Ajustar a demanda' : 'Editar'} onClick={onEditar} />}
       </div>
       {d.situacao === 'Devolvida' && <NoticeBar tone="warning" testId="demandas-ajuste"><strong>Ajuste pedido:</strong> {d.ajuste}</NoticeBar>}
-      {!podeEditar(d, coletaAberta) && <NoticeBar tone="info">{d.situacao === 'Rascunho' ? 'A coleta está fechada: só consulta.' : 'A demanda não está com a Coordenação: só consulta.'}</NoticeBar>}
+      {!podeEditar(d, coletaAberta) && <NoticeBar tone="info">{d.situacao === 'Rascunho' ? 'A coleta está fechada: só consulta.' : 'A demanda não está com a unidade: só consulta.'}</NoticeBar>}
 
       {editando ? (
         <>
@@ -131,7 +131,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
           </Bloco>
           {erro && <NoticeBar tone="danger" testId="demandas-erro">{erro}</NoticeBar>}
           <div style={{ ...linhaDeBotoes, justifyContent: 'flex-end' }}>
-            <span style={{ ...texto, marginRight: 'auto' }}>{mudou ? 'Há mudanças ainda não salvas. ' : ''}{pontoFocal ? `Vai para o Requisitante da ${siglaDaUnidade(d.dir)}: ${pontoFocal}.` : ''}</span>
+            <span style={{ ...texto, marginRight: 'auto' }}>{mudou ? 'Há mudanças ainda não salvas. ' : ''}{pontoFocal ? `Vai para ${siglaDaUnidade(d.dir)}, com: ${pontoFocal}.` : ''}</span>
             {d.situacao === 'Rascunho' && <ActionButton action="excluir" label="Excluir demanda" disabled={ocupado} onClick={() => void aoExcluir()} data-testid="demandas-excluir" />}
             <ActionButton action="salvar" label={d.situacao === 'Rascunho' ? 'Salvar rascunho' : 'Salvar'} disabled={ocupado || !mudou} onClick={() => void aoSalvar()} data-testid="demandas-salvar" />
             <AppButton disabled={ocupado} onClick={() => void aoEnviar()} data-testid="demandas-enviar">{d.situacao === 'Devolvida' ? 'Reenviar ao Requisitante' : 'Enviar ao Requisitante'}</AppButton>
@@ -141,7 +141,8 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
         <>
           <Bloco titulo="Dados da demanda">
             <Dados pares={[
-              ['Unidade requisitante', `${siglaDaUnidade(d.dir)} · ${d.coord}`],
+              ['Unidade', d.coord],
+              ['Unidade requisitante', siglaDaUnidade(d.dir)],
               ['Cadastro', d.porta === 'politica' ? `Por política: ${d.politica.nome || 'a informar'}` : 'Por item'],
               ['Justificativa', d.justificativa || 'A informar']
             ]} />

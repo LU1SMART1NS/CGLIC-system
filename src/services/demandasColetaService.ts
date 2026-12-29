@@ -11,6 +11,7 @@ export interface DemandaDaColeta extends Omit<Demanda, 'historico'> {
 }
 export interface PedidoDaColeta extends Pedido { id: string; coordId: string }
 export interface CoordenacaoDaColeta { id: string; sigla: string; nome: string }
+/** Unidade requisitante (o nome no banco ainda é o da Diretoria) e as unidades que enviam para ela. */
 export interface DiretoriaDaColeta extends CoordenacaoDaColeta { pontoFocal: string | null; coordenacoes: CoordenacaoDaColeta[] }
 
 export interface Coleta {
@@ -19,8 +20,9 @@ export interface Coleta {
   hoje: string;
   aberta: boolean;
   cglic: boolean;
+  /** Unidade da pessoa: nela coloca demandas. */
   coordenacao: (CoordenacaoDaColeta & { ativa: boolean; diretoriaId: string | null }) | null;
-  /** Diretoria de que a pessoa é Requisitante, titular ou substituto. */
+  /** A mesma unidade, quando é requisitante: a pessoa também recebe as demandas. */
   pontoFocalDe: string | null;
   diretorias: DiretoriaDaColeta[];
   demandas: DemandaDaColeta[];

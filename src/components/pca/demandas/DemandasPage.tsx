@@ -19,7 +19,7 @@ import { PedidosDaColeta } from './PedidosDaColeta';
 
 type Aba = 'coordenacao' | 'recebidas' | 'acompanhamento' | 'pedidos' | 'dfds' | 'contratacoes' | 'finalidades';
 const ROTULO: Record<Aba, string> = {
-  coordenacao: 'Minha Coordenação', recebidas: 'Minha Diretoria', acompanhamento: 'Acompanhamento', pedidos: 'Pedidos à CGLIC',
+  coordenacao: 'Minhas demandas', recebidas: 'Demandas recebidas', acompanhamento: 'Acompanhamento', pedidos: 'Pedidos à CGLIC',
   dfds: 'DFDs (protótipo)', contratacoes: 'Contratações (protótipo)', finalidades: 'Finalidades'
 };
 const DA_CGLIC: Aba[] = ['acompanhamento', 'pedidos', 'finalidades', 'dfds', 'contratacoes'];
@@ -27,8 +27,8 @@ const PROTOTIPO: Aba[] = ['dfds', 'contratacoes'];
 
 /**
  * Planejamento › Demandas: coleta de demandas do próximo PCA (docs/pca/plano-do-modulo.md, seção 8.1). Cada pessoa vê a parte
- * dela: o Demandante, a da Coordenação dele; o Requisitante, a da Diretoria dele, com qualquer perfil; o coordenador e o gestor de
- * PCA, tudo. As demandas, os pedidos (migration 363) e a tabela de finalidades (364) são gravados. DFDs e contratações ainda são
+ * dela, pela unidade a que é ligada e com qualquer perfil: Minhas demandas e, na unidade requisitante, também Demandas recebidas
+ * (migration 366); o coordenador e o gestor de PCA, tudo. As demandas, os pedidos (migration 363) e a tabela de finalidades (364) são gravados. DFDs e contratações ainda são
  * protótipo, com dados fictícios só na memória da tela, e por isso só a CGLIC vê.
  */
 export const DemandasPage: React.FC = () => {
@@ -59,8 +59,8 @@ export const DemandasPage: React.FC = () => {
     <PageContainer style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <PageHeader
         title="Demandas"
-        subtitle={`Coleta de demandas do PCA ${ANO_DO_PCA}: do pedido da Coordenação à contratação.`}
-        hint="O Demandante cadastra as demandas da Coordenação dele e envia ao Requisitante da Diretoria. O Requisitante aceita ou devolve com o motivo e junta as demandas da unidade para formar os DFDs. A CGLIC define o período da coleta, acompanha e responde aos pedidos."
+        subtitle={`Coleta de demandas do PCA ${ANO_DO_PCA}: do pedido da unidade à contratação.`}
+        hint="O Demandante cadastra as demandas da unidade dele e envia à unidade requisitante. O Requisitante aceita ou devolve com o motivo e junta as demandas para formar os DFDs. A CGLIC define o período da coleta, acompanha e responde aos pedidos."
         icon={<ClipboardList size={26} color="var(--primary)" aria-hidden="true" />}
         actions={prototipo && <ActionButton action="restaurar" size="sm" label="Recomeçar" onClick={() => void recomecar()} data-testid="demandas-recomecar" />}
       />
@@ -76,8 +76,8 @@ export const DemandasPage: React.FC = () => {
       )}
       {abas.length > 1 && <Tabs tabs={abas.map((id) => ({ id, label: ROTULO[id] }))} activeTabId={aba} onTabChange={(id) => setParams({ aba: id }, { replace: true })} ariaLabel="Partes da coleta de demandas" testId="demandas-abas" />}
       {!aba ? comColeta(() => (
-        <AdminListShell isEmpty emptyTitle={role === 'demandante' ? 'Seu acesso ainda não tem Coordenação' : 'Esta tela é da coleta de demandas'}
-          emptyDescription={role === 'demandante' ? 'Peça à CGLIC para ligar o seu usuário à sua Coordenação.' : 'Ela abre para os Demandantes das Coordenações, os Requisitantes das Diretorias e a CGLIC.'}>{null}</AdminListShell>
+        <AdminListShell isEmpty emptyTitle={role === 'demandante' ? 'Seu acesso ainda não tem unidade' : 'Esta tela é da coleta de demandas'}
+          emptyDescription={role === 'demandante' ? 'Peça à CGLIC para ligar o seu usuário à sua unidade.' : 'Ela abre para os Demandantes, os Requisitantes e a CGLIC.'}>{null}</AdminListShell>
       )) : (
         <div {...(abas.length > 1 ? { role: 'tabpanel', id: `tabpanel-${aba}`, 'aria-labelledby': `tab-${aba}` } : {})} key={`${aba}-${versao}`} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {aba === 'coordenacao' && comColeta((c) => <MinhasDemandas coleta={c} />)}
