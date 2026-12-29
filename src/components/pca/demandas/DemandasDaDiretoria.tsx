@@ -6,55 +6,40 @@ import { AdminListShell } from '../../admin/shared/AdminListShell';
 import { CarteiraFilterBar, carteiraCounter } from '../../carteira/CarteiraFilterBar';
 import { CarteiraSegmentTabs } from '../../carteira/CarteiraSegmentTabs';
 import { plural } from '../pcaTriagem';
-import { colunasDoItem } from './colunasDoItem';
 import { ESTRUTURA_SENASP } from './estruturaSenasp';
 import {
-  aceitarDemanda, acharItem, alterarDfd, ANO_DO_PCA, criarDfd, desfazerDfd, devolverDemanda, impedimentoDaReabertura, incluirNoDfd, itensSemDfd, justificativaPadrao, mesBR, numeroCompleto, pacoteDoDfd,
-  reabrirDfd, registrarDfd, semAcento, siglaDaUnidade, situacaoDaDemanda, situacaoDoDfd, type Demanda, type Dfd, type ItemComOrigem, type LinhaDoPacote
+  acharItem, alterarDfd, ANO_DO_PCA, criarDfd, desfazerDfd, impedimentoDaReabertura, incluirNoDfd, itensSemDfd, justificativaPadrao, mesBR, numeroCompleto, pacoteDoDfd,
+  reabrirDfd, registrarDfd, semAcento, siglaDaUnidade, situacaoDoDfd, type Dfd, type ItemComOrigem, type LinhaDoPacote
 } from './demandasEstado';
 import { linhaDeBotoes, pilha, texto } from './demandasEstilos';
-import { Bloco, Dados, Detalhe, Historico, SituacaoBadge, type VisaoProps } from './demandasUi';
+import { Bloco, Dados, Detalhe, SituacaoBadge, type VisaoProps } from './demandasUi';
 
-type Etapa = 'recebidas' | 'montar' | 'dfds' | 'conferencia';
+type Etapa = 'montar' | 'dfds' | 'conferencia';
 const nomeDoDfd = (d: Dfd) => (d.numero ? `DFD ${d.numero}` : 'DFD em montagem');
 const lista = (nomes: string[]) => [...new Set(nomes)].join(', ');
 
-/** Tela do ponto focal: receber, montar os DFDs, registrar o lançamento no PGC e conferir com a carga. */
+/** Protótipo da continuação do trabalho do ponto focal: montar os DFDs com os itens aceitos, registrar o lançamento no PGC e conferir com a carga. */
 export const DemandasDaDiretoria: React.FC<VisaoProps> = ({ estado, mudar }) => {
   const comPontoFocal = ESTRUTURA_SENASP.filter((u) => estado.pontosFocais[u.sigla]);
   const [escolhida, setDir] = useState('DFNSP');
   const dir = estado.pontosFocais[escolhida] ? escolhida : comPontoFocal[0]?.sigla ?? '';
-  const [etapa, setEtapa] = useState<Etapa>('recebidas');
-  const [coord, setCoord] = useState('');
+  const [etapa, setEtapa] = useState<Etapa>('montar');
   const [situacao, setSituacao] = useState('');
   const [busca, setBusca] = useState('');
-  const [aberta, setAberta] = useState<string | null>(null);
   const [marcados, setMarcados] = useState<string[]>([]);
   const [dfdAberto, setDfdAberto] = useState<string | null>(null);
 
-  if (!dir) return <NoticeBar tone="info">Nenhuma Diretoria tem ponto focal. A CGLIC vincula um na aba Pontos focais.</NoticeBar>;
+  if (!dir) return <NoticeBar tone="info">Nenhuma Diretoria do exemplo tem ponto focal.</NoticeBar>;
 
-  const unidade = ESTRUTURA_SENASP.find((u) => u.sigla === dir);
-  const recebidas = estado.demandas.filter((d) => d.dir === dir && d.situacao !== 'Rascunho');
   const { prontos, esperando } = itensSemDfd(estado, dir);
   const dfds = estado.dfds.filter((d) => d.dir === dir).reverse();
-  const semEnvio = (unidade?.coordenacoes ?? []).filter((c) => !recebidas.some((d) => d.coord === c.nome));
   const q = semAcento(busca);
-  const demandas = recebidas.filter((d) => (!coord || d.coord === coord) && (!situacao || situacaoDaDemanda(estado, d) === situacao) && (!q || semAcento(`${numeroCompleto(d.num)} ${d.coord} ${d.itens.map((i) => i.pdm).join(' ')}`).includes(q)));
   const dfdsFiltrados = dfds.filter((d) => (!situacao || situacaoDoDfd(estado, d) === situacao) && (!q || semAcento(`${d.numero} ${d.itens.map((i) => { const a = acharItem(estado, i); return `${a?.item.pdm} ${a?.demanda.num}`; }).join(' ')}`).includes(q)));
-  const demanda = recebidas.find((d) => d.num === aberta);
   const dfd = dfds.find((d) => d.id === dfdAberto);
-  const temFiltro = Boolean(busca || coord || situacao);
-  const limpar = () => { setBusca(''); setCoord(''); setSituacao(''); };
+  const temFiltro = Boolean(busca || situacao);
+  const limpar = () => { setBusca(''); setSituacao(''); };
   const ir = (e: Etapa) => { setEtapa(e); limpar(); };
 
-  const colunas: Column<Demanda>[] = [
-    { key: 'num', header: 'Nº da demanda', priority: 'primary', nowrap: true, sortValue: (d) => d.num, render: (d) => <strong>{numeroCompleto(d.num)}</strong> },
-    { key: 'coord', header: 'Coordenação', sortValue: (d) => d.coord, render: (d) => d.coord },
-    { key: 'itens', header: 'Itens', sortValue: (d) => d.itens.length, render: (d) => <>{d.itens.length}<Detalhe>{lista(d.itens.map((i) => i.pdm))}</Detalhe></> },
-    { key: 'avisos', header: 'Avisos', render: (d) => lista(d.itens.flatMap((i) => (i.aviso ? [`${i.codigo}: ${i.aviso}`] : []))) || '—' },
-    { key: 'sit', header: 'Situação', sortValue: (d) => situacaoDaDemanda(estado, d), render: (d) => <SituacaoBadge situacao={situacaoDaDemanda(estado, d)} /> }
-  ];
   const colunasDfd: Column<Dfd>[] = [
     { key: 'num', header: 'Nº no PGC', priority: 'primary', nowrap: true, sortValue: (d) => d.numero, render: (d) => <strong>{d.numero || 'Em montagem'}</strong> },
     { key: 'itens', header: 'Conteúdo', render: (d) => <>{lista(d.itens.map((i) => acharItem(estado, i)?.item.pdm ?? ''))}<Detalhe>{plural(pacoteDoDfd(estado, d).length, 'item', 'itens')}</Detalhe></> },
@@ -71,38 +56,24 @@ export const DemandasDaDiretoria: React.FC<VisaoProps> = ({ estado, mudar }) => 
         </AppSelect>
       </div>
       <SummaryBar testId="demandas-diretoria-resumo" items={[
-        { label: 'Para analisar', value: String(recebidas.filter((d) => d.situacao === 'Enviada').length), unit: '' },
         { label: 'Itens aceitos sem DFD', value: String(prontos.length + esperando.length), unit: '' },
-        { label: 'DFDs a lançar no PGC', value: String(dfds.filter((d) => !d.registrado).length), unit: '' },
-        { label: 'Coordenações sem envio', value: String(semEnvio.length), unit: '' }
+        { label: 'DFDs a lançar no PGC', value: String(dfds.filter((d) => !d.registrado).length), unit: '' }
       ]} />
       <CarteiraSegmentTabs<Etapa> testIdPrefix="demandas-etapa" ariaLabel="Etapas do ponto focal" active={etapa} onSelect={ir} segments={[
-        { id: 'recebidas', label: 'Recebidas', count: recebidas.length }, { id: 'montar', label: 'Montar DFDs', count: prontos.length }, { id: 'dfds', label: 'DFDs', count: dfds.length }, { id: 'conferencia', label: 'Conferência com o PGC' }
+        { id: 'montar', label: 'Montar DFDs', count: prontos.length }, { id: 'dfds', label: 'DFDs', count: dfds.length }, { id: 'conferencia', label: 'Conferência com o PGC' }
       ]} />
 
-      {(etapa === 'recebidas' || etapa === 'dfds') && (
+      {etapa === 'dfds' && (
         <>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-            {etapa === 'recebidas' && (
-              <AppSelect label="Coordenação" value={coord} onChange={(e) => setCoord(e.target.value)}>
-                <option value="">Todas</option>
-                {unidade?.coordenacoes.map((c) => <option key={c.nome} value={c.nome}>{c.nome}</option>)}
-              </AppSelect>
-            )}
             <AppSelect label="Situação" value={situacao} onChange={(e) => setSituacao(e.target.value)}>
               <option value="">Todas</option>
-              {(etapa === 'recebidas' ? ['Com o ponto focal', 'Devolvida para ajuste', 'Aceita', 'Lançada no DFD', 'Em contratação'] : ['A lançar', 'Reaberto', 'Lançado no PGC', 'Confirmado pela carga', 'Diferente na carga']).map((o) => <option key={o} value={o}>{o}</option>)}
+              {['A lançar', 'Reaberto', 'Lançado no PGC', 'Confirmado pela carga', 'Diferente na carga'].map((o) => <option key={o} value={o}>{o}</option>)}
             </AppSelect>
           </div>
           <CarteiraFilterBar key={etapa} busca={busca} onChangeBusca={setBusca} hasActiveFilters={temFiltro} onResetFilters={limpar} testIdPrefix="demandas-pf" searchPlaceholder="Buscar por nº, item ou demanda..."
-            counter={etapa === 'recebidas' ? carteiraCounter(demandas.length, recebidas.length, temFiltro, 'demanda', 'demandas') : carteiraCounter(dfdsFiltrados.length, dfds.length, temFiltro, 'DFD', 'DFDs')} />
+            counter={carteiraCounter(dfdsFiltrados.length, dfds.length, temFiltro, 'DFD', 'DFDs')} />
         </>
-      )}
-      {etapa === 'recebidas' && (
-        <AdminListShell isEmpty={!demandas.length} emptyTitle={recebidas.length ? 'Nenhuma demanda com esses filtros.' : 'Nenhuma demanda recebida.'}>
-          <DataTable<Demanda> className="data-table-container--flush" testId="demandas-recebidas" data={demandas} keyExtractor={(d) => d.num} columns={colunas} rowOpen={(d) => () => setAberta(d.num)}
-            rowActions={(d) => <ActionButton action={d.situacao === 'Enviada' ? 'conferir' : 'verDetalhes'} size="sm" aria-label={`Abrir a demanda ${d.num}`} onClick={() => setAberta(d.num)} />} />
-        </AdminListShell>
       )}
       {etapa === 'montar' && (
         <MontarDfds prontos={prontos} esperando={esperando} marcados={marcados} setMarcados={setMarcados} abertos={dfds.filter((d) => !d.registrado)}
@@ -117,34 +88,8 @@ export const DemandasDaDiretoria: React.FC<VisaoProps> = ({ estado, mudar }) => 
       )}
       {etapa === 'conferencia' && <Conferencia estado={estado} mudar={mudar} dfds={dfds.filter((d) => d.registrado)} />}
 
-      {demanda && <DemandaRecebidaModal estado={estado} mudar={mudar} demanda={demanda} onClose={() => setAberta(null)} />}
       {dfd && <DfdModal estado={estado} mudar={mudar} dfd={dfd} onClose={() => setDfdAberto(null)} />}
     </>
-  );
-};
-
-/** O ponto focal aceita ou devolve com o motivo; quem ajusta o pedido é a Coordenação (decisão 16). */
-const DemandaRecebidaModal: React.FC<VisaoProps & { demanda: Demanda; onClose: () => void }> = ({ estado, mudar, demanda: d, onClose }) => {
-  const [motivo, setMotivo] = useState<string | null>(null);
-  const [erro, setErro] = useState('');
-  const devolver = () => {
-    if (!motivo?.trim()) { setErro('Escreva o que a Coordenação precisa ajustar.'); return; }
-    mudar(devolverDemanda(estado, d.num, motivo));
-    onClose();
-  };
-  return (
-    <Modal isOpen onClose={onClose} size="xl" title={`Demanda ${numeroCompleto(d.num)}`} subtitle={d.coord} testId="demandas-recebida-janela"
-      footer={d.situacao !== 'Enviada' ? <ActionButton action="fechar" onClick={onClose} /> : motivo === null
-        ? <><AppButton variant="outline" onClick={() => setMotivo('')} data-testid="demandas-devolver">Devolver à Coordenação</AppButton><AppButton onClick={() => { mudar(aceitarDemanda(estado, d.num)); onClose(); }} data-testid="demandas-aceitar">Aceitar a demanda</AppButton></>
-        : <><ActionButton action="cancelar" onClick={() => { setMotivo(null); setErro(''); }} /><AppButton onClick={devolver}>Confirmar devolução</AppButton></>}>
-      <div style={pilha}>
-        <div><SituacaoBadge situacao={situacaoDaDemanda(estado, d)} /></div>
-        <Dados pares={[['Cadastro', d.porta === 'politica' ? `Por política: ${d.politica.nome}` : 'Por item'], ['Justificativa', d.justificativa], ...(d.ajuste ? [['Ajuste pedido', d.ajuste] as [string, string]] : [])]} />
-        <DataTable testId="demandas-recebida-itens" data={d.itens} keyExtractor={(i) => i.id} columns={colunasDoItem()} />
-        <Historico eventos={d.historico} />
-        {motivo !== null && <AppTextarea label="O que a Coordenação precisa ajustar?" rows={3} value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(''); }} error={erro} data-testid="demandas-motivo" />}
-      </div>
-    </Modal>
   );
 };
 

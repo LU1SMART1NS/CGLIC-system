@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { navigationConfig, filterNavigationByRole, findAreaForTabs } from '../../config/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { AREA_TABS_ACTIONS_ID } from '../../design-system/components/PageHeader';
+import { useSouPontoFocal } from '../../hooks/useSouPontoFocal';
 import { useAtasAMontar } from '../../hooks/useAtasAMontar';
 import type { NavItem } from '../../config/navigation';
 
@@ -36,9 +37,10 @@ const CONTAGENS: Record<NonNullable<NavItem['contagem']>, React.FC> = { 'atas-a-
 export const AreaTabs: React.FC = () => {
   const { role } = useAuth();
   const { pathname, search } = useLocation();
+  const pontoFocal = useSouPontoFocal();
   const area = useMemo(
-    () => findAreaForTabs(filterNavigationByRole(navigationConfig, role), pathname),
-    [role, pathname]
+    () => findAreaForTabs(filterNavigationByRole(navigationConfig, role, pontoFocal), pathname),
+    [role, pontoFocal, pathname]
   );
 
   const tabs = area?.children ?? [];

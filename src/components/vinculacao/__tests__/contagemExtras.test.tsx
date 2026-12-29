@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { contarItensAAlocar, definirContagemExtra, definirFalhaDaContagem, useContagensExtras, useContagensQueFalharam, zerarContagensExtras } from '../contagemExtras';
 
+vi.mock('../../../hooks/useSouPontoFocal', () => ({ useSouPontoFocal: vi.fn(() => false) }));
 vi.mock('../../../context/AuthContext', () => ({ useAuth: vi.fn(() => ({ role: 'admin' })) }));
 vi.mock('../useContagemVinculacao', () => ({ useContagemVinculacao: vi.fn(() => ({ aosItens: 3, aoContrato: 2 })) }));
 vi.mock('../../financeiro/useContagemFinanceiro', () => ({ useContagemFinanceiro: vi.fn(() => null) }));

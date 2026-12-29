@@ -1,44 +1,37 @@
 import React, { useState } from 'react';
-import { ActionButton, AppButton, AppDateInput, AppInput, AppSelect, AppTextarea, DataTable, Modal, NoticeBar, SummaryBar, useConfirmDialog, type Column } from '../../../design-system';
+import { ActionButton, AppButton, AppDateInput, AppInput, AppSelect, DataTable, Modal, NoticeBar, SummaryBar, useConfirmDialog, type Column } from '../../../design-system';
 import { formatCurrency } from '../../../utils/format';
 import { AdminListShell } from '../../admin/shared/AdminListShell';
 import { CarteiraFilterBar, carteiraCounter } from '../../carteira/CarteiraFilterBar';
 import { CarteiraSegmentTabs } from '../../carteira/CarteiraSegmentTabs';
 import { dataBR } from '../../../utils/pcaDetector';
 import { plural } from '../pcaTriagem';
-import { ESTRUTURA_SENASP } from './estruturaSenasp';
 import {
-  alterarContratacao, criarContratacao, decidirPedido, desfazerContratacao, itensAConsolidar, itensLancados, pedeCodigo, quemPediu, registrarContratacao, semAcento, siglaDaUnidade, situacaoDaContratacao, situacaoDaDemanda,
-  sugestoesDeContratacao, valorDoItem, type Contratacao, type ItemAConsolidar, type Pedido, type TipoPedido
+  alterarContratacao, criarContratacao, desfazerContratacao, itensAConsolidar, itensLancados, registrarContratacao, semAcento, siglaDaUnidade, situacaoDaContratacao,
+  sugestoesDeContratacao, valorDoItem, type Contratacao, type ItemAConsolidar
 } from './demandasEstado';
 import { gradeDeCampos, linhaDeBotoes, pilha, texto } from './demandasEstilos';
-import { Bloco, Dados, Detalhe, PedidoModal, SituacaoBadge, type VisaoProps } from './demandasUi';
+import { Bloco, Dados, Detalhe, SituacaoBadge, type VisaoProps } from './demandasUi';
 
-type Etapa = 'acompanhamento' | 'consolidar' | 'contratacoes' | 'pedidos';
-const TIPOS: TipoPedido[] = ['Área', 'Finalidade', 'Item na tabela', 'Código no catálogo', 'Classificar item'];
+type Etapa = 'consolidar' | 'contratacoes';
 const soma = (itens: ItemAConsolidar[]) => itens.reduce((t, i) => t + valorDoItem(i.item), 0);
 
-/** Tela da CGLIC: ver todas as etapas, formar as contratações e responder aos pedidos. */
+/** Protótipo da consolidação na CGLIC: formar as contratações com os itens que estão em DFD. */
 export const ConsolidacaoDemandas: React.FC<VisaoProps> = ({ estado, mudar }) => {
-  const [etapa, setEtapa] = useState<Etapa>('acompanhamento');
+  const [etapa, setEtapa] = useState<Etapa>('consolidar');
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('');
-  const [tipo, setTipo] = useState('');
   const [aberta, setAberta] = useState<string | null>(null);
-  const [pedidoAberto, setPedidoAberto] = useState<string | null>(null);
 
   const livres = itensAConsolidar(estado);
   const lancados = itensLancados(estado);
   const q = semAcento(busca);
   const contratacoes = [...estado.contratacoes].reverse();
   const listaCon = contratacoes.filter((c) => (!situacao || situacaoDaContratacao(c) === situacao) && (!q || semAcento(`${c.numero} ${c.titulo}`).includes(q)));
-  const listaPed = estado.pedidos.filter((p) => (!tipo || p.tipo === tipo) && (!situacao || p.situacao === situacao) && (!q || semAcento(`${p.num} ${p.item} ${quemPediu(p)}`).includes(q)));
-  const pendentes = estado.pedidos.filter((p) => p.situacao === 'Pendente').length;
   const contratacao = estado.contratacoes.find((c) => c.id === aberta);
-  const pedido = estado.pedidos.find((p) => p.num === pedidoAberto);
   const doContrato = (c: Contratacao) => lancados.filter((i) => c.itens.includes(i.id));
-  const temFiltro = Boolean(busca || situacao || tipo);
-  const limpar = () => { setBusca(''); setSituacao(''); setTipo(''); };
+  const temFiltro = Boolean(busca || situacao);
+  const limpar = () => { setBusca(''); setSituacao(''); };
   const ir = (e: Etapa) => { setEtapa(e); limpar(); };
   const criar = (ids: string[]) => { const r = criarContratacao(estado, ids); mudar(r.estado); ir('contratacoes'); setAberta(r.id); };
 
@@ -49,40 +42,27 @@ export const ConsolidacaoDemandas: React.FC<VisaoProps> = ({ estado, mudar }) =>
     { key: 'prazo', header: 'ETP e TR até', nowrap: true, sortValue: (c) => c.prazo, render: (c) => (c.prazo ? dataBR(c.prazo) : '—') },
     { key: 'sit', header: 'Situação', sortValue: situacaoDaContratacao, render: (c) => <SituacaoBadge situacao={situacaoDaContratacao(c)} /> }
   ];
-  const colunasPed: Column<Pedido>[] = [
-    { key: 'num', header: 'Nº do pedido', priority: 'primary', nowrap: true, sortValue: (p) => p.num, render: (p) => <strong>{p.num}</strong> },
-    { key: 'tipo', header: 'Tipo', sortValue: (p) => p.tipo, render: (p) => p.tipo },
-    { key: 'item', header: 'Item', sortValue: (p) => p.item, render: (p) => <>{p.item}<Detalhe>{p.pedido}</Detalhe></> },
-    { key: 'quem', header: 'Quem pediu', sortValue: quemPediu, render: quemPediu },
-    { key: 'sit', header: 'Situação', sortValue: (p) => p.situacao, render: (p) => <SituacaoBadge situacao={p.situacao} /> }
-  ];
-
   return (
     <>
       <SummaryBar testId="demandas-consolidacao-resumo" items={[
-        { label: 'Demandas no ciclo', value: String(estado.demandas.length), unit: '' },
         { label: 'Itens em DFD a consolidar', value: String(livres.length), unit: '' },
-        { label: 'Contratações formadas', value: String(estado.contratacoes.length), unit: '' },
-        { label: 'Pedidos à CGLIC pendentes', value: String(pendentes), unit: '' }
+        { label: 'Contratações formadas', value: String(estado.contratacoes.length), unit: '' }
       ]} />
       <CarteiraSegmentTabs<Etapa> testIdPrefix="demandas-cglic" ariaLabel="Etapas da consolidação" active={etapa} onSelect={ir} segments={[
-        { id: 'acompanhamento', label: 'Acompanhamento' }, { id: 'consolidar', label: 'Consolidar', count: livres.length }, { id: 'contratacoes', label: 'Contratações', count: estado.contratacoes.length },
-        { id: 'pedidos', label: 'Pedidos à CGLIC', count: estado.pedidos.length, dot: pendentes ? 'var(--color-warning-solid)' : undefined }
+        { id: 'consolidar', label: 'Consolidar', count: livres.length }, { id: 'contratacoes', label: 'Contratações', count: estado.contratacoes.length }
       ]} />
 
-      {etapa === 'acompanhamento' && <Acompanhamento estado={estado} />}
       {etapa === 'consolidar' && <Consolidar livres={livres} sugestoes={sugestoesDeContratacao(estado)} onCriar={criar} />}
-      {(etapa === 'contratacoes' || etapa === 'pedidos') && (
+      {etapa === 'contratacoes' && (
         <>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-            {etapa === 'pedidos' && <AppSelect label="Tipo de pedido" value={tipo} onChange={(e) => setTipo(e.target.value)}><option value="">Todos</option>{TIPOS.map((t) => <option key={t} value={t}>{t}</option>)}</AppSelect>}
             <AppSelect label="Situação" value={situacao} onChange={(e) => setSituacao(e.target.value)}>
               <option value="">Todas</option>
-              {(etapa === 'pedidos' ? ['Pendente', 'Aprovado', 'Recusado', 'Cancelado'] : ['A registrar', 'Registrada no PGC', 'Confirmada pela carga']).map((o) => <option key={o} value={o}>{o}</option>)}
+              {['A registrar', 'Registrada no PGC', 'Confirmada pela carga'].map((o) => <option key={o} value={o}>{o}</option>)}
             </AppSelect>
           </div>
-          <CarteiraFilterBar key={etapa} busca={busca} onChangeBusca={setBusca} hasActiveFilters={temFiltro} onResetFilters={limpar} testIdPrefix="demandas-con" searchPlaceholder={etapa === 'pedidos' ? 'Buscar por pedido, item ou unidade...' : 'Buscar por nº ou título...'}
-            counter={etapa === 'pedidos' ? carteiraCounter(listaPed.length, estado.pedidos.length, temFiltro, 'pedido', 'pedidos') : carteiraCounter(listaCon.length, estado.contratacoes.length, temFiltro, 'contratação', 'contratações')} />
+          <CarteiraFilterBar key={etapa} busca={busca} onChangeBusca={setBusca} hasActiveFilters={temFiltro} onResetFilters={limpar} testIdPrefix="demandas-con" searchPlaceholder="Buscar por nº ou título..."
+            counter={carteiraCounter(listaCon.length, estado.contratacoes.length, temFiltro, 'contratação', 'contratações')} />
         </>
       )}
       {etapa === 'contratacoes' && (
@@ -91,41 +71,7 @@ export const ConsolidacaoDemandas: React.FC<VisaoProps> = ({ estado, mudar }) =>
             rowActions={(c) => <ActionButton action="verDetalhes" size="sm" aria-label={`Ver a contratação ${c.titulo}`} onClick={() => setAberta(c.id)} />} />
         </AdminListShell>
       )}
-      {etapa === 'pedidos' && (
-        <AdminListShell isEmpty={!listaPed.length} emptyTitle="Nenhum pedido com esses filtros.">
-          <DataTable<Pedido> className="data-table-container--flush" testId="demandas-pedidos-cglic" data={listaPed} keyExtractor={(p) => p.num} columns={colunasPed} rowOpen={(p) => () => setPedidoAberto(p.num)}
-            rowActions={(p) => <ActionButton action={p.situacao === 'Pendente' ? 'conferir' : 'verDetalhes'} size="sm" aria-label={`Abrir o pedido ${p.num}`} onClick={() => setPedidoAberto(p.num)} />} />
-        </AdminListShell>
-      )}
       {contratacao && <ContratacaoModal estado={estado} mudar={mudar} contratacao={contratacao} itens={doContrato(contratacao)} onClose={() => setAberta(null)} />}
-      {pedido && <DecidirPedido key={pedido.num} estado={estado} mudar={mudar} pedido={pedido} onClose={() => setPedidoAberto(null)} />}
-    </>
-  );
-};
-
-const Acompanhamento: React.FC<Pick<VisaoProps, 'estado'>> = ({ estado }) => {
-  const linhas = ESTRUTURA_SENASP.map((u) => {
-    const ds = estado.demandas.filter((d) => d.dir === u.sigla);
-    const n = (s: string) => ds.filter((d) => situacaoDaDemanda(estado, d) === s).length;
-    return {
-      sigla: u.sigla, pf: Boolean(estado.pontosFocais[u.sigla]), envio: `${new Set(ds.filter((d) => d.situacao !== 'Rascunho').map((d) => d.coord)).size} de ${u.coordenacoes.length}`,
-      rascunho: n('Rascunho'), focal: n('Com o ponto focal'), devolvida: n('Devolvida para ajuste'), aceita: n('Aceita'), dfd: n('Lançada no DFD'), contratacao: n('Em contratação'),
-      direto: new Set(estado.doPgc.filter((x) => x.dir === u.sigla).map((x) => x.dfd)).size
-    };
-  });
-  const semPf = linhas.filter((l) => !l.pf);
-  const numero = (key: 'rascunho' | 'focal' | 'devolvida' | 'aceita' | 'dfd' | 'contratacao', header: string): Column<(typeof linhas)[number]> => ({ key, header, align: 'right', sortValue: (l) => l[key], render: (l) => l[key] });
-  return (
-    <>
-      <AdminListShell>
-        <DataTable className="data-table-container--flush" testId="demandas-acompanhamento" data={linhas} keyExtractor={(l) => l.sigla} columns={[
-          { key: 'dir', header: 'Diretoria', priority: 'primary', render: (l) => <><strong>{siglaDaUnidade(l.sigla)}</strong>{!l.pf && <Detalhe>Sem ponto focal</Detalhe>}</> },
-          { key: 'envio', header: 'Coord. com envio', align: 'right', render: (l) => l.envio },
-          numero('rascunho', 'Rascunho'), numero('focal', 'Com o ponto focal'), numero('devolvida', 'Devolvidas'), numero('aceita', 'Aceitas'), numero('dfd', 'Em DFD'), numero('contratacao', 'Em contratação')
-        ]} />
-      </AdminListShell>
-      {semPf.length > 0 && <NoticeBar tone="warning">{plural(semPf.length, 'unidade sem', 'unidades sem')} ponto focal: as demandas delas ficam em rascunho ({semPf.map((l) => siglaDaUnidade(l.sigla)).join(', ')}).</NoticeBar>}
-      {linhas.some((l) => l.direto) && <NoticeBar tone="info">DFDs lançados direto no PGC, sem demanda de origem: {linhas.filter((l) => l.direto).map((l) => siglaDaUnidade(l.sigla)).join(', ')}.</NoticeBar>}
     </>
   );
 };
@@ -203,25 +149,5 @@ const ContratacaoModal: React.FC<VisaoProps & { contratacao: Contratacao; itens:
         {c.registrada && <p style={texto}>As demandas de origem aparecem como Em contratação para as Coordenações e os pontos focais.</p>}
       </div>
     </Modal>
-  );
-};
-
-const DecidirPedido: React.FC<VisaoProps & { pedido: Pedido; onClose: () => void }> = ({ estado, mudar, pedido: p, onClose }) => {
-  const [resposta, setResposta] = useState('');
-  const [codigo, setCodigo] = useState('');
-  const [erro, setErro] = useState('');
-  if (p.situacao !== 'Pendente') return <PedidoModal pedido={p} onClose={onClose} />;
-  const decidir = (aprovar: boolean) => {
-    const r = decidirPedido(estado, p.num, aprovar, resposta, codigo);
-    if (r.erro) { setErro(r.erro); return; }
-    mudar(r.estado);
-    onClose();
-  };
-  return (
-    <PedidoModal pedido={p} onClose={onClose} rodape={<><AppButton variant="outline" onClick={() => decidir(false)} data-testid="demandas-recusar">Recusar</AppButton><AppButton onClick={() => decidir(true)} data-testid="demandas-aprovar">Aprovar</AppButton></>}>
-      {pedeCodigo(p.tipo) && <AppInput label="Código do catálogo (para aprovar)" inputMode="numeric" value={codigo} onChange={(e) => { setCodigo(e.target.value); setErro(''); }} hint="O código passa para o item da demanda, que fica pronto para o DFD." data-testid="demandas-codigo" />}
-      <AppTextarea label="Resposta à Coordenação (obrigatória para recusar)" hint={p.demanda ? "Se recusar, a demanda volta à Coordenação, para trocar ou retirar o item." : undefined} rows={3} value={resposta} onChange={(e) => { setResposta(e.target.value); setErro(''); }} data-testid="demandas-resposta" />
-      {erro && <NoticeBar tone="danger" testId="demandas-pedido-erro">{erro}</NoticeBar>}
-    </PedidoModal>
   );
 };

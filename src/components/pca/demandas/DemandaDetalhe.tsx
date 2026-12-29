@@ -1,37 +1,93 @@
 import React, { useState } from 'react';
-import { ActionButton, AppButton, AppInput, AppSelect, AppTextarea, DataTable, NoticeBar } from '../../../design-system';
-import { alterarDemanda, cgDaCoordenacao, contratacaoDoItem, dfdDoItem, enviarDemanda, impedimentosDoEnvio, numeroCompleto, podeEditar, removerItem, siglaDaUnidade, situacaoDaDemanda, valorDoItem, type Demanda, type ItemDemanda } from './demandasEstado';
+import { ActionButton, AppButton, AppInput, AppSelect, AppTextarea, DataTable, NoticeBar, useConfirmDialog, useToast } from '../../../design-system';
+import { useAcaoDaColeta } from '../../../hooks/useDemandasColeta';
+import { enviarDemanda, excluirDemanda, removerItem, salvarDemanda, type DemandaDaColeta, type TextoDaDemanda } from '../../../services/demandasColetaService';
+import { AjustarItemModal } from './AjustarItemModal';
+import { podeEditar } from './coleta';
 import { colunasDoItem, valorOuVazio } from './colunasDoItem';
+import { numeroCompleto, ROTULO_DA_SITUACAO, siglaDaUnidade, valorDoItem, type Demanda, type ItemDemanda } from './demandasEstado';
 import { ItemDaDemandaModal } from './ItemDaDemandaModal';
 import { gradeDeCampos, linhaDeBotoes, texto } from './demandasEstilos';
-import { Bloco, Dados, Historico, SituacaoBadge, type VisaoProps } from './demandasUi';
+import { Bloco, Dados, HistoricoDaDemanda, SituacaoBadge } from './demandasUi';
 
-interface Props extends VisaoProps {
-  demanda: Demanda;
+interface Props {
+  demanda: DemandaDaColeta;
+  coletaAberta: boolean;
+  /** Nome do titular; nulo quando a Diretoria ainda não tem. */
+  pontoFocal: string | null;
   editando: boolean;
   onEditar: () => void;
   onVoltar: () => void;
   onVerPedido: (num: string) => void;
 }
 
-/** Demanda aberta: consulta sempre; edição só enquanto ela está com a Coordenação. */
-export const DemandaDetalhe: React.FC<Props> = ({ estado, mudar, demanda: d, editando, onEditar, onVoltar, onVerPedido }) => {
+const textoDe = (d: DemandaDaColeta): TextoDaDemanda => ({ porta: d.porta, politica: d.politica, justificativa: d.justificativa });
+const iguais = (a: TextoDaDemanda, b: TextoDaDemanda) => a.porta === b.porta && a.justificativa === b.justificativa
+  && (['nome', 'beneficiarios', 'objetivos', 'resultados'] as const).every((c) => a.politica[c] === b.politica[c]);
+
+/** Demanda aberta: consulta sempre; edição só enquanto ela está com a Coordenação e no prazo. O texto grava em Salvar; os itens, na hora. */
+export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pontoFocal, editando, onEditar, onVoltar, onVerPedido }) => {
+  const toast = useToast();
+  const confirm = useConfirmDialog();
+  const salvar = useAcaoDaColeta(salvarDemanda);
+  const enviar = useAcaoDaColeta(enviarDemanda);
+  const excluir = useAcaoDaColeta(excluirDemanda);
+  const remover = useAcaoDaColeta(removerItem);
+  const [form, setForm] = useState(() => textoDe(d));
+  const [base, setBase] = useState(() => ({ versao: d.versao, texto: textoDe(d) }));
   const [incluindo, setIncluindo] = useState(false);
-  const [tentouEnviar, setTentouEnviar] = useState(false);
-  const situacao = situacaoDaDemanda(estado, d);
+  const [ajustando, setAjustando] = useState<ItemDemanda | null>(null);
+  const [erro, setErro] = useState('');
+
+  const mudou = !iguais(form, base.texto);
+  // Uma colega gravou: sem nada escrito aqui, a tela passa a mostrar o texto novo; com algo escrito, o banco recusa e avisa.
+  if (d.versao > base.versao && !mudou) {
+    setBase({ versao: d.versao, texto: textoDe(d) });
+    setForm(textoDe(d));
+  }
+  const ocupado = salvar.isPending || enviar.isPending || excluir.isPending || remover.isPending;
   const total = d.itens.reduce((t, i) => t + valorDoItem(i), 0);
-  const falta = impedimentosDoEnvio(estado, d);
-  const muda = (dados: Parameters<typeof alterarDemanda>[2]) => mudar(alterarDemanda(estado, d.num, dados));
-  const politica = (campo: keyof Demanda['politica']) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => muda({ politica: { ...d.politica, [campo]: e.target.value } });
-  const cg = cgDaCoordenacao(d.dir, d.coord);
-  const pf = estado.pontosFocais[d.dir];
-  const dfds = [...new Set(d.itens.map((i) => dfdDoItem(estado, i.id)).filter((x) => x?.registrado).map((x) => x?.numero))];
-  const contratacoes = [...new Set(d.itens.map((i) => contratacaoDoItem(estado, i.id)).filter((x) => x?.registrada).map((x) => x?.numero))];
+  const politica = (campo: keyof Demanda['politica']) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, politica: { ...form.politica, [campo]: e.target.value } });
+
+  const gravarTexto = async () => {
+    if (!mudou) return;
+    const versao = await salvar.mutateAsync({ id: d.id, versao: base.versao, texto: form });
+    setBase({ versao, texto: form });
+  };
+  const tentar = async (acao: () => Promise<void>) => {
+    setErro('');
+    try { await acao(); } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível gravar.'); }
+  };
+  const aoSalvar = () => tentar(async () => { await gravarTexto(); toast.success('Demanda salva.'); });
+  const aoEnviar = () => tentar(async () => {
+    await gravarTexto();
+    await enviar.mutateAsync(d.id);
+    toast.success(`Demanda ${d.num} enviada ao ponto focal.`);
+    onVoltar();
+  });
+  const aoExcluir = async () => {
+    if (!(await confirm({ title: 'Excluir a demanda?', message: `A demanda ${d.num} e os itens dela são apagados para toda a Coordenação. Os pedidos à CGLIC sem resposta são cancelados.`, confirmLabel: 'Excluir', tone: 'danger' }))) return;
+    await tentar(async () => { await excluir.mutateAsync(d.id); toast.success(`Demanda ${d.num} excluída.`); onVoltar(); });
+  };
+  const aoRemover = async (i: ItemDemanda) => {
+    const cancela = i.pedidoSituacao === 'Pendente' ? ` O pedido ${i.pedido} à CGLIC é cancelado.` : '';
+    if (!(await confirm({ title: 'Remover o item?', message: `${i.pdm} sai da demanda.${cancela}`, confirmLabel: 'Remover', tone: 'danger' }))) return;
+    await tentar(() => remover.mutateAsync(i.id));
+  };
+  const sair = async (ir: () => void) => {
+    if (editando && mudou && !(await confirm({ title: 'Sair sem salvar?', message: 'O que você escreveu no enquadramento ou na justificativa ainda não foi salvo.', confirmLabel: 'Sair sem salvar' }))) return;
+    ir();
+  };
 
   const itens = (
     <Bloco titulo="Itens da demanda" subtitulo={d.itens.length ? `Total estimado: ${valorOuVazio(total)}` : undefined} acoes={editando ? <ActionButton action="adicionar" size="sm" label="Adicionar item" onClick={() => setIncluindo(true)} data-testid="demandas-adicionar-item" /> : undefined}>
-      <DataTable<ItemDemanda> testId="demandas-itens" data={d.itens} keyExtractor={(i) => i.id} columns={colunasDoItem(onVerPedido)} emptyMessage="Nenhum item cadastrado."
-        rowActions={editando ? (i) => dfdDoItem(estado, i.id) ? <span style={texto}>Já está em DFD</span> : <ActionButton action="remover" size="sm" aria-label={`Remover ${i.pdm}`} onClick={() => mudar(removerItem(estado, d.num, i.id))} /> : undefined} />
+      <DataTable<ItemDemanda> testId="demandas-itens" data={d.itens} keyExtractor={(i) => i.id} columns={colunasDoItem((num) => void sair(() => onVerPedido(num)))} emptyMessage="Nenhum item cadastrado."
+        rowActions={editando ? (i) => (
+          <div style={{ ...linhaDeBotoes, flexWrap: 'nowrap' }}>
+            <ActionButton action="editar" size="sm" aria-label={`Editar ${i.pdm}`} disabled={ocupado} onClick={() => setAjustando(i)} />
+            <ActionButton action="remover" size="sm" aria-label={`Remover ${i.pdm}`} disabled={ocupado} onClick={() => void aoRemover(i)} />
+          </div>
+        ) : undefined} />
     </Bloco>
   );
 
@@ -39,53 +95,46 @@ export const DemandaDetalhe: React.FC<Props> = ({ estado, mudar, demanda: d, edi
     <>
       <div style={{ ...linhaDeBotoes, justifyContent: 'space-between' }}>
         <div style={linhaDeBotoes}>
-          <ActionButton action="voltar" size="sm" onClick={onVoltar} data-testid="demandas-voltar" />
+          <ActionButton action="voltar" size="sm" onClick={() => void sair(onVoltar)} data-testid="demandas-voltar" />
           <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Demanda {numeroCompleto(d.num)}</h2>
-          <SituacaoBadge situacao={situacao} />
+          <SituacaoBadge situacao={ROTULO_DA_SITUACAO[d.situacao]} />
         </div>
-        {!editando && podeEditar(d) && <ActionButton action="editar" size="sm" label={d.situacao === 'Devolvida' ? 'Ajustar a demanda' : 'Editar'} onClick={onEditar} />}
+        {!editando && podeEditar(d, coletaAberta) && <ActionButton action="editar" size="sm" label={d.situacao === 'Devolvida' ? 'Ajustar a demanda' : 'Editar'} onClick={onEditar} />}
       </div>
       {d.situacao === 'Devolvida' && <NoticeBar tone="warning" testId="demandas-ajuste"><strong>Ajuste pedido:</strong> {d.ajuste}</NoticeBar>}
-      {!podeEditar(d) && <NoticeBar tone="info">A demanda não está com a Coordenação: só consulta.</NoticeBar>}
+      {!podeEditar(d, coletaAberta) && <NoticeBar tone="info">{d.situacao === 'Rascunho' ? 'A coleta está fechada: só consulta.' : 'A demanda não está com a Coordenação: só consulta.'}</NoticeBar>}
 
       {editando ? (
         <>
-          <Bloco titulo="Enquadramento" subtitulo={`${siglaDaUnidade(d.dir)} · ${cg ? `${cg} · ` : ''}${d.coord}`}>
-            <AppSelect label="A necessidade está vinculada a uma política ou programa?" value={d.porta} onChange={(e) => muda({ porta: e.target.value as Demanda['porta'] })}>
+          <Bloco titulo="Enquadramento" subtitulo={`${siglaDaUnidade(d.dir)} · ${d.coord}`}>
+            <AppSelect label="A necessidade está vinculada a uma política ou programa?" value={form.porta} onChange={(e) => setForm({ ...form, porta: e.target.value as Demanda['porta'] })} data-testid="demandas-porta">
               <option value="politica">Sim, por política: descreva a política e inclua os itens dela</option>
               <option value="item">Não, por item: necessidade pontual, um ou poucos itens</option>
             </AppSelect>
-            {d.porta === 'politica' && (
+            {form.porta === 'politica' && (
               <>
                 <div style={gradeDeCampos}>
-                  <AppInput label="Nome da política" value={d.politica.nome} onChange={politica('nome')} />
-                  <AppInput label="Beneficiários" value={d.politica.beneficiarios} onChange={politica('beneficiarios')} placeholder="Quem será atendido?" />
+                  <AppInput label="Nome da política" maxLength={300} value={form.politica.nome} onChange={politica('nome')} />
+                  <AppInput label="Beneficiários" maxLength={500} value={form.politica.beneficiarios} onChange={politica('beneficiarios')} placeholder="Quem será atendido?" />
                 </div>
                 <div style={gradeDeCampos}>
-                  <AppTextarea label="Objetivos" rows={3} maxLength={500} value={d.politica.objetivos} onChange={politica('objetivos')} hint={`${d.politica.objetivos.length}/500`} />
-                  <AppTextarea label="Resultados esperados" rows={3} maxLength={500} value={d.politica.resultados} onChange={politica('resultados')} hint={`${d.politica.resultados.length}/500`} />
+                  <AppTextarea label="Objetivos" rows={3} maxLength={500} value={form.politica.objetivos} onChange={politica('objetivos')} hint={`${form.politica.objetivos.length}/500`} />
+                  <AppTextarea label="Resultados esperados" rows={3} maxLength={500} value={form.politica.resultados} onChange={politica('resultados')} hint={`${form.politica.resultados.length}/500`} />
                 </div>
               </>
             )}
           </Bloco>
           {itens}
           <Bloco titulo="Justificativa da demanda" subtitulo="Uma só, para todos os itens.">
-            <AppTextarea label="Justificativa" rows={5} maxLength={4000} value={d.justificativa} onChange={(e) => muda({ justificativa: e.target.value })} data-testid="demandas-justificativa"
-              hint={`Responda: qual o problema; o interesse público e o benefício; o que acontece se não contratar${d.porta === 'item' ? '; e o alinhamento com o PPA e a Carteira de Políticas Públicas' : ''}. ${d.justificativa.length}/4000`} />
+            <AppTextarea label="Justificativa" rows={5} maxLength={4000} value={form.justificativa} onChange={(e) => setForm({ ...form, justificativa: e.target.value })} data-testid="demandas-justificativa"
+              hint={`Responda: qual o problema; o interesse público e o benefício; o que acontece se não contratar${form.porta === 'item' ? '; e o alinhamento com o PPA e a Carteira de Políticas Públicas' : ''}. ${form.justificativa.length}/4000`} />
           </Bloco>
-          {tentouEnviar && falta.length > 0 && (
-            <NoticeBar tone="danger" testId="demandas-falta">
-              <strong>Antes de enviar:</strong> {falta.join(' ')}
-            </NoticeBar>
-          )}
+          {erro && <NoticeBar tone="danger" testId="demandas-erro">{erro}</NoticeBar>}
           <div style={{ ...linhaDeBotoes, justifyContent: 'flex-end' }}>
-            <span style={{ ...texto, marginRight: 'auto' }}>{pf ? `Vai para o ponto focal da ${siglaDaUnidade(d.dir)}: ${pf.titular}.` : ''}</span>
-            <AppButton variant="outline" onClick={onVoltar}>Deixar em rascunho</AppButton>
-            <AppButton onClick={() => {
-              if (falta.length) { setTentouEnviar(true); return; }
-              mudar(enviarDemanda(estado, d.num));
-              onVoltar();
-            }} data-testid="demandas-enviar">{d.situacao === 'Devolvida' ? 'Reenviar ao ponto focal' : 'Enviar ao ponto focal'}</AppButton>
+            <span style={{ ...texto, marginRight: 'auto' }}>{mudou ? 'Há mudanças ainda não salvas. ' : ''}{pontoFocal ? `Vai para o ponto focal da ${siglaDaUnidade(d.dir)}: ${pontoFocal}.` : ''}</span>
+            {d.situacao === 'Rascunho' && <ActionButton action="excluir" label="Excluir demanda" disabled={ocupado} onClick={() => void aoExcluir()} data-testid="demandas-excluir" />}
+            <ActionButton action="salvar" label={d.situacao === 'Rascunho' ? 'Salvar rascunho' : 'Salvar'} disabled={ocupado || !mudou} onClick={() => void aoSalvar()} data-testid="demandas-salvar" />
+            <AppButton disabled={ocupado} onClick={() => void aoEnviar()} data-testid="demandas-enviar">{d.situacao === 'Devolvida' ? 'Reenviar ao ponto focal' : 'Enviar ao ponto focal'}</AppButton>
           </div>
         </>
       ) : (
@@ -94,16 +143,15 @@ export const DemandaDetalhe: React.FC<Props> = ({ estado, mudar, demanda: d, edi
             <Dados pares={[
               ['Unidade requisitante', `${siglaDaUnidade(d.dir)} · ${d.coord}`],
               ['Cadastro', d.porta === 'politica' ? `Por política: ${d.politica.nome || 'a informar'}` : 'Por item'],
-              ['Justificativa', d.justificativa || 'A informar'],
-              ...(dfds.length ? [['DFD no PGC', dfds.join(', ')] as [string, string]] : []),
-              ...(contratacoes.length ? [['Contratação', contratacoes.join(', ')] as [string, string]] : [])
+              ['Justificativa', d.justificativa || 'A informar']
             ]} />
           </Bloco>
           {itens}
-          <Bloco titulo="Histórico"><Historico eventos={d.historico} /></Bloco>
+          <Bloco titulo="Histórico"><HistoricoDaDemanda id={d.id} /></Bloco>
         </>
       )}
-      {incluindo && <ItemDaDemandaModal estado={estado} mudar={mudar} demanda={d} onClose={() => setIncluindo(false)} />}
+      {incluindo && <ItemDaDemandaModal demandaId={d.id} onClose={() => setIncluindo(false)} />}
+      {ajustando && <AjustarItemModal item={ajustando} onClose={() => setAjustando(null)} />}
     </>
   );
 };

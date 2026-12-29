@@ -20,7 +20,7 @@ export interface MeuVinculo {
   superior: string | null;
 }
 
-async function chamar<T>(funcao: string, args?: Record<string, unknown>): Promise<T> {
+export async function chamar<T>(funcao: string, args?: Record<string, unknown>): Promise<T> {
   if (!isSupabaseConfigured || !supabase) throw new Error('O banco não está configurado neste ambiente.');
   const { data, error } = await supabase.rpc(funcao, args);
   if (error) {

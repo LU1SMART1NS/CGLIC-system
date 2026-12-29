@@ -221,9 +221,13 @@ Decisões de 14/12/2026:
 
   A chave da contratação sem o ano não foi mudada: no PCA publicado, o número da contratação sempre termina no ano do próprio PCA (13 de 13 em 2026 e 80 de 80 em 2027).
 
-### 8.1 Coleta de demandas (em protótipo)
+### 8.1 Coleta de demandas (demandas e pedidos gravados; o resto em protótipo)
 
-Situação em 28/12/2026: o protótipo está no sistema, em Planejamento › Demandas (`/pca/demandas`, `src/components/pca/demandas/`), no padrão visual das outras telas. Uma aba para cada papel: Coordenação, Ponto focal, Consolidação, Finalidades e Pontos focais. Só o coordenador e o gestor de PCA veem o protótipo; o Demandante entra na mesma rota e vê só a que Coordenação está ligado. A aba Pontos focais já grava de verdade (migration 362). Nas outras, os dados são fictícios e ficam só na memória da tela: nada é gravado, e recarregar volta ao começo. A coleta real começa no PCA 2028 (decisão 36); a gravação das demandas ainda não tem migration. As regras estão em funções puras (`demandasEstado.ts`), com testes; na construção, as travas passam para o banco. **O repositório é público:** demandas, valores e justificativas reais não entram no código.
+Situação em 29/12/2026: em Planejamento › Demandas (`/pca/demandas`, `src/components/pca/demandas/`), cada pessoa vê a parte dela. O Demandante vê Minha Coordenação; o ponto focal, com qualquer perfil, vê Minha Diretoria; o coordenador e o gestor de PCA veem Acompanhamento (com o período da coleta), Pedidos à CGLIC e Pontos focais. Tudo isso é gravado no banco (migrations 362 e 363), que confere as regras: as da demanda e dos pedidos estão nas funções SQL, com teste em `supabase/tests/coleta_de_demandas_regression.sql`.
+
+**Finalidades (migration 364).** A tabela que orienta a Coordenação é gravada: finalidades, instituições, itens do catálogo, sugestão (indicado, alternativa, atenção, código em avaliação), observação, palavras de busca e complementos. A CGLIC inclui itens buscando no catálogo do Compras.gov, por palavra ou código, em material ou serviço. A Coordenação só recebe as finalidades confirmadas. No cadastro do item, a busca junta o que a CGLIC orientou com o restante do catálogo; se o catálogo não responder, ficam os códigos da tabela. A carga inicial (37 finalidades, 137 itens) entra toda "a revisar".
+
+Ainda são protótipo, com dados fictícios só na memória da tela, e só a CGLIC vê: DFDs e Contratações. As regras deles estão em funções puras (`demandasEstado.ts`). Quando os DFDs forem gravados, a retirada do item precisa recusar o que já está em DFD (decisão 35). A coleta real começa no PCA 2028 (decisão 36). **O repositório é público:** demandas, valores e justificativas reais não entram no código.
 
 **Fluxo:** a Coordenação cadastra a demanda → envia ao ponto focal da Diretoria → o ponto focal aceita ou devolve, agrupa os itens em DFDs, lança no PGC e registra o nº do DFD → a CGLIC consolida, forma as contratações e registra o nº do PGC → a carga do CSV confirma. O sistema continua sem gravar no PGC.
 
@@ -325,3 +329,13 @@ Tomadas em 28/12/2026 (coleta de demandas):
 36. A coleta real começa no PCA 2028.
 37. Quem é da Coordenação entra com o perfil Demandante, ligado a uma Coordenação só; a Coordenação pode ter várias pessoas (migration 362). O banco fecha a ele tudo o que não é da coleta: `usuario_ativo()` é falso para esse perfil, e o que é da coleta usa `conta_ativa()`.
 38. Só o administrador (coordenador) dá o acesso e liga a pessoa à Coordenação. O ponto focal também é escolhido só por ele, entre pessoas já cadastradas, porque a escolha dá poder sobre as demandas da Diretoria (estendido na construção, a confirmar); o gestor de PCA consulta. Revê a decisão 25 nesse ponto.
+
+Tomadas em 29/12/2026 (gravação das demandas):
+
+39. Todas as pessoas da Coordenação veem e editam as mesmas demandas, com o registro de quem fez cada mudança. O ponto focal vê só as que a Coordenação já enviou, da Diretoria dele. A CGLIC vê todas.
+40. O gestor de PCA (ou o coordenador) define o início e o fim da coleta. Fora do período, a Coordenação consulta, mas não cadastra nem envia. A exceção é a demanda devolvida, que ela corrige e reenvia. Sem período definido, a coleta fica fechada.
+41. Para enviar, todo item precisa do valor estimado; no rascunho ele pode ficar em branco.
+42. A Coordenação pode excluir o rascunho que nunca foi enviado; os pedidos dele sem resposta são cancelados.
+43. A Coordenação só vê a finalidade confirmada pela CGLIC, e nela só o item com código e com instituição. Mudar os itens devolve a finalidade para "a revisar"; mudar nome, observação ou complementos, não.
+44. A planilha recebida serviu só para criar as finalidades iniciais; daí em diante a CGLIC mantém a tabela pela tela.
+45. Aprovar um pedido de área, finalidade ou item na tabela responde à Coordenação, mas não muda a tabela: a CGLIC faz a inclusão na aba Finalidades.

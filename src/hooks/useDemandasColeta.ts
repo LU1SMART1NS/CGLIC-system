@@ -1,0 +1,18 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { lerColeta, lerHistorico, type Coleta, type EventoDaDemanda } from '../services/demandasColetaService';
+
+export const COLETA_QUERY_KEY = ['demandas-coleta'] as const;
+
+export function useColeta(ano: number) {
+  return useQuery<Coleta, Error>({ queryKey: [...COLETA_QUERY_KEY, ano], queryFn: () => lerColeta(ano), staleTime: 30 * 1000 });
+}
+
+export function useHistoricoDaDemanda(id: string) {
+  return useQuery<EventoDaDemanda[], Error>({ queryKey: [...COLETA_QUERY_KEY, 'historico', id], queryFn: () => lerHistorico(id) });
+}
+
+/** Qualquer gravação da coleta. Relê também quando falha: a recusa costuma ser porque outra pessoa mudou antes. */
+export function useAcaoDaColeta<P, R>(acao: (p: P) => Promise<R>) {
+  const queryClient = useQueryClient();
+  return useMutation<R, Error, P>({ mutationFn: acao, onSettled: () => queryClient.invalidateQueries({ queryKey: COLETA_QUERY_KEY }) });
+}

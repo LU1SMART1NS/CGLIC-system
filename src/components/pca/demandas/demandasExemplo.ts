@@ -1,5 +1,4 @@
 import { ESTRUTURA_SENASP } from './estruturaSenasp';
-import { GRUPOS_INICIAIS, INSTITUICOES_INICIAIS } from './finalidadesIniciais';
 import type { Demanda, EstadoDemandas, ItemDemanda, Pedido } from './demandasEstado';
 
 /** Dados fictícios do protótipo: números, quantidades, valores e justificativas inventados. Nada vem do PCA real. */
@@ -125,8 +124,6 @@ export function estadoDeExemplo(): EstadoDemandas {
       DFNSP: { titular: 'Titular de exemplo', email: 'titular@exemplo.gov.br', substituto: '', emailSubstituto: '' },
       DGFNSP: { titular: 'Titular de exemplo', email: 'titular@exemplo.gov.br', substituto: 'Substituto de exemplo', emailSubstituto: 'substituto@exemplo.gov.br' }
     },
-    grupos: GRUPOS_INICIAIS,
-    instituicoes: INSTITUICOES_INICIAIS,
     pcaPublicado: false,
     seq: 1
   };

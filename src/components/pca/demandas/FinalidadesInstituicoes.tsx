@@ -1,189 +1,260 @@
 import React, { useState } from 'react';
-import { ActionButton, AppButton, AppInput, AppSelect, DataTable, NoticeBar, StatusBadge, SummaryBar, type Column } from '../../../design-system';
+import { ActionButton, AppButton, AppInput, AppSelect, DataTable, NoticeBar, StatusBadge, SummaryBar, useConfirmDialog, useToast, type Column } from '../../../design-system';
+import { useAcaoDaTabela, useFinalidades, useMudarItens } from '../../../hooks/useFinalidades';
+import { confirmarFinalidade, excluirFinalidade, excluirInstituicao, incluirInstituicao, levarItens, retirarItem, salvarFinalidade } from '../../../services/finalidadesService';
 import { AdminListShell } from '../../admin/shared/AdminListShell';
+import { CarteiraFilterBar, carteiraCounter } from '../../carteira/CarteiraFilterBar';
 import { CarteiraSegmentTabs } from '../../carteira/CarteiraSegmentTabs';
 import { plural } from '../pcaTriagem';
-import { EM_AVALIACAO, erroDoNomeDoGrupo, levarItens, mudarGrupo, mudarItemDoGrupo, semAcento } from './demandasEstado';
-import { ITENS_DA_TABELA, type GrupoDeFinalidade, type Instituicao, type ItemNaFinalidade, type PapelDoItem } from './finalidadesIniciais';
+import { DetalharItemModal, IncluirNaFinalidadeModal } from './FinalidadesModais';
+import { semAcento } from './demandasEstado';
 import { gradeDeCampos, linhaDeBotoes, texto } from './demandasEstilos';
-import { Bloco, Detalhe, SituacaoBadge, type VisaoProps } from './demandasUi';
+import { Bloco, Detalhe, SituacaoBadge } from './demandasUi';
+import { EM_AVALIACAO, erroDoNome, type Finalidade, type Instituicao, type ItemDaTabela, type ItemNaFinalidade, type PapelDoItem, type TabelaDeFinalidades } from './finalidades';
 
 type Parte = 'agrupar' | 'instituicoes' | 'previa';
 const PAPEIS: PapelDoItem[] = ['Indicado', 'Alternativa', 'Atenção', EM_AVALIACAO];
-const chave = (g: string, i: string) => `${g}|${i}`;
+const chave = (f: string, i: string) => `${f}|${i}`;
+interface Linha extends ItemNaFinalidade { item: ItemDaTabela }
+const linhasDe = (t: TabelaDeFinalidades, f: Finalidade): Linha[] => {
+  const itens = new Map(t.itens.map((i) => [i.id, i]));
+  return f.itens.flatMap((i) => { const item = itens.get(i.id); return item ? [{ ...i, item }] : []; });
+};
+const nomeCurto = (i: ItemDaTabela) => `${i.pdm} ${i.codigo}`.trim();
 
-/** Tabela que orienta a Coordenação: para que serve cada item e quais instituições podem pedi-lo (decisões 32 e 33). */
-export const FinalidadesInstituicoes: React.FC<VisaoProps> = ({ estado, mudar }) => {
+/** Tabela que orienta a Coordenação: para que serve cada item e quais instituições podem pedi-lo (decisões 32 a 34 e 43). */
+export const FinalidadesInstituicoes: React.FC = () => {
+  const consulta = useFinalidades();
   const [parte, setParte] = useState<Parte>('agrupar');
-  const grupos = estado.grupos;
-  const todos = grupos.flatMap((g) => g.itens);
+  const t = consulta.data;
+  if (!t) return <AdminListShell isLoading={consulta.isLoading} isError={consulta.isError} errorTitle="Não foi possível carregar as finalidades" errorMessage={consulta.error?.message} onRetry={() => void consulta.refetch()}>{null}</AdminListShell>;
+  const todos = t.finalidades.flatMap((f) => f.itens);
   const distintos = (l: ItemNaFinalidade[]) => String(new Set(l.map((i) => i.id)).size);
+  const confirmadas = t.finalidades.filter((f) => f.ok).length;
   return (
     <>
       <SummaryBar testId="demandas-finalidades-resumo" items={[
         { label: 'Itens na tabela', value: distintos(todos), unit: '' },
-        { label: 'Finalidades confirmadas', value: `${grupos.filter((g) => g.ok).length} de ${grupos.length}`, unit: '' },
+        { label: 'Finalidades confirmadas', value: `${confirmadas} de ${t.finalidades.length}`, unit: '' },
         { label: 'Itens sem instituição', value: distintos(todos.filter((i) => !i.inst.length)), unit: '' },
         { label: 'Itens com código em avaliação', value: distintos(todos.filter((i) => i.papel === EM_AVALIACAO)), unit: '' }
       ]} />
+      {confirmadas < t.finalidades.length && (
+        <NoticeBar tone={confirmadas ? 'info' : 'warning'} testId="demandas-finalidades-aviso">
+          A Coordenação só vê as finalidades confirmadas. {confirmadas ? `Faltam ${t.finalidades.length - confirmadas}.` : 'Nenhuma foi confirmada ainda: confirme as que valem antes de abrir a coleta.'}
+        </NoticeBar>
+      )}
       <CarteiraSegmentTabs<Parte> testIdPrefix="demandas-finalidades" ariaLabel="Partes da tabela" active={parte} onSelect={setParte} segments={[
-        { id: 'agrupar', label: 'Agrupar itens', count: grupos.length }, { id: 'instituicoes', label: 'Instituições', count: estado.instituicoes.length }, { id: 'previa', label: 'Como a Coordenação vê' }
+        { id: 'agrupar', label: 'Agrupar itens', count: t.finalidades.length }, { id: 'instituicoes', label: 'Instituições', count: t.instituicoes.length }, { id: 'previa', label: 'Como a Coordenação vê' }
       ]} />
-      {parte === 'agrupar' && <Agrupar estado={estado} mudar={mudar} />}
-      {parte === 'instituicoes' && <Instituicoes estado={estado} mudar={mudar} />}
-      {parte === 'previa' && <Previa estado={estado} />}
+      {parte === 'agrupar' && <Agrupar tabela={t} />}
+      {parte === 'instituicoes' && <Instituicoes tabela={t} />}
+      {parte === 'previa' && <Previa tabela={t} />}
     </>
   );
 };
 
-const Agrupar: React.FC<VisaoProps> = ({ estado, mudar }) => {
+const Agrupar: React.FC<{ tabela: TabelaDeFinalidades }> = ({ tabela: t }) => {
+  const toast = useToast();
+  const criar = useAcaoDaTabela(salvarFinalidade);
+  const levar = useAcaoDaTabela(levarItens);
   const [aberto, setAberto] = useState<string | null>(null);
   const [nova, setNova] = useState('');
   const [erroNova, setErroNova] = useState('');
   const [marcados, setMarcados] = useState<string[]>([]);
   const [destino, setDestino] = useState('');
-  const levar = (mover: boolean) => { mudar(levarItens(estado, marcados, destino, mover)); setAberto(destino); setMarcados([]); setDestino(''); };
+  const [busca, setBusca] = useState('');
+  const [situacao, setSituacao] = useState('');
+  const q = semAcento(busca);
+  const lista = t.finalidades.filter((f) => (!situacao || (situacao === 'ok') === f.ok)
+    && (!q || semAcento(`${f.nome} ${f.uso} ${linhasDe(t, f).map((l) => `${nomeCurto(l.item)} ${l.item.palavras}`).join(' ')}`).includes(q)));
+  const temFiltro = Boolean(q || situacao);
+
+  const criarFinalidade = () => {
+    const erro = erroDoNome(t.finalidades, nova);
+    if (erro) { setErroNova(erro); return; }
+    criar.mutate({ id: null, nome: nova.trim(), uso: '' }, { onSuccess: (id) => { setNova(''); setBusca(''); setSituacao(''); setAberto(id); }, onError: (e) => setErroNova(e.message) });
+  };
+  const mandar = (mover: boolean) => levar.mutate(
+    { itens: marcados.map((m) => { const [finalidade, item] = m.split('|'); return { finalidade, item }; }), destino, mover },
+    { onSuccess: () => { toast.success(mover ? 'Itens movidos.' : 'Itens incluídos também na outra finalidade.'); setBusca(''); setSituacao(''); setAberto(destino); setMarcados([]); setDestino(''); }, onError: (e) => toast.error(e.message) }
+  );
   return (
     <>
-      <p style={texto}>Abra uma finalidade, marque as instituições de cada item e confirme. Para mudar itens de lugar, marque-os e escolha o destino. Um mesmo código pode servir a mais de uma finalidade.</p>
+      <p style={texto}>Abra uma finalidade, marque as instituições de cada item e confirme. Mudar os itens de uma finalidade confirmada a tira da vista da Coordenação até você confirmar de novo.</p>
       <div style={{ ...linhaDeBotoes, alignItems: 'end' }}>
-        <AppInput label="Nova finalidade" value={nova} error={erroNova} placeholder="Ex.: Policiamento ambiental" onChange={(e) => { setNova(e.target.value); setErroNova(''); }} data-testid="demandas-nova-finalidade" />
-        <ActionButton action="adicionar" label="Criar finalidade" onClick={() => {
-          const erro = erroDoNomeDoGrupo(estado, nova);
-          if (erro) { setErroNova(erro); return; }
-          const id = `g${estado.seq}`;
-          mudar({ ...estado, seq: estado.seq + 1, grupos: [{ id, nome: nova.trim(), uso: '', ok: false, itens: [] }, ...estado.grupos] });
-          setNova(''); setAberto(id);
-        }} />
+        <AppInput label="Nova finalidade" value={nova} error={erroNova} maxLength={200} placeholder="Ex.: Policiamento de fronteira" onChange={(e) => { setNova(e.target.value); setErroNova(''); }} data-testid="demandas-nova-finalidade" />
+        <ActionButton action="adicionar" label="Criar finalidade" disabled={criar.isPending} onClick={criarFinalidade} data-testid="demandas-criar-finalidade" />
+        <AppSelect label="Situação" value={situacao} onChange={(e) => setSituacao(e.target.value)}><option value="">Todas</option><option value="ok">Confirmadas</option><option value="revisar">A revisar</option></AppSelect>
       </div>
+      <CarteiraFilterBar busca={busca} onChangeBusca={setBusca} hasActiveFilters={temFiltro} onResetFilters={() => { setBusca(''); setSituacao(''); }} testIdPrefix="demandas-fin" searchPlaceholder="Buscar por finalidade, item ou código..."
+        counter={carteiraCounter(lista.length, t.finalidades.length, temFiltro, 'finalidade', 'finalidades')} />
       {marcados.length > 0 && (
         <div style={{ ...linhaDeBotoes, alignItems: 'end' }} data-testid="demandas-marcados">
           <AppSelect label={`${plural(marcados.length, 'item marcado', 'itens marcados')}: levar para`} value={destino} onChange={(e) => setDestino(e.target.value)}>
             <option value="">Escolha a finalidade</option>
-            {estado.grupos.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
+            {t.finalidades.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
           </AppSelect>
-          <AppButton disabled={!destino} onClick={() => levar(true)}>Mover</AppButton>
-          <AppButton variant="outline" disabled={!destino} onClick={() => levar(false)}>Incluir também</AppButton>
+          <AppButton disabled={!destino || levar.isPending} onClick={() => mandar(true)}>Mover</AppButton>
+          <AppButton variant="outline" disabled={!destino || levar.isPending} onClick={() => mandar(false)}>Incluir também</AppButton>
           <ActionButton action="limpar" label="Desmarcar" onClick={() => setMarcados([])} />
         </div>
       )}
-      {estado.grupos.map((g) => (
-        <Finalidade key={g.id} estado={estado} mudar={mudar} grupo={g} aberto={aberto === g.id} onAbrir={() => setAberto(aberto === g.id ? null : g.id)} marcados={marcados} setMarcados={setMarcados} />
+      {!lista.length && <AdminListShell isEmpty emptyTitle="Nenhuma finalidade com esses filtros.">{null}</AdminListShell>}
+      {lista.map((f) => (
+        <BlocoDaFinalidade key={f.id} tabela={t} finalidade={f} aberto={aberto === f.id} onAbrir={() => setAberto(aberto === f.id ? null : f.id)} marcados={marcados} setMarcados={setMarcados} />
       ))}
     </>
   );
 };
 
-const Finalidade: React.FC<VisaoProps & { grupo: GrupoDeFinalidade; aberto: boolean; onAbrir: () => void; marcados: string[]; setMarcados: (m: string[]) => void }> = ({ estado, mudar, grupo: g, aberto, onAbrir, marcados, setMarcados }) => {
-  const erro = erroDoNomeDoGrupo(estado, g.nome, g.id);
-  const emAvaliacao = g.itens.filter((i) => i.papel === EM_AVALIACAO).length;
-  const semInst = g.itens.filter((i) => !i.inst.length).length;
-  const renomear = (dados: Partial<GrupoDeFinalidade>) => mudar({ ...estado, grupos: estado.grupos.map((x) => (x.id === g.id ? { ...x, ...dados } : x)) });
-  const doGrupo = g.itens.map((i) => chave(g.id, i.id));
-  const tudo = doGrupo.length > 0 && doGrupo.every((c) => marcados.includes(c));
-  const alternar = (lista: string[], id: string) => (lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]);
-  const colunas: Column<ItemNaFinalidade>[] = [
-    { key: 'sel', header: 'Marcar', width: '64px', render: (i) => <input type="checkbox" aria-label={`Marcar ${ITENS_DA_TABELA[i.id].pdm} ${ITENS_DA_TABELA[i.id].codigo}`} checked={marcados.includes(chave(g.id, i.id))} onChange={() => setMarcados(alternar(marcados, chave(g.id, i.id)))} /> },
-    { key: 'item', header: 'Item do catálogo', priority: 'primary', render: (i) => <><strong>{ITENS_DA_TABELA[i.id].pdm}</strong> · {ITENS_DA_TABELA[i.id].codigo || 'sem código'}<Detalhe>{ITENS_DA_TABELA[i.id].descricao}</Detalhe></> },
-    ...estado.instituicoes.map((x): Column<ItemNaFinalidade> => ({
-      key: x.id, header: x.sigla, align: 'center', width: '56px',
-      render: (i) => <input type="checkbox" title={x.nome} aria-label={`${ITENS_DA_TABELA[i.id].pdm} ${ITENS_DA_TABELA[i.id].codigo}: ${x.nome}`} checked={i.inst.includes(x.id)} onChange={() => mudar(mudarItemDoGrupo(estado, g.id, i.id, (y) => ({ inst: alternar(y.inst, x.id) })))} />
-    })),
-    { key: 'papel', header: 'Sugestão', width: '190px', render: (i) => (
-      <AppSelect aria-label={`Sugestão para ${ITENS_DA_TABELA[i.id].pdm} ${ITENS_DA_TABELA[i.id].codigo}`} value={i.papel} onChange={(e) => mudar(mudarItemDoGrupo(estado, g.id, i.id, () => ({ papel: e.target.value as PapelDoItem })))}>
-        {PAPEIS.filter((p) => ITENS_DA_TABELA[i.id].codigo || p === EM_AVALIACAO).map((p) => <option key={p} value={p}>{p}</option>)}
-      </AppSelect>
-    ) }
-  ];
+interface BlocoProps { tabela: TabelaDeFinalidades; finalidade: Finalidade; aberto: boolean; onAbrir: () => void; marcados: string[]; setMarcados: (m: string[]) => void }
+
+const BlocoDaFinalidade: React.FC<BlocoProps> = ({ tabela: t, finalidade: f, aberto, onAbrir, marcados, setMarcados }) => {
+  const emAvaliacao = f.itens.filter((i) => i.papel === EM_AVALIACAO).length;
+  const semInst = f.itens.filter((i) => !i.inst.length).length;
   return (
-    <Bloco testId={`demandas-grupo-${g.id}`} titulo={g.nome || 'Sem nome'} subtitulo={[g.uso, plural(g.itens.length, 'item', 'itens'), emAvaliacao ? `${emAvaliacao} com código em avaliação` : '', semInst ? `${semInst} sem instituição` : ''].filter(Boolean).join(' · ')}
-      acoes={<div style={linhaDeBotoes}><StatusBadge size="sm" label={g.ok ? 'Confirmada' : 'A revisar'} variant={g.ok ? 'success' : 'warning'} /><AppButton size="sm" variant="outline" aria-expanded={aberto} aria-label={`${aberto ? 'Recolher' : 'Abrir'} ${g.nome}`} onClick={onAbrir}>{aberto ? 'Recolher itens' : 'Ver itens'}</AppButton></div>}>
-      {aberto && (
-        <>
-          <div style={gradeDeCampos}>
-            <AppInput label="Nome da finalidade" value={g.nome} error={erro} onChange={(e) => renomear({ nome: e.target.value })} />
-            <AppInput label="Para que serve" value={g.uso} onChange={(e) => renomear({ uso: e.target.value })} />
-          </div>
-          {g.itens.length ? (
-            <>
-              <div style={linhaDeBotoes}>
-                <AppButton size="sm" variant="outline" onClick={() => setMarcados(tudo ? marcados.filter((c) => !doGrupo.includes(c)) : [...new Set([...marcados, ...doGrupo])])}>{tudo ? 'Desmarcar todos' : 'Marcar todos'}</AppButton>
-                {estado.instituicoes.map((x) => {
-                  const on = g.itens.every((i) => i.inst.includes(x.id));
-                  return <AppButton key={x.id} size="sm" variant="outline" aria-pressed={on} title={`${x.nome} em todos os itens`} onClick={() => mudar(mudarGrupo(estado, g.id, (y) => ({ itens: y.itens.map((i) => ({ ...i, inst: on ? i.inst.filter((z) => z !== x.id) : [...new Set([...i.inst, x.id])] })) })))}>{x.sigla} {on ? 'em nenhum' : 'em todos'}</AppButton>;
-                })}
-              </div>
-              <DataTable<ItemNaFinalidade> testId={`demandas-itens-${g.id}`} data={g.itens} keyExtractor={(i) => i.id} columns={colunas} />
-              <div style={linhaDeBotoes}>
-                <AppButton variant={g.ok ? 'outline' : 'primary'} disabled={Boolean(erro)} onClick={() => renomear({ ok: !g.ok })} data-testid={`demandas-confirmar-${g.id}`}>{g.ok ? 'Reabrir para ajustes' : 'Confirmar finalidade'}</AppButton>
-                <span style={texto}>{emAvaliacao || semInst ? 'Itens com código em avaliação ou sem instituição não aparecem para a Coordenação.' : ''}</span>
-              </div>
-            </>
-          ) : (
-            <div style={linhaDeBotoes}>
-              <span style={texto}>Nenhum item aqui. Marque itens de outra finalidade e leve para esta, ou exclua-a.</span>
-              <ActionButton action="excluir" size="sm" label="Excluir finalidade" onClick={() => mudar({ ...estado, grupos: estado.grupos.filter((x) => x.id !== g.id) })} />
-            </div>
-          )}
-        </>
-      )}
+    <Bloco testId={`demandas-grupo-${f.id}`} titulo={f.nome} subtitulo={[f.uso, plural(f.itens.length, 'item', 'itens'), emAvaliacao ? `${emAvaliacao} com código em avaliação` : '', semInst ? `${semInst} sem instituição` : ''].filter(Boolean).join(' · ')}
+      acoes={<div style={linhaDeBotoes}><StatusBadge size="sm" label={f.ok ? 'Confirmada' : 'A revisar'} variant={f.ok ? 'success' : 'warning'} /><AppButton size="sm" variant="outline" aria-expanded={aberto} aria-label={`${aberto ? 'Recolher' : 'Abrir'} ${f.nome}`} onClick={onAbrir}>{aberto ? 'Recolher itens' : 'Ver itens'}</AppButton></div>}>
+      {aberto && <ItensDaFinalidade tabela={t} finalidade={f} marcados={marcados} setMarcados={setMarcados} semOrientar={Boolean(emAvaliacao || semInst)} />}
     </Bloco>
   );
 };
 
-const Instituicoes: React.FC<VisaoProps> = ({ estado, mudar }) => {
+const ItensDaFinalidade: React.FC<Pick<BlocoProps, 'tabela' | 'finalidade' | 'marcados' | 'setMarcados'> & { semOrientar: boolean }> = ({ tabela: t, finalidade: f, marcados, setMarcados, semOrientar }) => {
+  const toast = useToast();
+  const confirm = useConfirmDialog();
+  const falhou = (e: Error) => toast.error(e.message);
+  const mudar = useMudarItens(falhou);
+  const salvar = useAcaoDaTabela(salvarFinalidade);
+  const confirmar = useAcaoDaTabela(confirmarFinalidade);
+  const excluir = useAcaoDaTabela(excluirFinalidade);
+  const retirar = useAcaoDaTabela(retirarItem);
+  const [nome, setNome] = useState(f.nome);
+  const [uso, setUso] = useState(f.uso);
+  const [incluindo, setIncluindo] = useState(false);
+  const [detalhe, setDetalhe] = useState<string | null>(null);
+  const linhas = linhasDe(t, f);
+  const mudouTexto = nome.trim() !== f.nome || uso.trim() !== f.uso;
+  const erro = erroDoNome(t.finalidades, nome, f.id);
+  const daqui = f.itens.map((i) => chave(f.id, i.id));
+  const tudo = daqui.length > 0 && daqui.every((c) => marcados.includes(c));
+  const alternar = (c: string) => setMarcados(marcados.includes(c) ? marcados.filter((x) => x !== c) : [...marcados, c]);
+  const naDetalhe = linhas.find((l) => l.id === detalhe);
+
+  const pedirRetirada = async (l: Linha) => {
+    if (!(await confirm({ title: 'Retirar o item?', message: `${nomeCurto(l.item)} sai da finalidade ${f.nome}. As demandas que já o usam não mudam.`, confirmLabel: 'Retirar' }))) return;
+    retirar.mutate({ finalidade: f.id, item: l.id }, { onSuccess: () => setMarcados(marcados.filter((c) => c !== chave(f.id, l.id))), onError: falhou });
+  };
+  const colunas: Column<Linha>[] = [
+    { key: 'sel', header: 'Marcar', width: '64px', render: (l) => <input type="checkbox" aria-label={`Marcar ${nomeCurto(l.item)}`} checked={marcados.includes(chave(f.id, l.id))} onChange={() => alternar(chave(f.id, l.id))} /> },
+    { key: 'item', header: 'Item do catálogo', priority: 'primary', render: (l) => <><strong>{l.item.pdm}</strong> · {l.item.codigo || 'sem código'}<Detalhe>{l.item.descricao}</Detalhe>{l.item.observacao && <Detalhe>Observação: {l.item.observacao}</Detalhe>}</> },
+    ...t.instituicoes.map((x): Column<Linha> => ({
+      key: x.id, header: x.sigla, align: 'center', width: '56px',
+      render: (l) => <input type="checkbox" title={x.nome} aria-label={`${nomeCurto(l.item)}: ${x.nome}`} checked={l.inst.includes(x.id)} onChange={(e) => mudar.mutate({ finalidade: f.id, itens: [l.id], instituicao: x.id, marcar: e.target.checked })} />
+    })),
+    { key: 'papel', header: 'Sugestão', width: '190px', render: (l) => (
+      <AppSelect aria-label={`Sugestão para ${nomeCurto(l.item)}`} value={l.papel} onChange={(e) => mudar.mutate({ finalidade: f.id, itens: [l.id], papel: e.target.value as PapelDoItem })}>
+        {PAPEIS.filter((p) => l.item.codigo || p === EM_AVALIACAO).map((p) => <option key={p} value={p}>{p}</option>)}
+      </AppSelect>
+    ) }
+  ];
+  return (
+    <>
+      <div style={gradeDeCampos}>
+        <AppInput label="Nome da finalidade" value={nome} maxLength={200} error={erro} onChange={(e) => setNome(e.target.value)} />
+        <AppInput label="Para que serve" value={uso} maxLength={300} onChange={(e) => setUso(e.target.value)} />
+      </div>
+      {mudouTexto && <div style={linhaDeBotoes}><ActionButton action="salvar" size="sm" label="Salvar o texto" disabled={Boolean(erro) || salvar.isPending} onClick={() => salvar.mutate({ id: f.id, nome: nome.trim(), uso: uso.trim() }, { onSuccess: () => toast.success('Finalidade salva.'), onError: falhou })} /></div>}
+      <div style={linhaDeBotoes}>
+        <ActionButton action="adicionar" size="sm" label="Incluir item do catálogo" onClick={() => setIncluindo(true)} data-testid="demandas-incluir-na-finalidade" />
+        {linhas.length > 0 && <AppButton size="sm" variant="outline" onClick={() => setMarcados(tudo ? marcados.filter((c) => !daqui.includes(c)) : [...new Set([...marcados, ...daqui])])}>{tudo ? 'Desmarcar todos' : 'Marcar todos'}</AppButton>}
+        {linhas.length > 0 && t.instituicoes.map((x) => {
+          const on = f.itens.every((i) => i.inst.includes(x.id));
+          return <AppButton key={x.id} size="sm" variant="outline" aria-pressed={on} title={`${x.nome} em todos os itens`} onClick={() => mudar.mutate({ finalidade: f.id, itens: f.itens.map((i) => i.id), instituicao: x.id, marcar: !on })}>{x.sigla} {on ? 'em nenhum' : 'em todos'}</AppButton>;
+        })}
+      </div>
+      {linhas.length > 0 ? (
+        <>
+          <DataTable<Linha> testId={`demandas-itens-${f.id}`} data={linhas} keyExtractor={(l) => l.id} columns={colunas} rowActions={(l) => (
+            <div style={linhaDeBotoes}>
+              <ActionButton action="editar" size="sm" aria-label={`Editar a observação de ${nomeCurto(l.item)}`} onClick={() => setDetalhe(l.id)} />
+              <ActionButton action="remover" size="sm" aria-label={`Retirar ${nomeCurto(l.item)}`} disabled={retirar.isPending} onClick={() => void pedirRetirada(l)} />
+            </div>
+          )} />
+          <div style={linhaDeBotoes}>
+            <AppButton variant={f.ok ? 'outline' : 'primary'} disabled={confirmar.isPending || mudar.isPending} data-testid={`demandas-confirmar-${f.id}`}
+              onClick={() => confirmar.mutate({ id: f.id, confirmada: !f.ok }, { onSuccess: () => toast.success(f.ok ? 'Finalidade reaberta.' : 'Finalidade confirmada: a Coordenação já pode usar.'), onError: falhou })}>{f.ok ? 'Reabrir para ajustes' : 'Confirmar finalidade'}</AppButton>
+            <span style={texto}>{semOrientar ? 'Itens com código em avaliação ou sem instituição não aparecem para a Coordenação.' : ''}</span>
+          </div>
+        </>
+      ) : (
+        <div style={linhaDeBotoes}>
+          <span style={texto}>Nenhum item aqui. Inclua do catálogo, traga de outra finalidade ou exclua esta.</span>
+          <ActionButton action="excluir" size="sm" label="Excluir finalidade" disabled={excluir.isPending} onClick={() => excluir.mutate(f.id, { onError: falhou })} />
+        </div>
+      )}
+      {incluindo && <IncluirNaFinalidadeModal finalidade={f} itens={t.itens} onClose={() => setIncluindo(false)} />}
+      {naDetalhe && <DetalharItemModal finalidade={f} item={naDetalhe.item} adaptacoes={naDetalhe.adaptacoes} onClose={() => setDetalhe(null)} />}
+    </>
+  );
+};
+
+const Instituicoes: React.FC<{ tabela: TabelaDeFinalidades }> = ({ tabela: t }) => {
+  const toast = useToast();
+  const incluir = useAcaoDaTabela(incluirInstituicao);
+  const excluir = useAcaoDaTabela(excluirInstituicao);
   const [nome, setNome] = useState('');
   const [sigla, setSigla] = useState('');
   const [erro, setErro] = useState('');
-  const usos = (id: string) => new Set(estado.grupos.flatMap((g) => g.itens.filter((i) => i.inst.includes(id)).map((i) => i.id))).size;
+  const usos = (id: string) => new Set(t.finalidades.flatMap((f) => f.itens.filter((i) => i.inst.includes(id)).map((i) => i.id))).size;
   const acrescentar = () => {
     if (!nome.trim() || !sigla.trim()) { setErro('Escreva o nome e a sigla.'); return; }
-    if (estado.instituicoes.some((x) => semAcento(x.nome) === semAcento(nome) || semAcento(x.sigla) === semAcento(sigla))) { setErro('Já existe uma instituição com esse nome ou sigla.'); return; }
-    mudar({ ...estado, seq: estado.seq + 1, instituicoes: [...estado.instituicoes, { id: `i${estado.seq}`, nome: nome.trim(), sigla: sigla.trim().toUpperCase() }] });
-    setNome(''); setSigla('');
+    if (t.instituicoes.some((x) => semAcento(x.nome) === semAcento(nome) || semAcento(x.sigla) === semAcento(sigla))) { setErro('Já existe uma instituição com esse nome ou sigla.'); return; }
+    incluir.mutate({ nome, sigla }, { onSuccess: () => { setNome(''); setSigla(''); }, onError: (e) => setErro(e.message) });
   };
   return (
     <>
       <p style={texto}>Cada instituição vira uma coluna nas finalidades e uma opção de área para a Coordenação. Diretorias, como a DFNSP, ficam no organograma, não aqui.</p>
       <div style={{ ...linhaDeBotoes, alignItems: 'end' }}>
-        <AppInput label="Nova instituição" value={nome} error={erro} placeholder="Ex.: Guardas Municipais" onChange={(e) => { setNome(e.target.value); setErro(''); }} data-testid="demandas-inst-nome" />
+        <AppInput label="Nova instituição" value={nome} error={erro} maxLength={200} placeholder="Ex.: Guardas Municipais" onChange={(e) => { setNome(e.target.value); setErro(''); }} data-testid="demandas-inst-nome" />
         <AppInput label="Sigla" value={sigla} maxLength={6} placeholder="Ex.: GM" onChange={(e) => { setSigla(e.target.value); setErro(''); }} data-testid="demandas-inst-sigla" />
-        <ActionButton action="adicionar" label="Acrescentar" onClick={acrescentar} />
+        <ActionButton action="adicionar" label="Acrescentar" disabled={incluir.isPending} onClick={acrescentar} />
       </div>
       <AdminListShell>
-        <DataTable<Instituicao> className="data-table-container--flush" testId="demandas-instituicoes" data={estado.instituicoes} keyExtractor={(x) => x.id} columns={[
+        <DataTable<Instituicao> className="data-table-container--flush" testId="demandas-instituicoes" data={t.instituicoes} keyExtractor={(x) => x.id} columns={[
           { key: 'nome', header: 'Instituição', priority: 'primary', render: (x) => <strong>{x.nome}</strong> },
           { key: 'sigla', header: 'Sigla', render: (x) => x.sigla },
           { key: 'itens', header: 'Itens sugeridos', align: 'right', render: (x) => usos(x.id) }
-        ]} rowActions={(x) => (usos(x.id) ? <span style={texto}>Em uso</span> : <ActionButton action="excluir" size="sm" aria-label={`Excluir ${x.nome}`} onClick={() => mudar({ ...estado, instituicoes: estado.instituicoes.filter((y) => y.id !== x.id) })} />)} />
+        ]} rowActions={(x) => (usos(x.id) ? <span style={texto}>Em uso</span> : <ActionButton action="excluir" size="sm" aria-label={`Excluir ${x.nome}`} disabled={excluir.isPending} onClick={() => excluir.mutate(x.id, { onError: (e) => toast.error(e.message) })} />)} />
       </AdminListShell>
     </>
   );
 };
 
-const Previa: React.FC<Pick<VisaoProps, 'estado'>> = ({ estado }) => {
-  const [inst, setInst] = useState('pm');
-  const [soConfirmadas, setSoConfirmadas] = useState(false);
-  const atual = estado.instituicoes.some((x) => x.id === inst) ? inst : estado.instituicoes[0]?.id;
-  const grupos = estado.grupos.filter((g) => !soConfirmadas || g.ok)
-    .map((g) => ({ g, itens: g.itens.filter((i) => i.papel !== EM_AVALIACAO && i.inst.includes(atual)) })).filter((x) => x.itens.length);
+const Previa: React.FC<{ tabela: TabelaDeFinalidades }> = ({ tabela: t }) => {
+  const [inst, setInst] = useState('');
+  const [soConfirmadas, setSoConfirmadas] = useState(true);
+  const atual = t.instituicoes.find((x) => x.id === inst) ?? t.instituicoes[0];
+  const grupos = t.finalidades.filter((f) => !soConfirmadas || f.ok)
+    .map((f) => ({ f, linhas: linhasDe(t, f).filter((l) => l.item.codigo && l.papel !== EM_AVALIACAO && l.inst.includes(atual?.id)) })).filter((x) => x.linhas.length);
   return (
     <>
       <div style={{ ...linhaDeBotoes, alignItems: 'end', gap: '0.75rem' }}>
-        <AppSelect label="Instituição" value={atual} onChange={(e) => setInst(e.target.value)} data-testid="demandas-previa-inst">
-          {estado.instituicoes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+        <AppSelect label="Instituição" value={atual?.id} onChange={(e) => setInst(e.target.value)} data-testid="demandas-previa-inst">
+          {t.instituicoes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
         </AppSelect>
         <label style={{ display: 'inline-flex', gap: '0.4rem', alignItems: 'center', fontSize: '0.85rem', minHeight: '2.4rem' }}>
           <input type="checkbox" checked={soConfirmadas} onChange={(e) => setSoConfirmadas(e.target.checked)} /> Só o que a CGLIC já confirmou
         </label>
       </div>
       {!grupos.length && <NoticeBar tone="info">{soConfirmadas ? 'Nenhuma finalidade confirmada com itens desta instituição.' : 'Nenhum item sugerido para esta instituição.'}</NoticeBar>}
-      {grupos.map(({ g, itens }) => (
-        <Bloco key={g.id} titulo={g.nome} subtitulo={`${plural(itens.length, 'item', 'itens')}${g.ok ? '' : ' · ainda não confirmada'}`}>
-          <DataTable<ItemNaFinalidade> testId={`demandas-previa-${g.id}`} data={itens} keyExtractor={(i) => i.id} columns={[
-            { key: 'item', header: 'Item do catálogo', priority: 'primary', render: (i) => <><strong>{ITENS_DA_TABELA[i.id].pdm}</strong><Detalhe>{ITENS_DA_TABELA[i.id].descricao}</Detalhe></> },
-            { key: 'codigo', header: 'Código', render: (i) => ITENS_DA_TABELA[i.id].codigo },
-            { key: 'papel', header: 'Sugestão', render: (i) => <SituacaoBadge situacao={i.papel} /> }
+      {grupos.map(({ f, linhas }) => (
+        <Bloco key={f.id} titulo={f.nome} subtitulo={`${plural(linhas.length, 'item', 'itens')}${f.ok ? '' : ' · ainda não confirmada'}`}>
+          <DataTable<Linha> testId={`demandas-previa-${f.id}`} data={linhas} keyExtractor={(l) => l.id} columns={[
+            { key: 'item', header: 'Item do catálogo', priority: 'primary', render: (l) => <><strong>{l.item.pdm}</strong><Detalhe>{l.item.descricao}</Detalhe></> },
+            { key: 'codigo', header: 'Código', render: (l) => l.item.codigo },
+            { key: 'papel', header: 'Sugestão', render: (l) => <SituacaoBadge situacao={l.papel} /> }
           ]} />
         </Bloco>
       ))}

@@ -4,6 +4,7 @@ import { AppShell } from './components/layout/AppShell';
 import { SelectionProvider } from './context/SelectionContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { rotaInicialDoPerfil } from './config/navigation';
+import { KNOWN_APP_ROLES } from './types/rbac';
 import { ToastProvider, ConfirmProvider } from './design-system';
 import { supabase, isSupabaseConfigured } from './services/supabaseClient';
 import fnspLogo from './assets/fnsp-logo.png';
@@ -656,7 +657,7 @@ const AppContent: React.FC = () => {
             <Route
               path="/pca/demandas"
               element={
-                <RequireRole allowedRoles={['admin', 'gestor_pca', 'demandante']}>
+                <RequireRole allowedRoles={[...KNOWN_APP_ROLES]}>
                   <DemandasPage />
                 </RequireRole>
               }

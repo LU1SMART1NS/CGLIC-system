@@ -10,8 +10,8 @@ export function colunasDoItem(onVerPedido?: (num: string) => void): Column<ItemD
   return [
     { key: 'item', header: 'Item', priority: 'primary', render: (i) => <><strong>{i.pdm}</strong><Detalhe>{i.descricao}</Detalhe>{i.adaptacoes.length > 0 && <Detalhe>Com: {i.adaptacoes.join(', ')}</Detalhe>}</> },
     { key: 'uso', header: 'Área e finalidade', render: (i) => <>{i.area}<Detalhe>{i.finalidade}</Detalhe></> },
-    { key: 'codigo', header: 'Código', render: (i) => <>{i.codigo || 'Sem código'}{i.pedido && <Detalhe>{onVerPedido ? <AppButton variant="link" size="xs" onClick={() => onVerPedido(i.pedido as string)}>Pedido {i.pedido}</AppButton> : `Pedido ${i.pedido}`}</Detalhe>}{i.aviso && <Detalhe>{i.aviso}</Detalhe>}</> },
+    { key: 'codigo', header: 'Código', render: (i) => <>{i.codigo || 'Sem código'}{i.pedido && <Detalhe>{onVerPedido ? <AppButton variant="link" size="xs" onClick={() => onVerPedido(i.pedido as string)}>Pedido {i.pedido}</AppButton> : `Pedido ${i.pedido}`}{i.pedidoSituacao && ` · ${i.pedidoSituacao}`}</Detalhe>}{i.aviso && <Detalhe>{i.aviso}</Detalhe>}</> },
     { key: 'qtd', header: 'Quantidade', align: 'right', render: (i) => i.quantidade },
-    { key: 'valor', header: 'Valor', align: 'right', nowrap: true, render: (i) => <>{valorOuVazio(valorDoItem(i))}<Detalhe>até {mesBR(i.mes)} · {i.prioridade}</Detalhe></> }
+    { key: 'valor', header: 'Valor', align: 'right', render: (i) => <><span style={{ whiteSpace: 'nowrap' }}>{valorOuVazio(valorDoItem(i))}</span><Detalhe>até {mesBR(i.mes)} · {i.prioridade}</Detalhe>{i.motivoPrioridade && <Detalhe>{i.motivoPrioridade}</Detalhe>}</> }
   ];
 }

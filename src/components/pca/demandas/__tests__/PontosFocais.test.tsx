@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../../design-system/components/Toast';
 import { useAuth } from '../../../../context/AuthContext';
-import type { MeuVinculo, VinculoDaColeta } from '../../../../services/demandasVinculosService';
+import type { VinculoDaColeta } from '../../../../services/demandasVinculosService';
 import { DemandasPage } from '../DemandasPage';
 
 vi.mock('../../../../context/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -21,12 +21,11 @@ const VINCULOS: VinculoDaColeta[] = [
   { userId: 'u2', nome: 'Pessoa da Coordenação', email: 'coord@exemplo.gov.br', unidadeId: 'c1', papel: 'COORDENACAO', ativo: true }
 ];
 
-function html(role: string, dados: { vinculos?: VinculoDaColeta[]; meus?: MeuVinculo[]; unidades?: unknown[] } = {}) {
+function html(role: string, dados: { vinculos?: VinculoDaColeta[]; unidades?: unknown[] } = {}) {
   vi.mocked(useAuth).mockReturnValue({ role } as never);
   const cliente = new QueryClient();
   cliente.setQueryData(['internal-departments'], dados.unidades ?? UNIDADES);
   cliente.setQueryData(['demandas-vinculos'], dados.vinculos ?? VINCULOS);
-  cliente.setQueryData(['demandas-vinculos', 'meus'], dados.meus ?? []);
   return renderToStaticMarkup(
     <QueryClientProvider client={cliente}>
       <MemoryRouter initialEntries={['/pca/demandas?aba=pontos-focais']}><ToastProvider><DemandasPage /></ToastProvider></MemoryRouter>
@@ -43,7 +42,6 @@ describe('Demandas › Pontos focais (gravados no banco)', () => {
     expect(t).toContain('Sem substituto');
     expect(t).toContain('1 de 2');
     expect(t).toContain('Escolher ponto focal: DIR2');
-    expect(t).toContain('demandas-aviso-gravado');
     expect(t).not.toContain('demandas-aviso-prototipo');
   });
 
@@ -57,19 +55,5 @@ describe('Demandas › Pontos focais (gravados no banco)', () => {
   it('avisa quando o ponto focal teve o acesso desativado e quando não há Diretoria cadastrada', () => {
     expect(html('admin', { vinculos: [{ ...VINCULOS[0], ativo: false }] })).toContain('Acesso desativado');
     expect(html('admin', { unidades: [] })).toContain('Nenhuma Diretoria cadastrada');
-  });
-});
-
-describe('Demandas para o Demandante', () => {
-  it('mostra a Coordenação dele, sem as abas nem os exemplos do protótipo', () => {
-    const t = html('demandante', { meus: [{ papel: 'COORDENACAO', sigla: 'CO1', nome: 'Coordenação um', superior: 'Coordenação-Geral um' }] });
-    expect(t).toContain('CO1 · Coordenação um (Coordenação-Geral um)');
-    expect(t).toContain('A coleta ainda não começou');
-    expect(t).not.toContain('demandas-abas');
-    expect(t).not.toContain('Titular de exemplo');
-  });
-
-  it('sem Coordenação, orienta a pedir à CGLIC', () => {
-    expect(html('demandante')).toContain('Seu acesso ainda não tem Coordenação');
   });
 });

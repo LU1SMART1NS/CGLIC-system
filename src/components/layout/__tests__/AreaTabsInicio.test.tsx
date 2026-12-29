@@ -6,6 +6,7 @@ import { AreaTabs } from '../AreaTabs';
 
 const estado: { role: AppRole } = { role: 'admin' };
 vi.mock('../../../hooks/useAtasAMontar', () => ({ useAtasAMontar: () => ({ data: [{}, {}] }) }));
+vi.mock('../../../hooks/useSouPontoFocal', () => ({ useSouPontoFocal: vi.fn(() => false) }));
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => ({ role: estado.role, user: { id: 'u1' } }) }));
 
 const abas = (role: AppRole, rota: string) => {

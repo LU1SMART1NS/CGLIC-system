@@ -21,6 +21,15 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // Catálogo do Compras.gov: só as duas consultas que a tela usa (iguais às do vercel.json)
+      '/api-catalogo': {
+        target: 'https://cnbs.estaleiro.serpro.gov.br',
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => path
+          .replace(/^\/api-catalogo\/palavra/, '/cnbs-api/item/v1/hint')
+          .replace(/^\/api-catalogo\/pdm/, '/cnbs-api/material/v1/materialCaracteristcaValorporPDM')
+      },
       '/api-arp': {
         target: 'https://dadosabertos.compras.gov.br',
         changeOrigin: true,

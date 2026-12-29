@@ -1,28 +1,117 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../../design-system/components/Toast';
+import { useAuth } from '../../../../context/AuthContext';
+import { mapearColeta, type Coleta } from '../../../../services/demandasColetaService';
+import { podeEditar, textoDoPeriodo } from '../coleta';
 import { DemandasPage } from '../DemandasPage';
 
-const html = (aba = '') => renderToStaticMarkup(
-  <MemoryRouter initialEntries={[`/pca/demandas${aba && `?aba=${aba}`}`]}><ToastProvider><DemandasPage /></ToastProvider></MemoryRouter>
-);
+vi.mock('../../../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 
-describe('Planejamento › Demandas', () => {
-  it('abre na Coordenação e avisa que é protótipo, sem gravação', () => {
-    const t = html();
-    expect(t).toContain('nada do que for mudado aqui é gravado');
-    expect(t).toContain('202700106-CGLIC-DGFNSP');
-    expect(html('nao-existe')).toContain('data-testid="demandas-tabela"');
+const C1 = { id: 'c1', sigla: 'CO1', nome: 'Coordenação um' };
+const demanda = (num: string, situacao: string, ajuste: string | null = null) => ({
+  id: `id-${num}`, num, dirId: 'd1', dir: 'DIR1', coordId: 'c1', coord: 'Coordenação um', porta: 'item', politica: { nome: '', beneficiarios: '', objetivos: '', resultados: '' },
+  justificativa: '', situacao, ajuste, versao: 1,
+  itens: [{ id: `i-${num}`, tipo: 'Material', pdm: 'Pistola', area: 'PM', finalidade: 'x', codigo: '', descricao: 'Pistola', quantidade: 2, valorUnitario: 10, mes: '2028-06', prioridade: 'Média', motivoPrioridade: null, adaptacoes: [], aviso: null, pedido: '202700001-PED', pedidoSituacao: 'PENDENTE' }]
+});
+// Como o banco devolve: situações em maiúsculas e nulos
+const BRUTA = {
+  periodo: { abre: '2027-01-10', fecha: '2027-02-20' }, hoje: '2027-02-01', aberta: true, cglic: false, coordenacao: null, pontoFocalDe: null,
+  diretorias: [{ id: 'd1', sigla: 'DIR1', nome: 'Diretoria um', pontoFocal: 'Pessoa Titular', coordenacoes: [C1, { id: 'c2', sigla: 'CO2', nome: 'Coordenação dois' }] }],
+  demandas: [demanda('202700001', 'RASCUNHO'), demanda('202700002', 'ENVIADA'), demanda('202700003', 'DEVOLVIDA', 'Rever')],
+  pedidos: [{ id: 'p1', num: '202700001-PED', tipo: 'Código no catálogo', item: 'Pistola', catalogo: '', dir: 'DIR1', coordId: 'c1', coord: 'Coordenação um', demanda: '202700001', pedido: 'Criar', uso: '', campos: [], situacao: 'PENDENTE', resposta: '' }]
+} as unknown as Coleta;
+const COORD: Partial<Coleta> = { coordenacao: { ...C1, ativa: true, diretoriaId: 'd1' } };
+
+function html(role: string, dados: Partial<Coleta> | null = {}, aba = '') {
+  vi.mocked(useAuth).mockReturnValue({ role } as never);
+  const cliente = new QueryClient();
+  if (dados) cliente.setQueryData(['demandas-coleta', 2028], mapearColeta({ ...BRUTA, ...dados }));
+  return renderToStaticMarkup(
+    <QueryClientProvider client={cliente}>
+      <MemoryRouter initialEntries={[`/pca/demandas${aba && `?aba=${aba}`}`]}><ToastProvider><DemandasPage /></ToastProvider></MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe('Demandas para a Coordenação', () => {
+  it('mostra as demandas dela, o prazo e o cadastro, sem abas nem protótipo', () => {
+    const t = html('demandante', COORD);
+    expect(t).toContain('Coleta aberta até 20/02/2027');
+    expect(t).toContain('202700001-CGLIC-DGFNSP');
+    expect(t).toContain('Devolvida para ajuste');
+    expect(t).toContain('demandas-nova');
+    expect(t).not.toContain('demandas-abas');
+    expect(t).not.toContain('Protótipo');
   });
 
-  it.each([
-    ['ponto-focal', 'data-testid="demandas-recebidas"', '202700112-CGLIC-DGFNSP'],
-    ['consolidacao', 'data-testid="demandas-acompanhamento"', 'Sem ponto focal'],
-    ['finalidades', 'data-testid="demandas-grupo-aph"', 'A revisar']
-  ])('a aba %s mostra a tela do papel', (aba, tabela, conteudo) => {
-    const t = html(aba);
-    expect(t).toContain(tabela);
+  it('fora do prazo só consulta, menos a devolvida', () => {
+    const t = html('demandante', { ...COORD, aberta: false, hoje: '2027-03-01' });
+    expect(t).toContain('A coleta terminou em 20/02/2027');
+    expect(t).not.toContain('demandas-nova');
+    expect(t).not.toContain('Editar a demanda 202700001');
+    expect(t).toContain('Editar a demanda 202700003');
+    expect([podeEditar({ situacao: 'Rascunho' }, true), podeEditar({ situacao: 'Enviada' }, true), podeEditar({ situacao: 'Aceita' }, true)]).toEqual([true, false, false]);
+  });
+
+  it('sem Coordenação, orienta a pedir à CGLIC', () => {
+    expect(html('demandante')).toContain('Seu acesso ainda não tem Coordenação');
+  });
+});
+
+describe('Demandas para o ponto focal', () => {
+  it('com qualquer perfil, vê as enviadas da Diretoria dele e quem ainda não enviou', () => {
+    const t = html('gestor', { pontoFocalDe: 'd1' });
+    expect(t).toContain('demandas-recebidas');
+    expect(t).toContain('202700002-CGLIC-DGFNSP');
+    expect(t).not.toContain('202700001-CGLIC-DGFNSP');
+    expect(t).toContain('Ainda não enviaram: Coordenação dois');
+    expect(t).not.toContain('demandas-abas');
+  });
+
+  it('quem não participa da coleta não vê demanda nenhuma', () => {
+    const t = html('leitor');
+    expect(t).toContain('Esta tela é da coleta de demandas');
+    expect(t).not.toContain('202700002');
+  });
+});
+
+describe('Demandas para a CGLIC', () => {
+  it('abre no Acompanhamento, com o período e os números por Diretoria', () => {
+    const t = html('gestor_pca', { cglic: true }, 'nao-existe');
+    expect(t).toContain('demandas-acompanhamento');
+    expect(t).toContain('Mudar o período');
+    expect(t).toContain('1 de 2');
+    expect(t).not.toContain('demandas-aviso-prototipo');
+  });
+
+  it('responde aos pedidos numa aba própria', () => {
+    expect(html('admin', { cglic: true }, 'pedidos')).toContain('202700001-PED');
+  });
+
+  it.each([['dfds', 'demandas-criar-dfd'], ['contratacoes', 'demandas-cglic']])('a aba %s avisa que é protótipo e funciona sem o banco', (aba, conteudo) => {
+    const t = html('admin', null, aba);
+    expect(t).toContain('demandas-aviso-prototipo');
     expect(t).toContain(conteudo);
   });
+});
+
+it('a aba Finalidades é gravada: avisa que a Coordenação só vê as confirmadas', () => {
+  vi.mocked(useAuth).mockReturnValue({ role: 'gestor_pca' } as never);
+  const cliente = new QueryClient();
+  cliente.setQueryData(['demandas-finalidades'], { instituicoes: [], itens: [], finalidades: [{ id: 'f1', nome: 'Resgate', uso: '', ok: false, itens: [] }] });
+  const t = renderToStaticMarkup(
+    <QueryClientProvider client={cliente}><MemoryRouter initialEntries={['/pca/demandas?aba=finalidades']}><ToastProvider><DemandasPage /></ToastProvider></MemoryRouter></QueryClientProvider>
+  );
+  expect(t).not.toContain('demandas-aviso-prototipo');
+  expect(t).toContain('demandas-grupo-f1');
+  expect(t).toContain('Nenhuma foi confirmada ainda');
+});
+
+it('o período em uma frase', () => {
+  const periodo = { abre: '2027-01-10', fecha: '2027-02-20' };
+  expect(textoDoPeriodo({ periodo: null, aberta: false, hoje: '2027-01-01' })).toContain('ainda não foi definido');
+  expect(textoDoPeriodo({ periodo, aberta: false, hoje: '2027-01-01' })).toBe('A coleta abre em 10/01/2027 e vai até 20/02/2027.');
 });

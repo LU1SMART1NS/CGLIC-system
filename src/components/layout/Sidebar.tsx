@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { navigationConfig, filterNavigationByRole, type NavItem } from '../../config/navigation';
+import { useSouPontoFocal } from '../../hooks/useSouPontoFocal';
 import { useAuth } from '../../context/AuthContext';
 import { useContagemVinculacao } from '../vinculacao/useContagemVinculacao';
 import { useContagensExtras } from '../vinculacao/contagemExtras';
@@ -103,7 +104,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ mode = 'rail' }) => {
   const { pathname, search } = useLocation();
   // roleStatus 'loading' é tratado como role=null (só itens públicos aparecem
   // até a role real resolver) — mesmo princípio fail-closed do backend.
-  const areas = useMemo(() => filterNavigationByRole(navigationConfig, role), [role]);
+  const pontoFocal = useSouPontoFocal();
+  const areas = useMemo(() => filterNavigationByRole(navigationConfig, role, pontoFocal), [role, pontoFocal]);
   const empenhos = useContagemVinculacao();
   const financeiro = useContagemFinanceiro();
   const extras = useContagensExtras();
