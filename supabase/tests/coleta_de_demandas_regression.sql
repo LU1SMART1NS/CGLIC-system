@@ -90,7 +90,7 @@ SELECT pg_temp.confere(public.pedir_area_demanda((pg_temp.v('{demandas,0,id}')):
 SELECT pg_temp.confere(pg_temp.v('{pedidos,0,demanda}') = '' AND jsonb_array_length(pg_temp.ve('{pedidos}')) = 3, 'pedido de área fica sem demanda');
 
 -- 5) O que falta para enviar
-SELECT pg_temp.recusa($q$SELECT public.enviar_demanda((pg_temp.v('{demandas,0,id}'))::UUID)$q$, 'valor estimado de: Pick-up. T363D ainda não tem ponto focal');
+SELECT pg_temp.recusa($q$SELECT public.enviar_demanda((pg_temp.v('{demandas,0,id}'))::UUID)$q$, 'valor estimado de: Pick-up. T363D ainda não tem Requisitante');
 SELECT pg_temp.recusa($q$SELECT public.alterar_item_demanda((pg_temp.v('{demandas,0,itens,0,id}'))::UUID, 3, 100, '2099-07', 'Alta', ' ')$q$, 'prioridade é alta');
 SELECT public.alterar_item_demanda((pg_temp.v('{demandas,0,itens,0,id}'))::UUID, 3, 100, '2099-07', 'Alta', 'Urgente');
 SELECT pg_temp.como('a0');
@@ -113,10 +113,10 @@ SELECT pg_temp.como('c1');
 SELECT public.enviar_demanda(current_setting('t.demanda')::UUID);
 SELECT pg_temp.recusa($q$SELECT public.salvar_demanda(current_setting('t.demanda')::UUID, 'item', '{}', 'x', 2)$q$, 'não está mais com a Coordenação');
 SELECT pg_temp.recusa($q$SELECT public.remover_item_demanda((pg_temp.v('{demandas,0,itens,0,id}'))::UUID)$q$, 'não está mais com a Coordenação');
-SELECT pg_temp.recusa($q$SELECT public.analisar_demanda(current_setting('t.demanda')::UUID, TRUE)$q$, 'Só o ponto focal');
-SELECT pg_temp.como('f2'); SELECT pg_temp.recusa($q$SELECT public.analisar_demanda(current_setting('t.demanda')::UUID, TRUE)$q$, 'Só o ponto focal');
+SELECT pg_temp.recusa($q$SELECT public.analisar_demanda(current_setting('t.demanda')::UUID, TRUE)$q$, 'Só o Requisitante');
+SELECT pg_temp.como('f2'); SELECT pg_temp.recusa($q$SELECT public.analisar_demanda(current_setting('t.demanda')::UUID, TRUE)$q$, 'Só o Requisitante');
 SELECT pg_temp.confere(jsonb_array_length(pg_temp.ve('{demandas}')) = 0, 'ponto focal de outra Diretoria não vê');
-SELECT pg_temp.como('a0'); SELECT pg_temp.recusa($q$SELECT public.analisar_demanda(current_setting('t.demanda')::UUID, TRUE)$q$, 'Só o ponto focal');
+SELECT pg_temp.como('a0'); SELECT pg_temp.recusa($q$SELECT public.analisar_demanda(current_setting('t.demanda')::UUID, TRUE)$q$, 'Só o Requisitante');
 
 -- 3) e 1) Devolvida depois do fim da coleta: a Coordenação corrige e reenvia
 SELECT pg_temp.como('b0'); SELECT public.definir_periodo_da_coleta(2099, pg_temp.hoje(-5), pg_temp.hoje(-1));

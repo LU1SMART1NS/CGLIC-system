@@ -7,7 +7,7 @@ export const SUFIXO_DEMANDA = '-CGLIC-DGFNSP';
 export const ANO_DO_PCA = 2028;
 
 export type SituacaoBase = 'Rascunho' | 'Enviada' | 'Devolvida' | 'Aceita';
-export type SituacaoDemanda = 'Rascunho' | 'Com o ponto focal' | 'Devolvida para ajuste' | 'Aceita' | 'Lançada no DFD' | 'Em contratação';
+export type SituacaoDemanda = 'Rascunho' | 'Com o Requisitante' | 'Devolvida para ajuste' | 'Aceita' | 'Lançada no DFD' | 'Em contratação';
 export type Prioridade = 'Baixa' | 'Média' | 'Alta';
 export type TipoPedido = 'Área' | 'Finalidade' | 'Item na tabela' | 'Código no catálogo' | 'Classificar item';
 export type SituacaoPedido = 'Pendente' | 'Aprovado' | 'Recusado' | 'Cancelado';
@@ -122,7 +122,7 @@ export function contratacaoDoItem(e: EstadoDemandas, id: string): Contratacao | 
   return e.contratacoes.find((c) => c.itens.includes(id));
 }
 
-export const ROTULO_DA_SITUACAO: Record<SituacaoBase, SituacaoDemanda> = { Rascunho: 'Rascunho', Enviada: 'Com o ponto focal', Devolvida: 'Devolvida para ajuste', Aceita: 'Aceita' };
+export const ROTULO_DA_SITUACAO: Record<SituacaoBase, SituacaoDemanda> = { Rascunho: 'Rascunho', Enviada: 'Com o Requisitante', Devolvida: 'Devolvida para ajuste', Aceita: 'Aceita' };
 
 /** Depois de aceita, a situação vem do DFD registrado e da contratação registrada. */
 export function situacaoDaDemanda(e: EstadoDemandas, d: Demanda): SituacaoDemanda {
@@ -140,7 +140,7 @@ export type NovoPedido = Pick<Pedido, 'tipo' | 'item' | 'catalogo' | 'pedido' | 
 
 export const pedeCodigo = (t: TipoPedido) => t === 'Código no catálogo' || t === 'Classificar item';
 
-// DFDs do ponto focal ------------------------------------------------------------------------------------------------
+// DFDs do Requisitante ------------------------------------------------------------------------------------------------
 
 export interface ItemComOrigem { item: ItemDemanda; demanda: Demanda }
 

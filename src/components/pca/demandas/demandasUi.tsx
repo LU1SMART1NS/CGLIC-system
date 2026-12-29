@@ -14,7 +14,7 @@ export interface VisaoProps {
 }
 
 const COR: Record<string, StatusBadgeVariant> = {
-  Rascunho: 'neutral', 'Com o ponto focal': 'info', 'Devolvida para ajuste': 'warning', Aceita: 'success', 'Lançada no DFD': 'purple', 'Em contratação': 'success',
+  Rascunho: 'neutral', 'Com o Requisitante': 'info', 'Devolvida para ajuste': 'warning', Aceita: 'success', 'Lançada no DFD': 'purple', 'Em contratação': 'success',
   'A lançar': 'neutral', Reaberto: 'warning', 'Lançado no PGC': 'purple', 'Confirmado pela carga': 'success', 'Diferente na carga': 'warning',
   'A registrar': 'neutral', 'Registrada no PGC': 'info', 'Confirmada pela carga': 'success',
   Pendente: 'info', Aprovado: 'success', Recusado: 'danger', Cancelado: 'neutral',

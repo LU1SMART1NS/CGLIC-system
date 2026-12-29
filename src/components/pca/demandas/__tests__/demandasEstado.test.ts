@@ -13,7 +13,7 @@ describe('coleta de demandas: situação', () => {
   it('a situação da demanda aceita vem do DFD e da contratação registrados', () => {
     const e = estadoDeExemplo();
     expect(situacao(e, '202700106')).toBe('Rascunho');
-    expect(situacao(e, '202700112')).toBe('Com o ponto focal');
+    expect(situacao(e, '202700112')).toBe('Com o Requisitante');
     expect(situacao(e, '202700105')).toBe('Devolvida para ajuste');
     expect(situacao(e, '202700110')).toBe('Aceita');
     expect(situacao(e, '202700104')).toBe('Lançada no DFD');

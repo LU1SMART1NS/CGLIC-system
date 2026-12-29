@@ -550,7 +550,7 @@ export const SYSTEM_ROLES: RoleDefinition[] = [
     id: 'demandante',
     nome: 'Demandante',
     badgeColor: '#be185d',
-    descricao: 'Pessoa de uma Coordenação da SENASP: cadastra as demandas da própria Coordenação para o PCA. Sem acesso ao resto do sistema.',
+    descricao: 'Ponto focal de uma Coordenação da SENASP que coloca as demandas dela para o PCA. Sem acesso ao resto do sistema.',
     isCustom: false,
     permissoes: {
       contractScope: 'ASSIGNED',

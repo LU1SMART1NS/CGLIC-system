@@ -62,7 +62,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
   const aoEnviar = () => tentar(async () => {
     await gravarTexto();
     await enviar.mutateAsync(d.id);
-    toast.success(`Demanda ${d.num} enviada ao ponto focal.`);
+    toast.success(`Demanda ${d.num} enviada ao Requisitante.`);
     onVoltar();
   });
   const aoExcluir = async () => {
@@ -131,10 +131,10 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
           </Bloco>
           {erro && <NoticeBar tone="danger" testId="demandas-erro">{erro}</NoticeBar>}
           <div style={{ ...linhaDeBotoes, justifyContent: 'flex-end' }}>
-            <span style={{ ...texto, marginRight: 'auto' }}>{mudou ? 'Há mudanças ainda não salvas. ' : ''}{pontoFocal ? `Vai para o ponto focal da ${siglaDaUnidade(d.dir)}: ${pontoFocal}.` : ''}</span>
+            <span style={{ ...texto, marginRight: 'auto' }}>{mudou ? 'Há mudanças ainda não salvas. ' : ''}{pontoFocal ? `Vai para o Requisitante da ${siglaDaUnidade(d.dir)}: ${pontoFocal}.` : ''}</span>
             {d.situacao === 'Rascunho' && <ActionButton action="excluir" label="Excluir demanda" disabled={ocupado} onClick={() => void aoExcluir()} data-testid="demandas-excluir" />}
             <ActionButton action="salvar" label={d.situacao === 'Rascunho' ? 'Salvar rascunho' : 'Salvar'} disabled={ocupado || !mudou} onClick={() => void aoSalvar()} data-testid="demandas-salvar" />
-            <AppButton disabled={ocupado} onClick={() => void aoEnviar()} data-testid="demandas-enviar">{d.situacao === 'Devolvida' ? 'Reenviar ao ponto focal' : 'Enviar ao ponto focal'}</AppButton>
+            <AppButton disabled={ocupado} onClick={() => void aoEnviar()} data-testid="demandas-enviar">{d.situacao === 'Devolvida' ? 'Reenviar ao Requisitante' : 'Enviar ao Requisitante'}</AppButton>
           </div>
         </>
       ) : (

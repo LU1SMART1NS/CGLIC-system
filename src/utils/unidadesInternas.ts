@@ -50,6 +50,14 @@ export function coordenacoesParaEscolher<T extends UnidadeDoOrganograma>(unidade
   return unidades.filter((u) => u.tipo === 'coordenacao' && (u.ativo || u.id === atual));
 }
 
+/** O que falta em Unidades Internas para ligar um Demandante, quando nenhuma unidade é do tipo Coordenação. */
+export function avisoSemCoordenacao(unidades: UnidadeDoOrganograma[]): string {
+  const semTipo = unidades.filter((u) => u.ativo && !u.tipo).map((u) => u.sigla);
+  return `O Demandante é ligado a uma Coordenação, e nenhuma unidade tem esse tipo ainda. ${semTipo.length
+    ? `Sem tipo definido: ${semTipo.join(', ')}. Classifique a unidade ou cadastre a Coordenação`
+    : 'Cadastre a Coordenação'} em Unidades Internas e volte aqui.`;
+}
+
 /** Coordenações da Diretoria, as ligadas direto a ela e as das Coordenações-Gerais dela. */
 export function coordenacoesDaDiretoria<T extends UnidadeDoOrganograma>(unidades: T[], diretoriaId: string): T[] {
   const superiores = new Set([diretoriaId, ...unidades.filter((u) => u.tipo === 'coordenacao_geral' && u.superiorId === diretoriaId).map((u) => u.id)]);

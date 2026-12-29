@@ -20,7 +20,7 @@ export interface Coleta {
   aberta: boolean;
   cglic: boolean;
   coordenacao: (CoordenacaoDaColeta & { ativa: boolean; diretoriaId: string | null }) | null;
-  /** Diretoria de que a pessoa é ponto focal, titular ou substituto. */
+  /** Diretoria de que a pessoa é Requisitante, titular ou substituto. */
   pontoFocalDe: string | null;
   diretorias: DiretoriaDaColeta[];
   demandas: DemandaDaColeta[];

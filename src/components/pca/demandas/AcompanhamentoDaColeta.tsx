@@ -31,7 +31,7 @@ export const AcompanhamentoDaColeta: React.FC<{ coleta: Coleta }> = ({ coleta })
       </Bloco>
       <SummaryBar testId="demandas-acompanhamento-resumo" items={[
         { label: 'Demandas', value: String(coleta.demandas.length), unit: '' },
-        { label: 'Com o ponto focal', value: String(linhas.reduce((t, l) => t + l.focal, 0)), unit: '' },
+        { label: 'Com o Requisitante', value: String(linhas.reduce((t, l) => t + l.focal, 0)), unit: '' },
         { label: 'Aceitas', value: String(linhas.reduce((t, l) => t + l.aceita, 0)), unit: '' },
         { label: 'Pedidos à CGLIC pendentes', value: String(coleta.pedidos.filter((p) => p.situacao === 'Pendente').length), unit: '' }
       ]} />
@@ -41,12 +41,12 @@ export const AcompanhamentoDaColeta: React.FC<{ coleta: Coleta }> = ({ coleta })
         <>
           <AdminListShell isEmpty={!linhas.length} emptyTitle="Nenhuma Diretoria cadastrada" emptyDescription="Em Ajustes › Unidades Internas, cadastre as Diretorias e as Coordenações.">
             <DataTable<Linha> className="data-table-container--flush" testId="demandas-acompanhamento" data={linhas} keyExtractor={(l) => l.id} columns={[
-              { key: 'dir', header: 'Diretoria', priority: 'primary', sortValue: (l) => l.sigla, render: (l) => <><strong>{siglaDaUnidade(l.sigla)}</strong><Detalhe>{l.pontoFocal ? `Ponto focal: ${l.pontoFocal}` : 'Sem ponto focal'}</Detalhe></> },
+              { key: 'dir', header: 'Diretoria', priority: 'primary', sortValue: (l) => l.sigla, render: (l) => <><strong>{siglaDaUnidade(l.sigla)}</strong><Detalhe>{l.pontoFocal ? `Requisitante: ${l.pontoFocal}` : 'Sem Requisitante'}</Detalhe></> },
               { key: 'envio', header: 'Coord. com envio', align: 'right', render: (l) => l.envio },
-              numero('rascunho', 'Rascunho'), numero('focal', 'Com o ponto focal'), numero('devolvida', 'Devolvidas'), numero('aceita', 'Aceitas')
+              numero('rascunho', 'Rascunho'), numero('focal', 'Com o Requisitante'), numero('devolvida', 'Devolvidas'), numero('aceita', 'Aceitas')
             ]} />
           </AdminListShell>
-          {semPf.length > 0 && <NoticeBar tone="warning">{plural(semPf.length, 'unidade sem', 'unidades sem')} ponto focal: as demandas delas ficam em rascunho ({semPf.map((l) => siglaDaUnidade(l.sigla)).join(', ')}).</NoticeBar>}
+          {semPf.length > 0 && <NoticeBar tone="warning">{plural(semPf.length, 'unidade sem', 'unidades sem')} Requisitante: as demandas delas ficam em rascunho ({semPf.map((l) => siglaDaUnidade(l.sigla)).join(', ')}).</NoticeBar>}
         </>
       )}
       {mudando && <PeriodoModal coleta={coleta} onClose={() => setMudando(false)} />}

@@ -136,7 +136,7 @@ export const PROFILE_DEFINITIONS: ProfileDefinition[] = [
   {
     id: 'demandante',
     label: 'Demandante',
-    description: 'Pessoa de uma Coordenação da SENASP que cadastra as demandas para o PCA. Não acessa o resto do sistema.',
+    description: 'Ponto focal de uma Coordenação da SENASP que coloca as demandas dela para o PCA. Não acessa o resto do sistema.',
     icon: ClipboardList,
     areas: [
       { label: 'Demandas', description: 'As demandas da própria Coordenação' }

@@ -11,7 +11,7 @@ import { Dados, Detalhe, HistoricoDaDemanda, SituacaoBadge } from './demandasUi'
 
 const lista = (nomes: string[]) => [...new Set(nomes)].join(', ');
 
-/** Tela do ponto focal: as demandas já enviadas da Diretoria dele, para aceitar ou devolver. */
+/** Tela do Requisitante: as demandas já enviadas da Diretoria dele, para aceitar ou devolver. */
 export const DemandasRecebidas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   const diretoria = coleta.diretorias.find((d) => d.id === coleta.pontoFocalDe);
   const recebidas = coleta.demandas.filter((d) => d.dirId === coleta.pontoFocalDe && d.situacao !== 'Rascunho');
@@ -19,7 +19,7 @@ export const DemandasRecebidas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   const semEnvio = (diretoria?.coordenacoes ?? []).filter((c) => !recebidas.some((d) => d.coordId === c.id));
   return (
     <>
-      <p style={texto}>Você é ponto focal de <strong>{diretoria && `${siglaDaUnidade(diretoria.sigla)} · ${diretoria.nome}`}</strong>. As demandas aparecem aqui depois que a Coordenação envia.</p>
+      <p style={texto}>Você é Requisitante de <strong>{diretoria && `${siglaDaUnidade(diretoria.sigla)} · ${diretoria.nome}`}</strong>. As demandas aparecem aqui depois que a Coordenação envia.</p>
       <SummaryBar testId="demandas-diretoria-resumo" items={[
         { label: 'Para analisar', value: n('Enviada'), unit: '' },
         { label: 'Devolvidas', value: n('Devolvida'), unit: '' },
@@ -32,7 +32,7 @@ export const DemandasRecebidas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   );
 };
 
-/** Lista com filtros e a demanda em janela, para o ponto focal (analisa) e para a CGLIC (consulta, com a Diretoria). */
+/** Lista com filtros e a demanda em janela, para o Requisitante (analisa) e para a CGLIC (consulta, com a Diretoria). */
 export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: string; vazio: string; analisa?: boolean; comDiretoria?: boolean }> = ({ demandas, testId, vazio, analisa = false, comDiretoria = false }) => {
   const [unidade, setUnidade] = useState('');
   const [situacao, setSituacao] = useState('');
@@ -75,7 +75,7 @@ export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: st
   );
 };
 
-/** O ponto focal aceita ou devolve com o motivo; quem ajusta o pedido é a Coordenação (decisão 16). */
+/** O Requisitante aceita ou devolve com o motivo; quem ajusta o pedido é a Coordenação (decisão 16). */
 const DemandaModal: React.FC<{ demanda: DemandaDaColeta; analisa: boolean; onClose: () => void }> = ({ demanda: d, analisa, onClose }) => {
   const toast = useToast();
   const analisar = useAcaoDaColeta(analisarDemanda);

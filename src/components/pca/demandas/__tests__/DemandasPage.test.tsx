@@ -61,7 +61,7 @@ describe('Demandas para a Coordenação', () => {
   });
 });
 
-describe('Demandas para o ponto focal', () => {
+describe('Demandas para o Requisitante', () => {
   it('com qualquer perfil, vê as enviadas da Diretoria dele e quem ainda não enviou', () => {
     const t = html('gestor', { pontoFocalDe: 'd1' });
     expect(t).toContain('demandas-recebidas');

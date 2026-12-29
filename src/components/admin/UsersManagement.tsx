@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../design-system/components/PageContainer';
 import {
   Users,
@@ -18,7 +19,7 @@ import {
 } from '../../hooks/useUsers';
 import { useVinculosDemandas } from '../../hooks/useDemandasVinculos';
 import { useDepartments } from '../../hooks/useDepartments';
-import { coordenacoesParaEscolher } from '../../utils/unidadesInternas';
+import { avisoSemCoordenacao, coordenacoesParaEscolher } from '../../utils/unidadesInternas';
 import { useRoles } from '../../hooks/useRoles';
 import { AppButton } from '../../design-system/components/AppButton';
 import { ActionButton } from '../../design-system/components/ActionButton';
@@ -26,6 +27,7 @@ import { PageHeader } from '../../design-system/components/PageHeader';
 import { StatusBadge } from '../../design-system/components/StatusBadge';
 import { CarteiraFilterBar, carteiraCounter } from '../carteira/CarteiraFilterBar';
 import { CarteiraFilterButton } from '../carteira/CarteiraFilterButton';
+import { NoticeBar } from '../../design-system/components/NoticeBar';
 import { Modal } from '../../design-system/components/Modal';
 import { useConfirm } from '../../design-system/components/ConfirmDialog';
 import { useToast } from '../../design-system/components/Toast';
@@ -44,6 +46,7 @@ import { COR_DA_SITUACAO } from '../../design-system/coresDaSituacao';
 export const UsersManagement: React.FC = () => {
   const { data: users = [], isLoading, isError, error: erroUsuarios, refetch: recarregarUsuarios } = useUsers();
   const { data: roles = [] } = useRoles();
+  const navigate = useNavigate();
   const inviteUserMutation = useInviteUser();
   const reinviteUserMutation = useReinviteUser();
   const saveUserMutation = useSaveUser();
@@ -64,7 +67,7 @@ export const UsersManagement: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
   // Coordenação de cada Demandante (migration 362).
   const { data: vinculos = [], isLoading: lendoVinculos, isError: vinculosFalharam } = useVinculosDemandas();
-  const { data: unidades = [] } = useDepartments();
+  const { data: unidades = [], isLoading: lendoUnidades, isError: unidadesFalharam } = useDepartments();
   const coordenacaoDe = (userId: string) => vinculos.find((v) => v.userId === userId && v.papel === 'COORDENACAO')?.unidadeId ?? '';
   const ehDemandante = formPerfil === DEMANDANTE_ROLE_ID;
   const coordenacoes = coordenacoesParaEscolher(unidades, editingUser ? coordenacaoDe(editingUser.id) : '');
@@ -447,9 +450,15 @@ export const UsersManagement: React.FC = () => {
               </AppSelect>
               {ehDemandante && (
                 <AppSelect label="Coordenação" value={formCoordenacao} onChange={(e) => setFormCoordenacao(e.target.value)} data-testid="user-coordenacao" required>
-                  <option value="">{coordenacoes.length ? 'Escolha a Coordenação' : 'Nenhuma Coordenação em Unidades Internas'}</option>
+                  <option value="">{lendoUnidades ? 'Carregando…' : coordenacoes.length ? 'Escolha a Coordenação' : 'Nenhuma Coordenação cadastrada'}</option>
                   {coordenacoes.map((u) => <option key={u.id} value={u.id}>{u.sigla} · {u.nomeCompleto}</option>)}
                 </AppSelect>
+              )}
+              {ehDemandante && !lendoUnidades && coordenacoes.length === 0 && (
+                <NoticeBar tone={unidadesFalharam ? 'danger' : 'warning'} testId="user-sem-coordenacao"
+                  action={!unidadesFalharam && <ActionButton action="abrir" size="sm" label="Unidades Internas" onClick={() => navigate('/admin/departamentos')} />}>
+                  {unidadesFalharam ? 'Não foi possível carregar as unidades internas. Recarregue a página.' : avisoSemCoordenacao(unidades)}
+                </NoticeBar>
               )}
 
             </form>

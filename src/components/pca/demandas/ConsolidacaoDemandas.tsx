@@ -146,7 +146,7 @@ const ContratacaoModal: React.FC<VisaoProps & { contratacao: Contratacao; itens:
           { key: 'valor', header: 'Valor total', align: 'right', nowrap: true, render: (g) => formatCurrency(soma(g)) },
           { key: 'origem', header: 'De onde vem', render: (g) => [...new Set(g.map((i) => `${siglaDaUnidade(i.dir)} · ${i.dfd}`))].join(', ') }
         ]} />
-        {c.registrada && <p style={texto}>As demandas de origem aparecem como Em contratação para as Coordenações e os pontos focais.</p>}
+        {c.registrada && <p style={texto}>As demandas de origem aparecem como Em contratação para as Coordenações e os Requisitantes.</p>}
       </div>
     </Modal>
   );

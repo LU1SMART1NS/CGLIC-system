@@ -1,7 +1,7 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { mapPostgresErrorToAppError } from '../adapters/rpcErrorAdapter';
 
-/** Pessoas da coleta de demandas (migration 362): a Coordenação de cada Demandante e o ponto focal de cada Diretoria. */
+/** Pessoas da coleta de demandas (migration 362): a Coordenação de cada Demandante e o Requisitante de cada Diretoria. */
 export type PapelNaColeta = 'COORDENACAO' | 'TITULAR' | 'SUBSTITUTO';
 
 export interface VinculoDaColeta {
