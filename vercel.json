@@ -17,6 +17,14 @@
       "destination": "https://sta.api.gov.br/:path*"
     },
     {
+      "source": "/api-catalogo/palavra",
+      "destination": "https://cnbs.estaleiro.serpro.gov.br/cnbs-api/item/v1/hint"
+    },
+    {
+      "source": "/api-catalogo/pdm",
+      "destination": "https://cnbs.estaleiro.serpro.gov.br/cnbs-api/material/v1/materialCaracteristcaValorporPDM"
+    },
+    {
       "source": "/((?!assets/|favicon|logo|icons).*)",
       "destination": "/index.html"
     }

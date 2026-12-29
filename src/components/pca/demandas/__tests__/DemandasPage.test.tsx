@@ -91,11 +91,23 @@ describe('Demandas para a CGLIC', () => {
     expect(html('admin', { cglic: true }, 'pedidos')).toContain('202700001-PED');
   });
 
-  it.each([['dfds', 'demandas-criar-dfd'], ['contratacoes', 'demandas-cglic'], ['finalidades', 'demandas-grupo-aph']])('a aba %s avisa que é protótipo e funciona sem o banco', (aba, conteudo) => {
+  it.each([['dfds', 'demandas-criar-dfd'], ['contratacoes', 'demandas-cglic']])('a aba %s avisa que é protótipo e funciona sem o banco', (aba, conteudo) => {
     const t = html('admin', null, aba);
     expect(t).toContain('demandas-aviso-prototipo');
     expect(t).toContain(conteudo);
   });
+});
+
+it('a aba Finalidades é gravada: avisa que a Coordenação só vê as confirmadas', () => {
+  vi.mocked(useAuth).mockReturnValue({ role: 'gestor_pca' } as never);
+  const cliente = new QueryClient();
+  cliente.setQueryData(['demandas-finalidades'], { instituicoes: [], itens: [], finalidades: [{ id: 'f1', nome: 'Resgate', uso: '', ok: false, itens: [] }] });
+  const t = renderToStaticMarkup(
+    <QueryClientProvider client={cliente}><MemoryRouter initialEntries={['/pca/demandas?aba=finalidades']}><ToastProvider><DemandasPage /></ToastProvider></MemoryRouter></QueryClientProvider>
+  );
+  expect(t).not.toContain('demandas-aviso-prototipo');
+  expect(t).toContain('demandas-grupo-f1');
+  expect(t).toContain('Nenhuma foi confirmada ainda');
 });
 
 it('o período em uma frase', () => {

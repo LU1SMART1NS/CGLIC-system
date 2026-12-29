@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estadoDeExemplo } from '../demandasExemplo';
-import { CATALOGO_DEMANDAS } from '../catalogoDemandas';
-import { GRUPOS_INICIAIS, INSTITUICOES_INICIAIS, ITENS_DA_TABELA } from '../finalidadesIniciais';
 import {
-  alterarDfd, buscarNoCatalogo, contratacaoDoItem, criarContratacao, criarDfd, impedimentoDaReabertura, itensAConsolidar, itensSemDfd, levarItens, mudarItemDoGrupo, pacoteDoDfd, reabrirDfd,
+  alterarDfd, contratacaoDoItem, criarContratacao, criarDfd, impedimentoDaReabertura, itensAConsolidar, itensSemDfd, pacoteDoDfd, reabrirDfd,
   registrarContratacao, registrarDfd, situacaoDaDemanda, situacaoDoDfd, sugestoesDeContratacao, type EstadoDemandas
 } from '../demandasEstado';
 
@@ -70,37 +68,5 @@ describe('coleta de demandas: DFDs e contratações', () => {
     const s = sugestoesDeContratacao(estadoDeExemplo());
     expect(s.map((x) => x.pdm)).toEqual(['Rádio transceptor', 'Veículo Pick-up', 'Colete à prova de tiro']);
     expect(s[2].motivo).toContain('DFNSP e DSUSP (50 UN)');
-  });
-});
-
-describe('coleta de demandas: finalidades e busca', () => {
-  it('mover tira da origem; incluir também mantém nas duas; qualquer mudança volta a revisar', () => {
-    const e = { ...estadoDeExemplo(), grupos: GRUPOS_INICIAIS.map((g) => ({ ...g, ok: true })) };
-    const [de, para] = [e.grupos[0], e.grupos[6]];
-    const id = de.itens[0].id;
-    const movido = levarItens(e, [`${de.id}|${id}`], para.id, true);
-    expect(movido.grupos[0].itens.some((i) => i.id === id)).toBe(false);
-    expect(movido.grupos[6].itens.some((i) => i.id === id)).toBe(true);
-    expect([movido.grupos[0].ok, movido.grupos[6].ok, movido.grupos[1].ok]).toEqual([false, false, true]);
-    expect(levarItens(e, [`${de.id}|${id}`], para.id, false).grupos[0].itens.some((i) => i.id === id)).toBe(true);
-    expect(mudarItemDoGrupo(e, de.id, id, () => ({ inst: [] })).grupos[0].ok).toBe(false);
-  });
-
-  it('os dados iniciais são coerentes', () => {
-    const insts = new Set(INSTITUICOES_INICIAIS.map((i) => i.id));
-    for (const g of GRUPOS_INICIAIS) for (const i of g.itens) {
-      expect(ITENS_DA_TABELA[i.id]).toBeDefined();
-      expect(i.inst.every((x) => insts.has(x))).toBe(true);
-      expect(Boolean(ITENS_DA_TABELA[i.id].codigo) || i.papel === 'Código em avaliação').toBe(true);
-    }
-    for (const p of CATALOGO_DEMANDAS) for (const a of p.areas) for (const f of a.finalidades) {
-      expect(p.codigos.some(([c]) => c === p.finalidades[f].indicado)).toBe(true);
-    }
-  });
-
-  it('entende a palavra comum', () => {
-    expect(buscarNoCatalogo('Caminhonete').map((p) => p.id)).toEqual(['pick']);
-    expect(buscarNoCatalogo('rádio').map((p) => p.id)).toEqual(['radio', 'radio2']);
-    expect(buscarNoCatalogo('zzz')).toEqual([]);
   });
 });

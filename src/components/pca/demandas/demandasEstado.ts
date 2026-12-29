@@ -1,9 +1,6 @@
-import { CATALOGO_DEMANDAS } from './catalogoDemandas';
-import type { GrupoDeFinalidade, Instituicao, ItemNaFinalidade } from './finalidadesIniciais';
-
 /**
  * Coleta de demandas (docs/pca/plano-do-modulo.md, seção 8.1). As demandas e os pedidos já são gravados e as regras deles
- * estão no banco (migration 363). Aqui ficam os tipos e o que ainda é protótipo: DFDs, contratações e finalidades, em
+ * estão no banco (migration 363). Aqui ficam os tipos e o que ainda é protótipo: DFDs e contratações, em
  * funções puras que recebem o estado e devolvem o novo, só na memória da tela.
  */
 export const SUFIXO_DEMANDA = '-CGLIC-DGFNSP';
@@ -102,8 +99,6 @@ export interface EstadoDemandas {
   doPgc: ItemDoPgc[];
   contratacoes: Contratacao[];
   pontosFocais: Record<string, PontoFocal>;
-  grupos: GrupoDeFinalidade[];
-  instituicoes: Instituicao[];
   pcaPublicado: boolean;
   seq: number;
 }
@@ -306,49 +301,3 @@ export function registrarContratacao(e: EstadoDemandas, id: string): { estado: E
 }
 
 export const situacaoDaContratacao = (c: Contratacao) => (c.confirmada ? 'Confirmada pela carga' : c.registrada ? 'Registrada no PGC' : 'A registrar');
-
-// Finalidades e instituições -----------------------------------------------------------------------------------------
-
-export const EM_AVALIACAO = 'Código em avaliação';
-
-/** Qualquer mudança nos itens devolve a finalidade para "a revisar". */
-export const mudarGrupo = (e: EstadoDemandas, id: string, muda: (g: GrupoDeFinalidade) => Partial<GrupoDeFinalidade>): EstadoDemandas => ({
-  ...e, grupos: troca(e.grupos, (g) => g.id === id, (g) => ({ ...g, ok: false, ...muda(g) }))
-});
-
-export const mudarItemDoGrupo = (e: EstadoDemandas, grupo: string, item: string, muda: (i: ItemNaFinalidade) => Partial<ItemNaFinalidade>) =>
-  mudarGrupo(e, grupo, (g) => ({ itens: troca(g.itens, (i) => i.id === item, (i) => ({ ...i, ...muda(i) })) }));
-
-export function erroDoNomeDoGrupo(e: EstadoDemandas, nome: string, id = ''): string {
-  if (!nome.trim()) return 'Escreva o nome da finalidade.';
-  return e.grupos.some((g) => g.id !== id && semAcento(g.nome) === semAcento(nome)) ? 'Já existe uma finalidade com esse nome.' : '';
-}
-
-/** Leva itens (chave "grupo|item") para outra finalidade: movendo, ou incluindo também (um código pode servir a duas). */
-export function levarItens(e: EstadoDemandas, chaves: string[], destino: string, mover: boolean): EstadoDemandas {
-  const pega = new Map<string, ItemNaFinalidade>();
-  for (const g of e.grupos) for (const i of g.itens) if (chaves.includes(`${g.id}|${i.id}`) && !pega.has(i.id)) pega.set(i.id, i);
-  return {
-    ...e,
-    grupos: e.grupos.map((g) => {
-      if (g.id === destino) {
-        const novos = [...pega.values()].filter((i) => !g.itens.some((x) => x.id === i.id));
-        return novos.length ? { ...g, ok: false, itens: [...g.itens, ...novos] } : g;
-      }
-      const resto = mover ? g.itens.filter((i) => !chaves.includes(`${g.id}|${i.id}`)) : g.itens;
-      return resto.length === g.itens.length ? g : { ...g, ok: false, itens: resto };
-    })
-  };
-}
-
-// Busca do item ------------------------------------------------------------------------------------------------------
-
-const ORDEM_TIPO = { orient: 0, semOrient: 1, semCodigo: 2 } as const;
-
-/** Busca por palavra comum: "caminhonete" acha Veículo Pick-up. */
-export function buscarNoCatalogo(texto: string) {
-  const q = semAcento(texto);
-  if (q.length < 2) return [];
-  return CATALOGO_DEMANDAS.filter((p) => [...p.chaves, semAcento(p.nome)].some((k) => k.includes(q) || (k.length > 2 && q.includes(k))))
-    .sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo]);
-}

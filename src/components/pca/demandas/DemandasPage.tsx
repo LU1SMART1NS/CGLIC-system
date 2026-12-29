@@ -21,16 +21,16 @@ import { PontosFocais } from './PontosFocais';
 type Aba = 'coordenacao' | 'recebidas' | 'acompanhamento' | 'pedidos' | 'pontos-focais' | 'dfds' | 'contratacoes' | 'finalidades';
 const ROTULO: Record<Aba, string> = {
   coordenacao: 'Minha Coordenação', recebidas: 'Minha Diretoria', acompanhamento: 'Acompanhamento', pedidos: 'Pedidos à CGLIC', 'pontos-focais': 'Pontos focais',
-  dfds: 'DFDs (protótipo)', contratacoes: 'Contratações (protótipo)', finalidades: 'Finalidades (protótipo)'
+  dfds: 'DFDs (protótipo)', contratacoes: 'Contratações (protótipo)', finalidades: 'Finalidades'
 };
-const DA_CGLIC: Aba[] = ['acompanhamento', 'pedidos', 'pontos-focais', 'dfds', 'contratacoes', 'finalidades'];
-const PROTOTIPO: Aba[] = ['dfds', 'contratacoes', 'finalidades'];
+const DA_CGLIC: Aba[] = ['acompanhamento', 'pedidos', 'finalidades', 'pontos-focais', 'dfds', 'contratacoes'];
+const PROTOTIPO: Aba[] = ['dfds', 'contratacoes'];
 
 /**
  * Planejamento › Demandas: coleta de demandas do próximo PCA (docs/pca/plano-do-modulo.md, seção 8.1). Cada pessoa vê a parte
  * dela: a Coordenação, a do Demandante; o ponto focal, a da Diretoria dele, com qualquer perfil; o coordenador e o gestor de
- * PCA, tudo. As demandas e os pedidos são gravados (migration 363). DFDs, contratações e finalidades ainda são protótipo, com
- * dados fictícios só na memória da tela, e por isso só a CGLIC vê.
+ * PCA, tudo. As demandas, os pedidos (migration 363) e a tabela de finalidades (364) são gravados. DFDs e contratações ainda são
+ * protótipo, com dados fictícios só na memória da tela, e por isso só a CGLIC vê.
  */
 export const DemandasPage: React.FC = () => {
   const { role } = useAuth();
@@ -86,7 +86,7 @@ export const DemandasPage: React.FC = () => {
           {aba === 'pontos-focais' && <PontosFocais />}
           {aba === 'dfds' && <DemandasDaDiretoria {...visao} />}
           {aba === 'contratacoes' && <ConsolidacaoDemandas {...visao} />}
-          {aba === 'finalidades' && <FinalidadesInstituicoes {...visao} />}
+          {aba === 'finalidades' && <FinalidadesInstituicoes />}
         </div>
       )}
     </PageContainer>

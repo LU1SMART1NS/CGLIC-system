@@ -60,6 +60,7 @@ const DecidirPedido: React.FC<{ pedido: PedidoDaColeta; onClose: () => void }> =
   return (
     <PedidoModal pedido={p} onClose={onClose} rodape={<><AppButton variant="outline" disabled={gravar.isPending} onClick={() => decidir(false)} data-testid="demandas-recusar">Recusar</AppButton><AppButton disabled={gravar.isPending} onClick={() => decidir(true)} data-testid="demandas-aprovar">Aprovar</AppButton></>}>
       {pedeCodigo(p.tipo) && <AppInput label="Código do catálogo (para aprovar)" inputMode="numeric" maxLength={6} value={codigo} onChange={(e) => { setCodigo(e.target.value); setErro(''); }} hint="O código passa para o item da demanda, que fica pronto para o DFD." data-testid="demandas-codigo" />}
+      {['Área', 'Finalidade', 'Item na tabela'].includes(p.tipo) && <NoticeBar tone="info">Aprovar responde à Coordenação, mas não muda a tabela. Depois de aprovar, faça a inclusão na aba Finalidades.</NoticeBar>}
       <AppTextarea label="Resposta à Coordenação (obrigatória para recusar)" hint={p.demanda ? 'Se recusar, a demanda volta à Coordenação, para trocar ou retirar o item.' : undefined} rows={3} maxLength={2000} value={resposta} onChange={(e) => { setResposta(e.target.value); setErro(''); }} data-testid="demandas-resposta" />
       {erro && <NoticeBar tone="danger" testId="demandas-pedido-erro">{erro}</NoticeBar>}
     </PedidoModal>
