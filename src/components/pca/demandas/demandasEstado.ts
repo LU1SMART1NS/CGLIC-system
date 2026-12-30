@@ -132,6 +132,9 @@ export const pedeCodigo = (t: TipoPedido) => t === 'Código no catálogo' || t =
 /** PDM escrito no pedido ("Material · PDM 862"), para começar pelos outros códigos do mesmo item. */
 export const pdmDoPedido = (catalogo: string) => { const m = /PDM (\d+)/.exec(catalogo); return m ? Number(m[1]) : null; };
 
+/** A finalidade fora da tabela é gravada como "Outra: ..."; aqui, só o que a unidade escreveu. */
+export const finalidadeEscrita = (finalidade: string) => finalidade.replace(/^Outra:\s*/, '');
+
 // DFDs do Requisitante ------------------------------------------------------------------------------------------------
 
 export interface ItemComOrigem { item: ItemDemanda; demanda: Pick<Demanda, 'num' | 'coord' | 'justificativa'> }

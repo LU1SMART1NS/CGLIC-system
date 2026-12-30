@@ -52,7 +52,7 @@ export const HistoricoDaDemanda: React.FC<{ id: string }> = ({ id }) => {
 };
 
 /** Conteúdo do pedido à CGLIC, igual para quem pediu e para quem decide; a decisão entra em `children` e no rodapé. */
-export const PedidoModal: React.FC<{ pedido: Pedido; onClose: () => void; rodape?: React.ReactNode; children?: React.ReactNode }> = ({ pedido: p, onClose, rodape, children }) => (
+export const PedidoModal: React.FC<{ pedido: Pedido; onClose: () => void; finalidade?: string; rodape?: React.ReactNode; children?: React.ReactNode }> = ({ pedido: p, onClose, finalidade, rodape, children }) => (
   <Modal isOpen onClose={onClose} size="lg" title={`Pedido ${p.num}`} subtitle={`${p.tipo} · ${p.item}`} testId="demandas-pedido-janela" footer={rodape ?? <ActionButton action="fechar" onClick={onClose} />}>
     <div style={pilha}>
       <div><SituacaoBadge situacao={p.situacao} /></div>
@@ -61,7 +61,7 @@ export const PedidoModal: React.FC<{ pedido: Pedido; onClose: () => void; rodape
         ['Demanda de origem', p.demanda ? numeroCompleto(p.demanda) : 'Sem demanda'],
         ['Item no catálogo', p.catalogo],
         ['O que pede', p.pedido],
-        ['Para que usaria', p.uso],
+        [p.tipo === 'Área' ? 'Justificativa' : 'Finalidade', finalidade || p.uso || '—'],
         ...p.campos
       ]} />
       {p.situacao === 'Pendente' && !children && <p style={texto}>A CGLIC ainda não respondeu.</p>}

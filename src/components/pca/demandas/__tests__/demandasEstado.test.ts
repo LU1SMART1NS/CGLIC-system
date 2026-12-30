@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estadoDeExemplo } from '../demandasExemplo';
 import {
-  contratacaoDoItem, criarContratacao, itensAConsolidar, itensSemDfd, justificativaPadrao, pacoteDoDfd, registrarContratacao, situacaoDaDemanda, situacaoDoDfd,
+  contratacaoDoItem, criarContratacao, finalidadeEscrita, itensAConsolidar, itensSemDfd, justificativaPadrao, pacoteDoDfd, registrarContratacao, situacaoDaDemanda, situacaoDoDfd,
   sugestoesDeContratacao, type ItemDemanda
 } from '../demandasEstado';
 
@@ -56,4 +56,8 @@ describe('contratações (protótipo)', () => {
     expect(s.map((x) => x.pdm)).toEqual(['Rádio transceptor', 'Veículo Pick-up', 'Colete à prova de tiro']);
     expect(s[2].motivo).toContain('DFNSP e DSUSP (50 UN)');
   });
+});
+
+it('mostra a finalidade como a unidade escreveu, sem o "Outra:"', () => {
+  expect([finalidadeEscrita('Outra: Atividades Desportivas'), finalidadeEscrita('Patrulhamento')]).toEqual(['Atividades Desportivas', 'Patrulhamento']);
 });

@@ -6,7 +6,7 @@ import { linhaDeBotoes, texto } from './demandasEstilos';
 import { Detalhe } from './demandasUi';
 import { codigosParaEscolher, type CodigoParaEscolher } from './finalidades';
 
-export type ItemDoCatalogo = Pick<ItemDemanda, 'tipo' | 'pdm' | 'codigo' | 'descricao'>;
+export type ItemDoCatalogo = Pick<ItemDemanda, 'tipo' | 'pdm' | 'codigo' | 'descricao'> & { codigoPdm: number | null };
 
 /** Busca o item no catálogo do Compras.gov e, no material, o código em uso. O serviço já é o próprio código. */
 export const EscolherNoCatalogo: React.FC<{ inicial: string; catalogo: string; atual: string; onEscolher: (item: ItemDoCatalogo) => void }> = ({ inicial, catalogo, atual, onEscolher }) => {
@@ -33,7 +33,7 @@ export const EscolherNoCatalogo: React.FC<{ inicial: string; catalogo: string; a
               { key: 'codigo', header: 'CATMAT', priority: 'primary', render: (c) => <strong>{c.codigo}</strong> },
               { key: 'descricao', header: 'Descrição', render: (c) => c.descricao }
             ]} rowActions={(c) => (c.codigo === atual ? <span style={texto}>É o do pedido</span>
-              : <AppButton size="sm" variant="outline" aria-label={`Usar o código ${c.codigo}`} onClick={() => onEscolher({ tipo: 'Material', pdm: nome, codigo: c.codigo, descricao: c.descricao })}>Usar</AppButton>)} />
+              : <AppButton size="sm" variant="outline" aria-label={`Usar o código ${c.codigo}`} onClick={() => onEscolher({ tipo: 'Material', pdm: nome, codigo: c.codigo, descricao: c.descricao, codigoPdm: pdm.codigo })}>Usar</AppButton>)} />
             {codigos.data.suspensos > 0 && <p style={texto}>Códigos suspensos no catálogo, que não aparecem: {codigos.data.suspensos}.</p>}
           </>
         )}
@@ -47,7 +47,7 @@ export const EscolherNoCatalogo: React.FC<{ inicial: string; catalogo: string; a
         <div key={`${r.tipo}-${r.codigo}`} style={{ ...linhaDeBotoes, justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: '0.6rem' }}>
           <div style={{ minWidth: 0, flex: '1 1 260px' }}><strong>{r.nome}</strong><Detalhe>{r.tipo === 'Serviço' ? `Serviço ${r.codigo}` : `Material · PDM ${r.codigo}`}</Detalhe></div>
           <AppButton size="sm" variant="outline" aria-label={`Escolher ${r.nome}`} disabled={r.tipo === 'Serviço' && r.codigo === atual}
-            onClick={() => (r.tipo === 'Serviço' ? onEscolher({ tipo: 'Serviço', pdm: r.nome, codigo: r.codigo, descricao: r.nome }) : setPdm({ codigo: Number(r.codigo), nome: r.nome }))}>{r.tipo === 'Serviço' ? 'Usar' : 'Ver os códigos'}</AppButton>
+            onClick={() => (r.tipo === 'Serviço' ? onEscolher({ tipo: 'Serviço', pdm: r.nome, codigo: r.codigo, descricao: r.nome, codigoPdm: null }) : setPdm({ codigo: Number(r.codigo), nome: r.nome }))}>{r.tipo === 'Serviço' ? 'Usar' : 'Ver os códigos'}</AppButton>
         </div>
       ))}
       {achados.buscando && <p style={texto}>Procurando no catálogo do Compras.gov…</p>}
