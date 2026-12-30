@@ -7,6 +7,7 @@ import { useAuth } from '../../../../context/AuthContext';
 import { mapearColeta, type Coleta } from '../../../../services/demandasColetaService';
 import { podeEditar, textoDoPeriodo } from '../coleta';
 import { DemandasPage } from '../DemandasPage';
+import { pdmDoPedido } from '../demandasEstado';
 
 vi.mock('../../../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 
@@ -142,4 +143,8 @@ it('o período em uma frase', () => {
   const periodo = { abre: '2027-01-10', fecha: '2027-02-20' };
   expect(textoDoPeriodo({ periodo: null, aberta: false, hoje: '2027-01-01' })).toContain('ainda não foi definido');
   expect(textoDoPeriodo({ periodo, aberta: false, hoje: '2027-01-01' })).toBe('A coleta abre em 10/01/2027 e vai até 20/02/2027.');
+});
+
+it('o ajuste do pedido começa pelos códigos do item pedido, quando há PDM', () => {
+  expect([pdmDoPedido('Material · PDM 862'), pdmDoPedido('Serviço 2704'), pdmDoPedido('Não encontrado na tabela nem no catálogo')]).toEqual([862, null, null]);
 });

@@ -129,6 +129,9 @@ export type NovoPedido = Pick<Pedido, 'tipo' | 'item' | 'catalogo' | 'pedido' | 
 
 export const pedeCodigo = (t: TipoPedido) => t === 'Código no catálogo' || t === 'Classificar item';
 
+/** PDM escrito no pedido ("Material · PDM 862"), para começar pelos outros códigos do mesmo item. */
+export const pdmDoPedido = (catalogo: string) => { const m = /PDM (\d+)/.exec(catalogo); return m ? Number(m[1]) : null; };
+
 // DFDs do Requisitante ------------------------------------------------------------------------------------------------
 
 export interface ItemComOrigem { item: ItemDemanda; demanda: Pick<Demanda, 'num' | 'coord' | 'justificativa'> }
