@@ -5,11 +5,12 @@ import { criarDemanda, type Coleta, type DemandaDaColeta, type PedidoDaColeta } 
 import { AdminListShell } from '../../admin/shared/AdminListShell';
 import { CarteiraFilterBar, carteiraCounter } from '../../carteira/CarteiraFilterBar';
 import { CarteiraSegmentTabs } from '../../carteira/CarteiraSegmentTabs';
-import { ANO_DO_PCA, numeroCompleto, semAcento, siglaDaUnidade, SITUACOES_DA_DEMANDA, situacaoDaDemanda, type SituacaoDemanda } from './demandasEstado';
+import { ANO_DO_PCA, numeroCompleto, semAcento, siglaDaUnidade, somaDosItens, SITUACOES_DA_DEMANDA, situacaoDaDemanda, type SituacaoDemanda } from './demandasEstado';
 import { podeEditar } from './coleta';
 import { DemandaDetalhe } from './DemandaDetalhe';
 import { linhaDeBotoes, texto } from './demandasEstilos';
 import { Detalhe, PedidoModal, SituacaoBadge } from './demandasUi';
+import { ValorNaLista } from './TotalDaDemanda';
 
 const PROXIMO_PASSO: Record<SituacaoDemanda, string> = {
   Rascunho: 'Terminar e enviar', 'Com o Requisitante': 'Em análise com o Requisitante', 'Devolvida para ajuste': 'Fazer o ajuste pedido', Aceita: 'O Requisitante vai lançar no DFD',
@@ -49,6 +50,7 @@ export const MinhasDemandas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   const colunasDemandas: Column<DemandaDaColeta>[] = [
     { key: 'num', header: 'Nº da demanda', priority: 'primary', nowrap: true, sortValue: (d) => d.num, render: (d) => <strong>{numeroCompleto(d.num)}</strong> },
     { key: 'itens', header: 'Itens', sortValue: (d) => d.itens.length, render: (d) => <>{d.itens.length || '—'}<Detalhe>{[...new Set(d.itens.map((i) => i.pdm))].join(', ')}</Detalhe></> },
+    { key: 'valor', header: 'Valor total', align: 'right', sortValue: (d) => somaDosItens(d.itens).total, render: (d) => <ValorNaLista itens={d.itens} /> },
     { key: 'situacao', header: 'Situação', sortValue: (d) => situacaoDaDemanda(d), render: (d) => <SituacaoBadge situacao={situacaoDaDemanda(d)} /> },
     { key: 'passo', header: 'Próximo passo', render: (d) => (d.situacao === 'Rascunho' && !coleta.aberta ? 'Não enviada: a coleta está fechada' : PROXIMO_PASSO[situacaoDaDemanda(d)]) }
   ];

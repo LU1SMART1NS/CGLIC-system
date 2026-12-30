@@ -60,7 +60,7 @@ export function mapearColeta(bruta: Coleta): Coleta {
       situacao: SITUACAO[d.situacao],
       ajuste: d.ajuste ?? undefined,
       itens: d.itens.map((i) => ({
-        ...i, aviso: i.aviso ?? undefined, motivoPrioridade: i.motivoPrioridade ?? undefined, pedido: i.pedido ?? undefined,
+        ...i, aviso: i.aviso ?? undefined, motivoPrioridade: i.motivoPrioridade ?? undefined, pedido: i.pedido ?? undefined, pedidoCatalogo: i.pedidoCatalogo ?? undefined, valorComplementos: i.valorComplementos ?? 0,
         dfd: i.dfd ?? undefined, dfdNumero: i.dfdNumero ?? undefined,
         pedidoSituacao: i.pedidoSituacao ? SITUACAO_PEDIDO[i.pedidoSituacao] : undefined
       }))
@@ -84,13 +84,15 @@ export type TextoDaDemanda = Pick<Demanda, 'porta' | 'politica' | 'justificativa
 export const salvarDemanda = (p: { id: string; versao: number; texto: TextoDaDemanda }) =>
   chamar<number>('salvar_demanda', { p_demanda: p.id, p_porta: p.texto.porta, p_politica: p.texto.politica, p_justificativa: p.texto.justificativa, p_versao: p.versao });
 
-export type NovoItem = Omit<ItemDemanda, 'id' | 'pedido' | 'pedidoSituacao'>;
+export type NovoItem = Omit<ItemDemanda, 'id' | 'pedido' | 'pedidoSituacao' | 'pedidoCatalogo'>;
 export const incluirItem = (p: { demanda: string; item: NovoItem; pedido?: NovoPedido }) =>
   chamar<string>('incluir_item_demanda', { p_demanda: p.demanda, p_item: p.item, p_pedido: p.pedido ?? null });
 
-export type AjusteDoItem = Pick<ItemDemanda, 'quantidade' | 'valorUnitario' | 'mes' | 'prioridade' | 'motivoPrioridade'>;
-export const alterarItem = (p: { id: string; dados: AjusteDoItem }) =>
-  chamar<void>('alterar_item_demanda', { p_item: p.id, p_quantidade: p.dados.quantidade, p_valor_unitario: p.dados.valorUnitario, p_mes: p.dados.mes, p_prioridade: p.dados.prioridade, p_motivo: p.dados.motivoPrioridade ?? null });
+/** `antes` é o item como a tela o abriu: se alguém o trocou nesse meio tempo, o banco recusa. O pedido só vale se o item, a área ou a finalidade mudarem (migration 370). */
+export const editarItem = (p: { antes: ItemDemanda; item: NovoItem; pedido?: NovoPedido }) => {
+  const { tipo, pdm, codigo, area, finalidade } = p.antes;
+  return chamar<void>('editar_item_demanda', { p_item_id: p.antes.id, p_item: { ...p.item, antes: { tipo, pdm, codigo, area, finalidade } }, p_pedido: p.pedido ?? null });
+};
 export const removerItem = (id: string) => chamar<void>('remover_item_demanda', { p_item: id });
 /** Devolve o nº do pedido. */
 export const pedirArea = (p: { demanda: string; pedido: NovoPedido }) => chamar<string>('pedir_area_demanda', { p_demanda: p.demanda, p_pedido: p.pedido });
