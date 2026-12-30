@@ -12,6 +12,16 @@ export type Prioridade = 'Baixa' | 'Média' | 'Alta';
 export type TipoPedido = 'Área' | 'Finalidade' | 'Item na tabela' | 'Código no catálogo' | 'Classificar item';
 export type SituacaoPedido = 'Pendente' | 'Aprovado' | 'Recusado' | 'Cancelado';
 
+/** Quem recebe o item. Sem `beneficiarioId`, ainda não está no cadastro de Emendas (migration 371). */
+export interface BeneficiarioDoItem {
+  beneficiarioId: string | null;
+  nome: string;
+  sigla: string | null;
+  municipio: string | null;
+  uf: string | null;
+  quantidade: number;
+}
+
 export interface ItemDemanda {
   id: string;
   tipo: 'Material' | 'Serviço';
@@ -37,6 +47,8 @@ export interface ItemDemanda {
   pedidoSituacao?: SituacaoPedido;
   /** O que o pedido diz do catálogo ('Material · PDM 862'), para reabrir o item com os outros códigos dele. */
   pedidoCatalogo?: string;
+  /** Opcional, e pode cobrir só parte da quantidade: o resto fica a definir. */
+  beneficiarios?: BeneficiarioDoItem[];
   /** Id do DFD em que o item está; com ele, o item não muda nem sai da demanda. */
   dfd?: string;
   /** Nº no PGC, só depois do lançamento. */

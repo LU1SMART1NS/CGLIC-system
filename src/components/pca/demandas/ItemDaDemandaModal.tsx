@@ -10,6 +10,8 @@ import { ANO_DO_PCA, finalidadeEscrita, semAcento, somaDosItens, type ItemDemand
 import { gradeDeCampos, linhaDeBotoes, pilha, texto } from './demandasEstilos';
 import { Bloco, Dados, Detalhe, SituacaoBadge } from './demandasUi';
 import { buscarOrientados, chaveDoCatalogo, codigosParaEscolher, itensOrientados, type CodigoParaEscolher } from './finalidades';
+import { BeneficiariosDoItem } from './BeneficiariosDoItem';
+import { erroDosBeneficiarios, type LinhaDeBeneficiario } from './beneficiarios';
 import { AREA_ATUAL, areasDe, avisoDeNenhum, codigosVisiveis, finalidadesDe, inicioDaEdicao, ITEM_NOVO, OUTRA, trocouOItem, type Escolha } from './itemDaDemanda';
 
 const emReais = (v: number) => (v > 0 ? String(Math.round(v * 100) / 100) : '');
@@ -57,6 +59,7 @@ const Janela: React.FC<Props> = ({ demanda, item: original, onClose }) => {
   const [mes, setMes] = useState(original?.mes ?? `${ANO_DO_PCA}-06`);
   const [prioridade, setPrioridade] = useState<Prioridade>(original?.prioridade ?? 'Média');
   const [porqueAlta, setPorqueAlta] = useState(original?.motivoPrioridade ?? '');
+  const [quemRecebe, setQuemRecebe] = useState<LinhaDeBeneficiario[]>(() => (original?.beneficiarios ?? []).map((b) => ({ ...b, quantidade: String(b.quantidade) })));
   const [pedindoArea, setPedindoArea] = useState<{ area: string; uso: string } | null>(null);
   const [pedidoFeito, setPedidoFeito] = useState('');
   const [erro, setErro] = useState('');
@@ -98,6 +101,7 @@ const Janela: React.FC<Props> = ({ demanda, item: original, onClose }) => {
   /** Na inclusão, sempre. Na edição, só quando muda o que identifica o item: aí o pedido pendente dele é cancelado. */
   const troca = !original || !item || trocouOItem(original, depois);
   const doItem = unitario * (Number(quantidade) || 0);
+  const doAnterior = demanda.itens.filter((i) => i.id !== original?.id && i.beneficiarios?.length).at(-1)?.beneficiarios ?? [];
   const dosOutros = somaDosItens(demanda.itens.filter((i) => i.id !== original?.id)).total;
 
   // Primeiro o que a CGLIC orientou; depois o resto do catálogo.
@@ -140,7 +144,7 @@ const Janela: React.FC<Props> = ({ demanda, item: original, onClose }) => {
       || (!Number.isInteger(qtd) || qtd < 1 ? 'Informe a quantidade (número inteiro).'
         : Number(valor) < 0 || Number(complemento) < 0 ? 'O valor não pode ser negativo.'
           : !mes ? 'Informe até quando precisa.'
-            : prioridade === 'Alta' && !porqueAlta.trim() ? 'Explique por que a prioridade é alta.' : '');
+            : prioridade === 'Alta' && !porqueAlta.trim() ? 'Explique por que a prioridade é alta.' : erroDosBeneficiarios(quemRecebe, qtd));
     if (falha) { setErro(falha); return; }
     const campos: NovoPedido['campos'] = [['Área', nomeDaArea], ...(codigo ? [['Código escolhido', codigo] as [string, string]] : []), ['Quantidade', String(qtd)]];
     const base = { item: nome, catalogo: livre ? 'Não encontrado na tabela nem no catálogo' : cat ? noCatalogo(cat) : '', uso: f?.nome ?? escrita, campos };
@@ -152,7 +156,8 @@ const Janela: React.FC<Props> = ({ demanda, item: original, onClose }) => {
     setErro('');
     const novo = {
       ...depois, descricao: atual?.descricao ?? gravado?.descricao ?? nome, quantidade: qtd, valorUnitario: unitario, valorComplementos: Number(complemento) || 0,
-      mes, prioridade, motivoPrioridade: porqueAlta.trim(), adaptacoes: adaptacoes.filter((a) => complementos.includes(a))
+      mes, prioridade, motivoPrioridade: porqueAlta.trim(), adaptacoes: adaptacoes.filter((a) => complementos.includes(a)),
+      beneficiarios: quemRecebe.map((b) => ({ ...b, quantidade: Number(b.quantidade) }))
     };
     const fim = { onSuccess: onClose, onError: (e: Error) => setErro(e.message) };
     if (original) editar.mutate({ antes: original, item: novo, pedido }, fim);
@@ -292,6 +297,7 @@ const Janela: React.FC<Props> = ({ demanda, item: original, onClose }) => {
                 <Dados pares={[['Total deste item', <strong key="i">{valorOuVazio(doItem)}</strong>], ['Total da demanda com este item', <strong key="d" style={{ fontSize: '1.05rem' }}>{valorOuVazio(dosOutros + doItem)}</strong>]]} />
               </div>
             </Bloco>
+            <BeneficiariosDoItem titulo={cat && !servico && !semCodigo ? '5. Quem vai receber?' : '4. Quem vai receber?'} linhas={quemRecebe} onMudar={(l) => { setQuemRecebe(l); setErro(''); }} quantidade={Number(quantidade) || 0} area={nomeDaArea} doAnterior={doAnterior} />
           </>
         )}
         {original && item && troca && original.pedidoSituacao === 'Pendente' && <NoticeBar tone="warning" testId="demandas-troca-cancela">Com esta troca, o pedido {original.pedido} à CGLIC é cancelado. Se o item novo precisar, o sistema faz outro.</NoticeBar>}
