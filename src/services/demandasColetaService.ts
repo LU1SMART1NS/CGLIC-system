@@ -100,9 +100,11 @@ export const analisarDemanda = (p: { id: string; aceitar: boolean; motivo?: stri
 export const decidirPedido = (p: { id: string; aprovar: boolean; resposta: string; codigo: string }) =>
   chamar<void>('decidir_pedido_demanda', { p_pedido: p.id, p_aprovar: p.aprovar, p_resposta: p.resposta, p_codigo: p.codigo });
 /** O item certo, escolhido pela CGLIC; quantidade, valor, prazo e área continuam os da unidade. */
-export type ItemAjustado = Pick<ItemDemanda, 'tipo' | 'pdm' | 'codigo' | 'descricao' | 'finalidade'>;
-export const aprovarComAjuste = (p: { id: string; item: ItemAjustado; resposta: string }) =>
-  chamar<void>('aprovar_pedido_com_ajuste', { p_pedido: p.id, p_item: p.item, p_resposta: p.resposta });
+export type ItemAjustado = Pick<ItemDemanda, 'tipo' | 'pdm' | 'codigo' | 'descricao' | 'finalidade'> & { codigoPdm: number | null };
+/** Inclui o item e a área na finalidade da tabela, criando-a se for nova; confirmada, ela já vale para as unidades (migration 369). */
+export interface InclusaoNaTabela { nova: boolean; uso: string; confirmar: boolean }
+export const aprovarComAjuste = (p: { id: string; item: ItemAjustado; resposta: string; tabela?: InclusaoNaTabela }) =>
+  chamar<void>('aprovar_pedido_com_ajuste', { p_pedido: p.id, p_item: p.item, p_resposta: p.resposta, ...(p.tabela ? { p_tabela: p.tabela } : {}) });
 
 export const criarDfd = (p: { ano: number; itens: string[] }) => chamar<string>('criar_dfd_da_coleta', { p_ano: p.ano, p_itens: p.itens });
 export const incluirNoDfd = (p: { dfd: string; itens: string[] }) => chamar<void>('incluir_itens_no_dfd', { p_dfd: p.dfd, p_itens: p.itens });

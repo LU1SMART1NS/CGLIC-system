@@ -91,7 +91,7 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
   const trocarFinalidade = (id: string) => { setFinalidade(id); setEscolhido(''); setAdaptacoes([]); setErro(''); };
 
   const enviarPedidoDeArea = () => {
-    if (!cat || !pedindoArea?.uso.trim()) { setErro('Conte para que a área usaria o item.'); return; }
+    if (!cat || !pedindoArea?.uso.trim()) { setErro('Escreva a justificativa: por que a área usaria o item.'); return; }
     const nome = semArea.find((a) => a.id === pedindoArea.area)?.nome ?? semArea[0].nome;
     setErro('');
     pedir.mutate({ demanda: demandaId, pedido: { tipo: 'Área', item: cat.nome, catalogo: noCatalogo(cat), pedido: `Incluir a área ${nome}`, uso: pedindoArea.uso.trim(), campos: [['Área pedida', nome]] } }, {
@@ -105,7 +105,7 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
     const falha = !item ? 'Escolha o item.'
       : livre && !descricaoLivre.trim() ? 'Descreva o item.'
         : !area ? 'Escolha a área.'
-          : finalidade === OUTRA && !outra.trim() ? 'Descreva para que vai usar.'
+          : finalidade === OUTRA && !outra.trim() ? 'Escreva a finalidade.'
             : cat && !codigo && !semCodigo ? (codigos.length ? 'Escolha o código na lista.' : 'O catálogo não respondeu com os códigos. Tente de novo ou volte e descreva o item.')
               : foraDaTabela && !porque.trim() ? 'Explique por que escolheu um código fora da indicação.'
                 : !Number.isInteger(qtd) || qtd < 1 ? 'Informe a quantidade (número inteiro).'
@@ -158,7 +158,7 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
 
         {item && (
           <>
-            <Bloco titulo="2. Para qual área e para que vai usar?">
+            <Bloco titulo="2. Área e finalidade">
               {(!orientado || semCodigo) && (
                 <NoticeBar tone="info">
                   {livre ? 'O item entra sem código e o sistema gera um pedido para a CGLIC encontrar o código certo. A demanda segue; o item só vai para o DFD quando tiver código.'
@@ -177,7 +177,7 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
                     <option value={OUTRA}>Outra finalidade</option>
                   </AppSelect>
                 )}
-                {finalidade === OUTRA && <AppInput label="Para que vai usar?" value={outra} onChange={(e) => setOutra(e.target.value)} hint={orientado ? 'A CGLIC avalia e pode incluir a finalidade na tabela.' : undefined} data-testid="demandas-outra" />}
+                {finalidade === OUTRA && <AppInput label={orientado ? 'Qual finalidade?' : 'Finalidade'} value={outra} onChange={(e) => setOutra(e.target.value)} hint={orientado ? 'A CGLIC avalia e pode incluir a finalidade na tabela.' : 'Para que o item vai ser usado.'} data-testid="demandas-outra" />}
               </div>
               {semArea.length > 0 && !pedindoArea && !pedidoFeito && (
                 <p style={texto}>Sua área não está na lista? <AppButton variant="link" size="sm" onClick={() => setPedindoArea({ area: semArea[0].id, uso: '' })}>Peça a inclusão à CGLIC</AppButton></p>
@@ -187,7 +187,7 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
                   <AppSelect label="Área a incluir" value={pedindoArea.area} onChange={(e) => setPedindoArea({ ...pedindoArea, area: e.target.value })}>
                     {semArea.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
                   </AppSelect>
-                  <AppInput label="Para que a área usaria este item?" value={pedindoArea.uso} onChange={(e) => setPedindoArea({ ...pedindoArea, uso: e.target.value })} />
+                  <AppInput label="Justificativa" hint="Por que a área usaria este item." value={pedindoArea.uso} onChange={(e) => setPedindoArea({ ...pedindoArea, uso: e.target.value })} />
                   <div style={linhaDeBotoes}>
                     <AppButton size="sm" variant="outline" disabled={pedir.isPending} onClick={enviarPedidoDeArea}>Enviar pedido</AppButton>
                     <ActionButton action="cancelar" size="sm" onClick={() => { setPedindoArea(null); setErro(''); }} />
