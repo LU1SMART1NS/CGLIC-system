@@ -3,48 +3,64 @@ import { ActionButton, AppButton, AppDateInput, AppInput, AppSelect, AppTextarea
 import { useAcaoDaColeta } from '../../../hooks/useDemandasColeta';
 import { useBuscaNoCatalogo, useCodigosDoPdm, useFinalidades } from '../../../hooks/useFinalidades';
 import type { ResultadoDoCatalogo } from '../../../services/catalogoComprasService';
-import { incluirItem, pedirArea } from '../../../services/demandasColetaService';
-import { formatCurrency } from '../../../utils/format';
+import { editarItem, incluirItem, pedirArea, type DemandaDaColeta } from '../../../services/demandasColetaService';
 import { plural } from '../pcaTriagem';
-import { ANO_DO_PCA, semAcento, type NovoPedido, type Prioridade } from './demandasEstado';
+import { valorOuVazio } from './colunasDoItem';
+import { ANO_DO_PCA, finalidadeEscrita, semAcento, somaDosItens, type ItemDemanda, type NovoPedido, type Prioridade } from './demandasEstado';
 import { gradeDeCampos, linhaDeBotoes, pilha, texto } from './demandasEstilos';
 import { Bloco, Dados, Detalhe, SituacaoBadge } from './demandasUi';
-import { buscarOrientados, chaveDoCatalogo, codigosParaEscolher, itensOrientados, type CodigoParaEscolher, type ItemOrientado, type Orientacao } from './finalidades';
+import { buscarOrientados, chaveDoCatalogo, codigosParaEscolher, itensOrientados, type CodigoParaEscolher } from './finalidades';
+import { AREA_ATUAL, areasDe, avisoDeNenhum, codigosVisiveis, finalidadesDe, inicioDaEdicao, ITEM_NOVO, OUTRA, trocouOItem, type Escolha } from './itemDaDemanda';
 
-const OUTRA = 'outra';
-/** O que a pessoa escolheu na busca: um material (PDM) ou serviço do catálogo, com a orientação da CGLIC se houver. */
-type Escolha = Pick<ItemOrientado, 'tipo' | 'nome' | 'codigoPdm' | 'codigo' | 'orientacoes'>;
+const emReais = (v: number) => (v > 0 ? String(Math.round(v * 100) / 100) : '');
 const doCatalogo = (r: ResultadoDoCatalogo): Escolha => ({ tipo: r.tipo, nome: r.nome, codigoPdm: r.tipo === 'Material' ? Number(r.codigo) : null, codigo: r.tipo === 'Serviço' ? r.codigo : '', orientacoes: [] });
 const noCatalogo = (e: Escolha) => (e.tipo === 'Serviço' ? `Serviço ${e.codigo}` : e.codigoPdm ? `Material · PDM ${e.codigoPdm}` : 'Material');
-const areasDe = (os: Orientacao[]) => new Set(os.flatMap((o) => o.inst));
-const finalidadesDe = (os: Orientacao[], area: string) => [...new Map(os.filter((o) => o.inst.includes(area)).map((o) => [o.finalidade.id, o.finalidade])).values()];
+interface Props {
+  demanda: DemandaDaColeta;
+  /** O item a editar; sem ele, a janela inclui um novo. */
+  item?: ItemDemanda;
+  onClose: () => void;
+}
 
-/** Cadastro do item: palavra comum → área → finalidade → código indicado → quantidade e valor. O que falta vira pedido à CGLIC. */
-export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => void }> = ({ demandaId, onClose }) => {
+/** A mesma janela para incluir e editar. Na edição, espera a tabela da CGLIC para abrir com tudo preenchido. */
+export const ItemDaDemandaModal: React.FC<Props> = (props) => {
+  const tabela = useFinalidades();
+  if (props.item && tabela.isLoading) {
+    return <Modal isOpen onClose={props.onClose} size="xl" title="Editar item" subtitle={props.item.pdm} testId="demandas-item-janela" footer={<ActionButton action="cancelar" onClick={props.onClose} />}><p style={texto}>Carregando o item…</p></Modal>;
+  }
+  return <Janela {...props} />;
+};
+
+/** Palavra comum → área → finalidade → código indicado → quantidade e valor. O que falta vira pedido à CGLIC. */
+const Janela: React.FC<Props> = ({ demanda, item: original, onClose }) => {
+  const tabela = useFinalidades();
+  const [inicio] = useState(() => (original ? inicioDaEdicao(original, tabela.data) : ITEM_NOVO));
   const incluir = useAcaoDaColeta(incluirItem);
+  const editar = useAcaoDaColeta(editarItem);
   const pedir = useAcaoDaColeta(pedirArea);
   const [busca, setBusca] = useState('');
-  const [item, setItem] = useState<Escolha | 'livre' | null>(null);
-  const [descricaoLivre, setDescricaoLivre] = useState('');
-  const [area, setArea] = useState('');
-  const [finalidade, setFinalidade] = useState('');
-  const [outra, setOutra] = useState('');
-  const [escolhido, setEscolhido] = useState('');
-  const [porque, setPorque] = useState('');
+  const [item, setItem] = useState<Escolha | 'livre' | null>(inicio.escolha);
+  const [descricaoLivre, setDescricaoLivre] = useState(inicio.escolha === 'livre' ? original?.pdm ?? '' : '');
+  const [area, setArea] = useState(inicio.area);
+  const [finalidade, setFinalidade] = useState(inicio.finalidade);
+  const [outra, setOutra] = useState(inicio.outra);
+  const [escolhido, setEscolhido] = useState(inicio.codigo);
+  /** Nenhum código indicado serve: a pessoa explica, e a CGLIC acha outro. */
+  const [nenhumServe, setNenhumServe] = useState(inicio.nenhumServe);
+  const [porque, setPorque] = useState(inicio.porque);
   const [verCodigos, setVerCodigos] = useState(false);
   const [filtro, setFiltro] = useState('');
-  const [adaptacoes, setAdaptacoes] = useState<string[]>([]);
-  const [quantidade, setQuantidade] = useState('1');
-  const [valor, setValor] = useState('');
-  const [complemento, setComplemento] = useState('');
-  const [mes, setMes] = useState(`${ANO_DO_PCA}-06`);
-  const [prioridade, setPrioridade] = useState<Prioridade>('Média');
-  const [porqueAlta, setPorqueAlta] = useState('');
+  const [adaptacoes, setAdaptacoes] = useState<string[]>(original?.adaptacoes ?? []);
+  const [quantidade, setQuantidade] = useState(String(original?.quantidade ?? 1));
+  const [valor, setValor] = useState(() => emReais((original?.valorUnitario ?? 0) - (original?.valorComplementos ?? 0)));
+  const [complemento, setComplemento] = useState(() => emReais(original?.valorComplementos ?? 0));
+  const [mes, setMes] = useState(original?.mes ?? `${ANO_DO_PCA}-06`);
+  const [prioridade, setPrioridade] = useState<Prioridade>(original?.prioridade ?? 'Média');
+  const [porqueAlta, setPorqueAlta] = useState(original?.motivoPrioridade ?? '');
   const [pedindoArea, setPedindoArea] = useState<{ area: string; uso: string } | null>(null);
   const [pedidoFeito, setPedidoFeito] = useState('');
   const [erro, setErro] = useState('');
 
-  const tabela = useFinalidades();
   const instituicoes = tabela.data?.instituicoes ?? [];
   const orientados = useMemo(() => (tabela.data ? itensOrientados(tabela.data) : []), [tabela.data]);
   const catalogo = useBuscaNoCatalogo(item ? '' : busca);
@@ -62,16 +78,27 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
   const finalidades = finalidadesDe(orientacoes, area);
   const f = finalidades.find((x) => x.id === finalidade);
   const codigos = cat && !servico ? codigosParaEscolher(pdm.data?.nome || cat.nome, orientacoes, finalidade, area, pdm.data) : [];
-  const indicados = codigos.filter((c) => c.classe === 'Indicado');
-  const codigo = servico ? cat.codigo : escolhido || (indicados.length === 1 ? indicados[0].codigo : '');
+  const visiveis = codigosVisiveis(codigos, Boolean(f));
+  const indicados = visiveis.filter((c) => c.classe === 'Indicado');
+  const semServir = nenhumServe && Boolean(f) && !semCodigo && !servico;
+  const codigo = livre || semServir ? '' : servico ? cat.codigo : escolhido || (indicados.length === 1 ? indicados[0].codigo : '');
   const atual = codigos.find((c) => c.codigo === codigo);
-  const foraDaTabela = Boolean(f && atual && atual.classe !== 'Indicado' && atual.classe !== 'Alternativa');
-  const complementos = [...new Set(orientacoes.filter((o) => o.finalidade.id === finalidade && (!codigo || o.item.codigo === codigo)).flatMap((o) => o.adaptacoes))];
-  const listaAberta = verCodigos || (codigos.length > 0 && !codigo);
+  // O código gravado continua valendo mesmo se o catálogo não responder ou se ele não estiver entre os indicados.
+  const gravado = original && codigo && codigo === original.codigo && (cat?.tipo ?? 'Material') === original.tipo ? original : undefined;
+  const complementos = [...new Set([...(gravado?.adaptacoes ?? []), ...orientacoes.filter((o) => o.finalidade.id === finalidade && (!codigo || o.item.codigo === codigo)).flatMap((o) => o.adaptacoes)])];
+  const listaAberta = !semServir && (verCodigos || (visiveis.length > 0 && !codigo));
   const q = semAcento(filtro);
-  const filtrados = codigos.filter((c) => !q || semAcento(`${c.codigo} ${c.descricao} ${c.observacao}`).includes(q));
+  const filtrados = visiveis.filter((c) => !q || semAcento(`${c.codigo} ${c.descricao} ${c.observacao}`).includes(q));
   const unitario = (Number(valor) || 0) + (Number(complemento) || 0);
-  const nomeDaArea = instituicoes.find((i) => i.id === area)?.nome ?? '';
+  const nomeDaArea = area === AREA_ATUAL ? original?.area ?? '' : instituicoes.find((i) => i.id === area)?.nome ?? '';
+  const nome = livre ? descricaoLivre.trim() : cat?.nome ?? '';
+  const escrita = outra.trim();
+  const finalidadeGravada = f?.nome ?? (original && escrita === finalidadeEscrita(original.finalidade) ? original.finalidade : `Outra: ${escrita}`);
+  const depois = { tipo: cat?.tipo ?? 'Material' as const, pdm: nome, codigo, area: nomeDaArea, finalidade: finalidadeGravada, aviso: semServir ? avisoDeNenhum(porque) : gravado?.aviso };
+  /** Na inclusão, sempre. Na edição, só quando muda o que identifica o item: aí o pedido pendente dele é cancelado. */
+  const troca = !original || !item || trocouOItem(original, depois);
+  const doItem = unitario * (Number(quantidade) || 0);
+  const dosOutros = somaDosItens(demanda.itens.filter((i) => i.id !== original?.id)).total;
 
   // Primeiro o que a CGLIC orientou; depois o resto do catálogo.
   const achados = buscarOrientados(orientados, busca);
@@ -80,21 +107,22 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
 
   const escolher = (novo: Escolha | 'livre') => {
     const os = novo === 'livre' ? [] : novo.orientacoes;
-    const primeira = os.length ? instituicoes.find((i) => areasDe(os).has(i.id))?.id ?? '' : '';
+    // A área já escolhida continua, se servir para o item novo.
+    const primeira = !os.length || areasDe(os).has(area) ? area : instituicoes.find((i) => areasDe(os).has(i.id))?.id ?? '';
     setItem(novo);
     setArea(primeira);
     setFinalidade(finalidadesDe(os, primeira)[0]?.id ?? OUTRA);
-    setEscolhido(''); setPorque(''); setAdaptacoes([]); setErro(''); setPedindoArea(null); setPedidoFeito(''); setVerCodigos(false);
+    setEscolhido(''); setPorque(''); setNenhumServe(false); setAdaptacoes([]); setErro(''); setPedindoArea(null); setPedidoFeito(''); setVerCodigos(false);
     setFiltro('');
     if (novo === 'livre' && !descricaoLivre) setDescricaoLivre(busca);
   };
-  const trocarFinalidade = (id: string) => { setFinalidade(id); setEscolhido(''); setAdaptacoes([]); setErro(''); };
+  const trocarFinalidade = (id: string) => { setFinalidade(id); setEscolhido(''); setNenhumServe(false); setAdaptacoes([]); setErro(''); };
 
   const enviarPedidoDeArea = () => {
     if (!cat || !pedindoArea?.uso.trim()) { setErro('Escreva a justificativa: por que a área usaria o item.'); return; }
     const nome = semArea.find((a) => a.id === pedindoArea.area)?.nome ?? semArea[0].nome;
     setErro('');
-    pedir.mutate({ demanda: demandaId, pedido: { tipo: 'Área', item: cat.nome, catalogo: noCatalogo(cat), pedido: `Incluir a área ${nome}`, uso: pedindoArea.uso.trim(), campos: [['Área pedida', nome]] } }, {
+    pedir.mutate({ demanda: demanda.id, pedido: { tipo: 'Área', item: cat.nome, catalogo: noCatalogo(cat), pedido: `Incluir a área ${nome}`, uso: pedindoArea.uso.trim(), campos: [['Área pedida', nome]] } }, {
       onSuccess: (num) => { setPedidoFeito(num); setPedindoArea(null); },
       onError: (e) => setErro(e.message)
     });
@@ -102,35 +130,38 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
 
   const salvar = () => {
     const qtd = Number(quantidade);
-    const falha = !item ? 'Escolha o item.'
-      : livre && !descricaoLivre.trim() ? 'Descreva o item.'
+    const doQueE = !item ? 'Escolha o item.'
+      : livre && !nome ? 'Descreva o item.'
         : !area ? 'Escolha a área.'
-          : finalidade === OUTRA && !outra.trim() ? 'Escreva a finalidade.'
-            : cat && !codigo && !semCodigo ? (codigos.length ? 'Escolha o código na lista.' : 'O catálogo não respondeu com os códigos. Tente de novo ou volte e descreva o item.')
-              : foraDaTabela && !porque.trim() ? 'Explique por que escolheu um código fora da indicação.'
-                : !Number.isInteger(qtd) || qtd < 1 ? 'Informe a quantidade (número inteiro).'
-                  : Number(valor) < 0 || Number(complemento) < 0 ? 'O valor não pode ser negativo.'
-                    : !mes ? 'Informe até quando precisa.'
-                      : prioridade === 'Alta' && !porqueAlta.trim() ? 'Explique por que a prioridade é alta.' : '';
+          : finalidade === OUTRA && !escrita ? 'Escreva a finalidade.'
+            : semServir && !porque.trim() ? 'Explique por que nenhum dos códigos indicados serve.'
+              : cat && !codigo && !semCodigo && !semServir ? (visiveis.length ? 'Escolha o código na lista.' : f && codigos.length ? 'Explique em "Nenhum destes serve" o que precisa.' : 'O catálogo não respondeu com os códigos. Tente de novo ou volte e descreva o item.') : '';
+    const falha = (troca && doQueE)
+      || (!Number.isInteger(qtd) || qtd < 1 ? 'Informe a quantidade (número inteiro).'
+        : Number(valor) < 0 || Number(complemento) < 0 ? 'O valor não pode ser negativo.'
+          : !mes ? 'Informe até quando precisa.'
+            : prioridade === 'Alta' && !porqueAlta.trim() ? 'Explique por que a prioridade é alta.' : '');
     if (falha) { setErro(falha); return; }
-    const nome = livre ? descricaoLivre.trim() : cat?.nome ?? '';
     const campos: NovoPedido['campos'] = [['Área', nomeDaArea], ...(codigo ? [['Código escolhido', codigo] as [string, string]] : []), ['Quantidade', String(qtd)]];
-    const base = { item: nome, catalogo: livre ? 'Não encontrado na tabela nem no catálogo' : cat ? noCatalogo(cat) : '', uso: outra.trim(), campos };
-    const pedido = livre ? { ...base, tipo: 'Classificar item' as const, pedido: 'Achar o código do item descrito ou dizer se está fora do escopo' }
+    const base = { item: nome, catalogo: livre ? 'Não encontrado na tabela nem no catálogo' : cat ? noCatalogo(cat) : '', uso: f?.nome ?? escrita, campos };
+    const pedido = !troca ? undefined : livre ? { ...base, tipo: 'Classificar item' as const, pedido: 'Achar o código do item descrito ou dizer se está fora do escopo' }
       : semCodigo ? { ...base, tipo: 'Código no catálogo' as const, pedido: 'Pedir ao catálogo a criação do item' }
         : !orientado ? { ...base, tipo: 'Item na tabela' as const, pedido: 'Orientar o item: hoje não tem finalidade na tabela' }
-          : finalidade === OUTRA ? { ...base, tipo: 'Finalidade' as const, pedido: `Nova finalidade: ${outra.trim()}` } : undefined;
+          : finalidade === OUTRA ? { ...base, tipo: 'Finalidade' as const, pedido: `Nova finalidade: ${escrita}` }
+            : semServir ? { ...base, tipo: 'Classificar item' as const, pedido: 'Achar outro código: nenhum dos indicados serve', campos: [...campos, ['O que o item precisa ter', porque.trim()] as [string, string]] } : undefined;
     setErro('');
-    incluir.mutate({ demanda: demandaId, item: {
-      tipo: cat?.tipo ?? 'Material', pdm: nome, area: nomeDaArea, finalidade: f?.nome ?? `Outra: ${outra.trim()}`, codigo, descricao: atual?.descricao ?? nome,
-      quantidade: qtd, valorUnitario: unitario, mes, prioridade, motivoPrioridade: porqueAlta.trim(), adaptacoes: adaptacoes.filter((a) => complementos.includes(a)),
-      aviso: foraDaTabela ? `Código fora da indicação: ${porque.trim()}` : undefined
-    }, pedido }, { onSuccess: onClose, onError: (e) => setErro(e.message) });
+    const novo = {
+      ...depois, descricao: atual?.descricao ?? gravado?.descricao ?? nome, quantidade: qtd, valorUnitario: unitario, valorComplementos: Number(complemento) || 0,
+      mes, prioridade, motivoPrioridade: porqueAlta.trim(), adaptacoes: adaptacoes.filter((a) => complementos.includes(a))
+    };
+    const fim = { onSuccess: onClose, onError: (e: Error) => setErro(e.message) };
+    if (original) editar.mutate({ antes: original, item: novo, pedido }, fim);
+    else incluir.mutate({ demanda: demanda.id, item: novo, pedido }, fim);
   };
 
   return (
-    <Modal isOpen onClose={onClose} size="xl" title="Novo item" subtitle="Diga o que precisa e para quê: o sistema mostra o código que a CGLIC indica." testId="demandas-item-janela"
-      footer={<><ActionButton action="cancelar" onClick={onClose} /><ActionButton action="salvar" label="Salvar item" disabled={incluir.isPending} onClick={salvar} data-testid="demandas-salvar-item" /></>}>
+    <Modal isOpen onClose={onClose} size="xl" title={original ? 'Editar item' : 'Novo item'} subtitle={original ? original.pdm : 'Diga o que precisa e para quê: o sistema mostra o código que a CGLIC indica.'} testId="demandas-item-janela"
+      footer={<><ActionButton action="cancelar" onClick={onClose} /><ActionButton action="salvar" label="Salvar item" disabled={incluir.isPending || editar.isPending} onClick={salvar} data-testid="demandas-salvar-item" /></>}>
       <div style={pilha}>
         {tabela.isError && <NoticeBar tone="danger">Não foi possível carregar a orientação da CGLIC: {tabela.error.message} <AppButton variant="link" size="sm" onClick={() => void tabela.refetch()}>Tentar de novo</AppButton></NoticeBar>}
         <Bloco titulo="1. O que você precisa?">
@@ -159,7 +190,7 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
         {item && (
           <>
             <Bloco titulo="2. Área e finalidade">
-              {(!orientado || semCodigo) && (
+              {troca && (!orientado || semCodigo) && (
                 <NoticeBar tone="info">
                   {livre ? 'O item entra sem código e o sistema gera um pedido para a CGLIC encontrar o código certo. A demanda segue; o item só vai para o DFD quando tiver código.'
                     : semCodigo ? 'Nenhum código deste item está em uso no catálogo. O sistema gera um pedido para a CGLIC solicitar o código; o item só vai para o DFD quando ele existir.'
@@ -169,6 +200,7 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
               <div style={gradeDeCampos}>
                 <AppSelect label="Área" value={area} onChange={(e) => { setArea(e.target.value); if (orientado) trocarFinalidade(finalidadesDe(orientacoes, e.target.value)[0]?.id ?? OUTRA); }} data-testid="demandas-area">
                   {!orientado && <option value="">Escolha a área</option>}
+                  {area === AREA_ATUAL && <option value={AREA_ATUAL}>{original?.area}</option>}
                   {areas.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
                 </AppSelect>
                 {orientado && (
@@ -198,32 +230,44 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
             </Bloco>
 
             {cat && !servico && !semCodigo && (
-              <Bloco titulo="3. Código do catálogo" acoes={codigos.length > 0 && codigo && <AppButton size="sm" variant="outline" onClick={() => setVerCodigos(!verCodigos)} aria-expanded={verCodigos} data-testid="demandas-ver-codigos">{verCodigos ? 'Ocultar os códigos' : `Ver ${plural(codigos.length, 'código', 'códigos')}`}</AppButton>}>
+              <Bloco titulo="3. Código do catálogo" acoes={codigo && !semServir && visiveis.some((c) => c.codigo !== codigo) && <AppButton size="sm" variant="outline" onClick={() => setVerCodigos(!verCodigos)} aria-expanded={verCodigos} data-testid="demandas-ver-codigos">{verCodigos ? 'Ocultar os códigos' : f ? 'Ver os códigos indicados' : `Ver ${plural(visiveis.length, 'código', 'códigos')}`}</AppButton>}>
                 {pdm.isLoading && <p style={texto}>Carregando os códigos do catálogo…</p>}
                 {pdm.isError && <NoticeBar tone="warning">{pdm.error.message}{orientado && ' Por enquanto aparecem só os códigos da tabela da CGLIC.'} <AppButton variant="link" size="sm" onClick={() => void pdm.refetch()}>Tentar de novo</AppButton></NoticeBar>}
-                {atual ? (
+                {semServir ? (
                   <>
-                    <div><SituacaoBadge situacao={atual.classe} /></div>
-                    <Dados pares={[['CATMAT', atual.codigo], ['Descrição', atual.descricao]]} />
-                    {atual.observacao && <NoticeBar tone="info">{atual.observacao}</NoticeBar>}
-                    {foraDaTabela && <AppTextarea label="Por que este código, e não o indicado?" rows={2} value={porque} onChange={(e) => setPorque(e.target.value)} data-testid="demandas-porque" />}
+                    <AppTextarea label="O que o item precisa ter, que os códigos indicados não têm?" rows={2} maxLength={900} value={porque} onChange={(e) => setPorque(e.target.value)} hint="O item entra sem código, e a CGLIC recebe um pedido para achar o certo." data-testid="demandas-porque" />
+                    <div><AppButton variant="link" size="sm" onClick={() => setNenhumServe(false)}>Voltar aos códigos indicados</AppButton></div>
                   </>
-                ) : codigos.length > 0 && <p style={texto}>{indicados.length > 1 ? `A CGLIC indica ${indicados.length} códigos para este uso: escolha o que serve (cada um vira um item).` : 'Sem indicação da CGLIC para este uso: escolha o código na lista.'}</p>}
-                {listaAberta && (
+                ) : (
                   <>
-                    <AppInput label="Filtrar por código ou característica" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Ex.: 4x4, III-A, térmica, VHF" />
-                    <DataTable<CodigoParaEscolher> testId="demandas-codigos" data={filtrados} keyExtractor={(c) => c.codigo} emptyMessage="Nenhum código com esse filtro." columns={[
-                      { key: 'codigo', header: 'CATMAT', priority: 'primary', render: (c) => <strong>{c.codigo}</strong> },
-                      { key: 'classe', header: 'Avaliação', render: (c) => <SituacaoBadge situacao={c.classe} /> },
-                      { key: 'descricao', header: 'Descrição', render: (c) => <>{c.descricao}{c.observacao && <Detalhe>{c.observacao}</Detalhe>}</> }
-                    ]} rowActions={(c) => (c.codigo === codigo ? <span style={texto}>Em uso</span> : <AppButton size="sm" variant="outline" aria-label={`Usar o código ${c.codigo}`} onClick={() => { setEscolhido(c.codigo); setVerCodigos(false); }}>Usar</AppButton>)} />
-                    {Boolean(pdm.data?.suspensos) && <p style={texto}>{pdm.data?.suspensos === 1 ? '1 código suspenso no catálogo não aparece.' : `${pdm.data?.suspensos} códigos suspensos no catálogo não aparecem.`}</p>}
+                    {atual || gravado ? (
+                      <>
+                        {atual && <div><SituacaoBadge situacao={atual.classe} /></div>}
+                        <Dados pares={[['CATMAT', codigo], ['Descrição', atual?.descricao ?? gravado?.descricao]]} />
+                        {atual?.observacao && <NoticeBar tone="info">{atual.observacao}</NoticeBar>}
+                        {gravado?.aviso && <p style={texto}>{gravado.aviso}</p>}
+                        {!codigos.length && !pdm.isLoading && !pdm.isError && <p style={texto}>Para usar outro código, troque o item acima.</p>}
+                      </>
+                    ) : visiveis.length > 0 ? <p style={texto}>{indicados.length > 1 ? `A CGLIC indica ${indicados.length} códigos para este uso: escolha o que serve (cada um vira um item).` : f ? 'A CGLIC aceita estes códigos para este uso: escolha o que serve.' : 'Sem indicação da CGLIC para este uso: escolha o código na lista.'}</p>
+                      : f && codigos.length > 0 && <p style={texto}>Nenhum código indicado para este uso está em vigor no catálogo.</p>}
+                    {listaAberta && (
+                      <>
+                        {visiveis.length > 5 && <AppInput label="Filtrar por código ou característica" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Ex.: 4x4, III-A, térmica, VHF" />}
+                        <DataTable<CodigoParaEscolher> testId="demandas-codigos" data={filtrados} keyExtractor={(c) => c.codigo} emptyMessage="Nenhum código com esse filtro." columns={[
+                          { key: 'codigo', header: 'CATMAT', priority: 'primary', render: (c) => <strong>{c.codigo}</strong> },
+                          { key: 'classe', header: 'Avaliação', render: (c) => <SituacaoBadge situacao={c.classe} /> },
+                          { key: 'descricao', header: 'Descrição', render: (c) => <>{c.descricao}{c.observacao && <Detalhe>{c.observacao}</Detalhe>}</> }
+                        ]} rowActions={(c) => (c.codigo === codigo ? <span style={texto}>Em uso</span> : <AppButton size="sm" variant="outline" aria-label={`Usar o código ${c.codigo}`} onClick={() => { setEscolhido(c.codigo); setVerCodigos(false); }}>Usar</AppButton>)} />
+                        {!f && Boolean(pdm.data?.suspensos) && <p style={texto}>{pdm.data?.suspensos === 1 ? '1 código suspenso no catálogo não aparece.' : `${pdm.data?.suspensos} códigos suspensos no catálogo não aparecem.`}</p>}
+                      </>
+                    )}
+                    {f && !pdm.isLoading && <p style={texto}>Nenhum destes serve? <AppButton variant="link" size="sm" onClick={() => { setNenhumServe(true); setVerCodigos(false); setErro(''); }} data-testid="demandas-nenhum-serve">Peça outro código à CGLIC</AppButton></p>}
                   </>
                 )}
               </Bloco>
             )}
 
-            <Bloco titulo={cat && !servico && !semCodigo ? '4. Quantidade, valor e prazo' : '3. Quantidade, valor e prazo'} subtitulo={`Total do item: ${unitario && Number(quantidade) ? formatCurrency(unitario * Number(quantidade)) : 'a informar'}`}>
+            <Bloco titulo={cat && !servico && !semCodigo ? '4. Quantidade, valor e prazo' : '3. Quantidade, valor e prazo'}>
               {complementos.length > 0 && (
                 <fieldset style={{ border: 0, margin: 0, padding: 0, ...linhaDeBotoes, gap: '0.5rem 1rem' }}>
                   <legend className="ds-field__label" style={{ marginBottom: '0.3rem' }}>O que mais o item precisa? O detalhe técnico fica para o Termo de Referência.</legend>
@@ -244,9 +288,14 @@ export const ItemDaDemandaModal: React.FC<{ demandaId: string; onClose: () => vo
                 </AppSelect>
               </div>
               {prioridade === 'Alta' && <AppTextarea label="Por que a prioridade é alta?" rows={2} value={porqueAlta} onChange={(e) => setPorqueAlta(e.target.value)} />}
+              <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.75rem' }} data-testid="demandas-item-total">
+                <Dados pares={[['Total deste item', <strong key="i">{valorOuVazio(doItem)}</strong>], ['Total da demanda com este item', <strong key="d" style={{ fontSize: '1.05rem' }}>{valorOuVazio(dosOutros + doItem)}</strong>]]} />
+              </div>
             </Bloco>
           </>
         )}
+        {original && item && troca && original.pedidoSituacao === 'Pendente' && <NoticeBar tone="warning" testId="demandas-troca-cancela">Com esta troca, o pedido {original.pedido} à CGLIC é cancelado. Se o item novo precisar, o sistema faz outro.</NoticeBar>}
+        {original && item && !troca && original.pedidoSituacao === 'Recusado' && <NoticeBar tone="warning">A CGLIC recusou o pedido {original.pedido} deste item. Para reenviar a demanda, troque o item, a área, a finalidade ou o código.</NoticeBar>}
         {erro && <NoticeBar tone="danger" testId="demandas-item-erro">{erro}</NoticeBar>}
       </div>
     </Modal>

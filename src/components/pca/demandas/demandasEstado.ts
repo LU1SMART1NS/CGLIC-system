@@ -24,6 +24,8 @@ export interface ItemDemanda {
   quantidade: number;
   /** Estimativa por unidade, com os complementos; 0 = a informar. */
   valorUnitario: number;
+  /** A parte dos complementos dentro do valor unitário (migration 370). */
+  valorComplementos?: number;
   /** aaaa-mm */
   mes: string;
   prioridade: Prioridade;
@@ -33,6 +35,8 @@ export interface ItemDemanda {
   aviso?: string;
   pedido?: string;
   pedidoSituacao?: SituacaoPedido;
+  /** O que o pedido diz do catálogo ('Material · PDM 862'), para reabrir o item com os outros códigos dele. */
+  pedidoCatalogo?: string;
   /** Id do DFD em que o item está; com ele, o item não muda nem sai da demanda. */
   dfd?: string;
   /** Nº no PGC, só depois do lançamento. */
@@ -107,6 +111,8 @@ export const semAcento = (t: string) => t.toLowerCase().normalize('NFD').replace
 export const numeroCompleto = (num: string) => num + SUFIXO_DEMANDA;
 export const siglaDaUnidade = (sigla: string) => (sigla === 'GAB' ? 'Gabinete' : sigla);
 export const valorDoItem = (i: ItemDemanda) => i.quantidade * i.valorUnitario;
+/** Soma da demanda e quantos itens ainda estão sem valor: com eles, a soma é parcial. */
+export const somaDosItens = (itens: ItemDemanda[]) => ({ total: itens.reduce((t, i) => t + valorDoItem(i), 0), semValor: itens.filter((i) => !i.valorUnitario).length });
 export const mesBR = (m: string) => (m ? m.split('-').reverse().join('/') : '—');
 // Demandas -----------------------------------------------------------------------------------------------------------
 

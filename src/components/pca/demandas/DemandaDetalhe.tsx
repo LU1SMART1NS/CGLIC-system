@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { ActionButton, AppButton, AppInput, AppSelect, AppTextarea, DataTable, NoticeBar, useConfirmDialog, useToast } from '../../../design-system';
 import { useAcaoDaColeta } from '../../../hooks/useDemandasColeta';
 import { enviarDemanda, excluirDemanda, removerItem, salvarDemanda, type DemandaDaColeta, type TextoDaDemanda } from '../../../services/demandasColetaService';
-import { AjustarItemModal } from './AjustarItemModal';
 import { podeEditar } from './coleta';
-import { colunasDoItem, valorOuVazio } from './colunasDoItem';
-import { numeroCompleto, siglaDaUnidade, situacaoDaDemanda, valorDoItem, type Demanda, type ItemDemanda } from './demandasEstado';
+import { colunasDoItem } from './colunasDoItem';
+import { numeroCompleto, siglaDaUnidade, situacaoDaDemanda, type Demanda, type ItemDemanda } from './demandasEstado';
 import { ItemDaDemandaModal } from './ItemDaDemandaModal';
 import { gradeDeCampos, linhaDeBotoes, texto } from './demandasEstilos';
 import { Bloco, Dados, HistoricoDaDemanda, SituacaoBadge } from './demandasUi';
+import { TotalDaDemanda } from './TotalDaDemanda';
 
 interface Props {
   demanda: DemandaDaColeta;
@@ -46,7 +46,6 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
     setForm(textoDe(d));
   }
   const ocupado = salvar.isPending || enviar.isPending || excluir.isPending || remover.isPending;
-  const total = d.itens.reduce((t, i) => t + valorDoItem(i), 0);
   const politica = (campo: keyof Demanda['politica']) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, politica: { ...form.politica, [campo]: e.target.value } });
 
   const gravarTexto = async () => {
@@ -80,7 +79,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
   };
 
   const itens = (
-    <Bloco titulo="Itens da demanda" subtitulo={d.itens.length ? `Total estimado: ${valorOuVazio(total)}` : undefined} acoes={editando ? <ActionButton action="adicionar" size="sm" label="Adicionar item" onClick={() => setIncluindo(true)} data-testid="demandas-adicionar-item" /> : undefined}>
+    <Bloco titulo="Itens da demanda" acoes={editando ? <ActionButton action="adicionar" size="sm" label="Adicionar item" onClick={() => setIncluindo(true)} data-testid="demandas-adicionar-item" /> : undefined}>
       <DataTable<ItemDemanda> testId="demandas-itens" data={d.itens} keyExtractor={(i) => i.id} columns={colunasDoItem((num) => void sair(() => onVerPedido(num)))} emptyMessage="Nenhum item cadastrado."
         rowActions={editando ? (i) => !i.dfd && (
           <div style={{ ...linhaDeBotoes, flexWrap: 'nowrap' }}>
@@ -88,6 +87,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
             <ActionButton action="remover" size="sm" aria-label={`Remover ${i.pdm}`} disabled={ocupado} onClick={() => void aoRemover(i)} />
           </div>
         ) : undefined} />
+      <TotalDaDemanda itens={d.itens} />
     </Bloco>
   );
 
@@ -152,8 +152,8 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
           <Bloco titulo="Histórico"><HistoricoDaDemanda id={d.id} /></Bloco>
         </>
       )}
-      {incluindo && <ItemDaDemandaModal demandaId={d.id} onClose={() => setIncluindo(false)} />}
-      {ajustando && <AjustarItemModal item={ajustando} onClose={() => setAjustando(null)} />}
+      {incluindo && <ItemDaDemandaModal demanda={d} onClose={() => setIncluindo(false)} />}
+      {ajustando && <ItemDaDemandaModal demanda={d} item={ajustando} onClose={() => setAjustando(null)} />}
     </>
   );
 };

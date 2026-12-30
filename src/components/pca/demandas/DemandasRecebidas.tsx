@@ -5,7 +5,8 @@ import { analisarDemanda, type Coleta, type DemandaDaColeta } from '../../../ser
 import { AdminListShell } from '../../admin/shared/AdminListShell';
 import { CarteiraFilterBar, carteiraCounter } from '../../carteira/CarteiraFilterBar';
 import { colunasDoItem } from './colunasDoItem';
-import { numeroCompleto, semAcento, siglaDaUnidade, SITUACOES_DA_DEMANDA, situacaoDaDemanda, type SituacaoBase } from './demandasEstado';
+import { numeroCompleto, semAcento, siglaDaUnidade, somaDosItens, SITUACOES_DA_DEMANDA, situacaoDaDemanda, type SituacaoBase } from './demandasEstado';
+import { ValorNaLista, TotalDaDemanda } from './TotalDaDemanda';
 import { pilha, texto } from './demandasEstilos';
 import { Dados, Detalhe, HistoricoDaDemanda, SituacaoBadge } from './demandasUi';
 
@@ -49,7 +50,8 @@ export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: st
     { key: 'num', header: 'Nº da demanda', priority: 'primary', nowrap: true, sortValue: (d) => d.num, render: (d) => <strong>{numeroCompleto(d.num)}</strong> },
     { key: 'coord', header: 'Unidade', sortValue: (d) => `${comDiretoria ? d.dir : ''}${d.coord}`, render: (d) => <>{comDiretoria && `${siglaDaUnidade(d.dir)} · `}{d.coord}</> },
     { key: 'itens', header: 'Itens', sortValue: (d) => d.itens.length, render: (d) => <>{d.itens.length || '—'}<Detalhe>{lista(d.itens.map((i) => i.pdm))}</Detalhe></> },
-    { key: 'avisos', header: 'Avisos', render: (d) => lista(d.itens.flatMap((i) => [...(i.aviso ? [`${i.codigo}: ${i.aviso}`] : []), ...(i.pedidoSituacao === 'Pendente' ? [`${i.pdm}: aguarda a CGLIC`] : [])])) || '—' },
+    { key: 'valor', header: 'Valor total', align: 'right', sortValue: (d) => somaDosItens(d.itens).total, render: (d) => <ValorNaLista itens={d.itens} /> },
+    { key: 'avisos', header: 'Avisos', render: (d) => lista(d.itens.flatMap((i) => [...(i.aviso ? [`${i.codigo || i.pdm}: ${i.aviso}`] : []), ...(i.pedidoSituacao === 'Pendente' ? [`${i.pdm}: aguarda a CGLIC`] : [])])) || '—' },
     { key: 'sit', header: 'Situação', sortValue: (d) => situacaoDaDemanda(d), render: (d) => <SituacaoBadge situacao={situacaoDaDemanda(d)} /> }
   ];
   return (
@@ -104,6 +106,7 @@ const DemandaModal: React.FC<{ demanda: DemandaDaColeta; analisa: boolean; onClo
           ...(d.ajuste ? [['Ajuste pedido', d.ajuste] as [string, string]] : [])
         ]} />
         <DataTable testId="demandas-recebida-itens" data={d.itens} keyExtractor={(i) => i.id} columns={colunasDoItem()} emptyMessage="Nenhum item cadastrado." />
+        <TotalDaDemanda itens={d.itens} />
         <HistoricoDaDemanda id={d.id} />
         {motivo !== null && <AppTextarea label="O que a unidade precisa ajustar?" rows={3} maxLength={2000} value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(''); }} data-testid="demandas-motivo" />}
         {erro && <NoticeBar tone="danger" testId="demandas-analise-erro">{erro}</NoticeBar>}

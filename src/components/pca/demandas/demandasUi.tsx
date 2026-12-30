@@ -65,7 +65,7 @@ export const PedidoModal: React.FC<{ pedido: Pedido; onClose: () => void; finali
         ...p.campos
       ]} />
       {p.situacao === 'Pendente' && !children && <p style={texto}>A CGLIC ainda não respondeu.</p>}
-      {p.situacao === 'Cancelado' && <p style={texto}>A unidade removeu o item ou excluiu a demanda antes da resposta.</p>}
+      {p.situacao === 'Cancelado' && <p style={texto}>A unidade trocou ou removeu o item, ou excluiu a demanda, antes da resposta.</p>}
       {p.resposta && <p style={texto}><strong>Resposta da CGLIC:</strong> {p.resposta}</p>}
       {children}
     </div>
