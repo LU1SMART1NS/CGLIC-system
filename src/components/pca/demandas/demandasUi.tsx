@@ -1,5 +1,6 @@
-import React from 'react';
-import { AppCard, Modal, SectionHeader, StatusBadge, ActionButton, type StatusBadgeVariant } from '../../../design-system';
+import React, { useState } from 'react';
+import { History } from 'lucide-react';
+import { AppButton, AppCard, Modal, SectionHeader, StatusBadge, ActionButton, type StatusBadgeVariant } from '../../../design-system';
 import { useHistoricoDaDemanda } from '../../../hooks/useDemandasColeta';
 import { fraco } from '../pcaTriagem';
 import { numeroCompleto, quemPediu, type EstadoDemandas, type Pedido } from './demandasEstado';
@@ -43,8 +44,19 @@ export const Dados: React.FC<{ pares: [string, React.ReactNode][] }> = ({ pares 
   </dl>
 );
 
-/** O que aconteceu com a demanda, quem fez e quando. */
+/** O histórico começa fechado e só é lido quando alguém abre. */
 export const HistoricoDaDemanda: React.FC<{ id: string }> = ({ id }) => {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <div style={{ ...pilha, gap: '0.5rem' }}>
+      <div><AppButton variant="outline" size="sm" icon={<History size={16} aria-hidden="true" />} aria-expanded={aberto} onClick={() => setAberto(!aberto)} data-testid="demandas-ver-historico">{aberto ? 'Ocultar histórico' : 'Ver histórico'}</AppButton></div>
+      {aberto && <Eventos id={id} />}
+    </div>
+  );
+};
+
+/** O que aconteceu com a demanda, quem fez e quando. */
+const Eventos: React.FC<{ id: string }> = ({ id }) => {
   const { data, isError, error } = useHistoricoDaDemanda(id);
   if (isError) return <p style={texto}>Não foi possível carregar o histórico: {error.message}</p>;
   if (!data) return <p style={texto}>Carregando o histórico…</p>;

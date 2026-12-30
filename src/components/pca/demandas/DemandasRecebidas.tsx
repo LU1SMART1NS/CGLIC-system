@@ -4,6 +4,7 @@ import { useAcaoDaColeta } from '../../../hooks/useDemandasColeta';
 import { analisarDemanda, type Coleta, type DemandaDaColeta } from '../../../services/demandasColetaService';
 import { AdminListShell } from '../../admin/shared/AdminListShell';
 import { CarteiraFilterBar, carteiraCounter } from '../../carteira/CarteiraFilterBar';
+import { BeneficiariosDaDemanda } from './BeneficiariosDaDemanda';
 import { colunasDoItem } from './colunasDoItem';
 import { numeroCompleto, semAcento, siglaDaUnidade, somaDosItens, SITUACOES_DA_DEMANDA, situacaoDaDemanda, type SituacaoBase } from './demandasEstado';
 import { ValorNaLista, TotalDaDemanda } from './TotalDaDemanda';
@@ -101,12 +102,13 @@ const DemandaModal: React.FC<{ demanda: DemandaDaColeta; analisa: boolean; onClo
         <div><SituacaoBadge situacao={situacaoDaDemanda(d)} /></div>
         <Dados pares={[
           ['Cadastro', d.porta === 'politica' ? `Por política: ${p.nome || 'a informar'}` : 'Por item'],
-          ...(d.porta === 'politica' ? [['Beneficiários', p.beneficiarios || 'A informar'], ['Objetivos', p.objetivos || 'A informar'], ['Resultados esperados', p.resultados || 'A informar']] as [string, string][] : []),
+          ...(d.porta === 'politica' ? [['Público beneficiado', p.beneficiarios || 'A informar'], ['Objetivos', p.objetivos || 'A informar'], ['Resultados esperados', p.resultados || 'A informar']] as [string, string][] : []),
           ['Justificativa', d.justificativa || 'A informar'],
           ...(d.ajuste ? [['Ajuste pedido', d.ajuste] as [string, string]] : [])
         ]} />
         <DataTable testId="demandas-recebida-itens" data={d.itens} keyExtractor={(i) => i.id} columns={colunasDoItem()} emptyMessage="Nenhum item cadastrado." />
         <TotalDaDemanda itens={d.itens} />
+        <BeneficiariosDaDemanda itens={d.itens} />
         <HistoricoDaDemanda id={d.id} />
         {motivo !== null && <AppTextarea label="O que a unidade precisa ajustar?" rows={3} maxLength={2000} value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(''); }} data-testid="demandas-motivo" />}
         {erro && <NoticeBar tone="danger" testId="demandas-analise-erro">{erro}</NoticeBar>}

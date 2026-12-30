@@ -28,6 +28,7 @@ import { formatarCep, localDoBeneficiario, rotuloBeneficiario, type Beneficiario
 import { GtiTag } from '../gti/GtiVisual';
 import { casaBusca, faltasDoBeneficiario, paresParecidos, textoDeBuscaDoBeneficiario, type FaltaDoBeneficiario } from '../../utils/emendasBeneficiarios';
 import { BeneficiarioModal } from './BeneficiarioModal';
+import { BeneficiariosPedidosNaColeta } from './BeneficiariosPedidosNaColeta';
 import { ContatoDoResponsavel } from './ContatoDoResponsavel';
 import { JuntarBeneficiariosModal } from './JuntarBeneficiariosModal';
 import { NomeComSigla } from './emendasPartes';
@@ -292,6 +293,8 @@ export const EmendasBeneficiariosPage: React.FC = () => {
           </>
         }
       />
+
+      <BeneficiariosPedidosNaColeta podeGerir={podeGerir} lista={lista} />
 
       <CarteiraSegmentTabs<Segmento>
         testIdPrefix="emendas-beneficiarios-situacao"

@@ -93,6 +93,13 @@ export const editarItem = (p: { antes: ItemDemanda; item: NovoItem; pedido?: Nov
   const { tipo, pdm, codigo, area, finalidade } = p.antes;
   return chamar<void>('editar_item_demanda', { p_item_id: p.antes.id, p_item: { ...p.item, antes: { tipo, pdm, codigo, area, finalidade } }, p_pedido: p.pedido ?? null });
 };
+/** Do cadastro de Emendas, só o que identifica o órgão: sem endereço nem contato. */
+export interface BeneficiarioDaColeta { id: string; nome: string; sigla: string | null; municipio: string | null; uf: string | null; natureza: string | null; grupo: string | null }
+export const lerBeneficiarios = () => chamar<BeneficiarioDaColeta[]>('beneficiarios_da_coleta');
+/** Os que as unidades escreveram e não estão no cadastro; `linhas` são os lugares em que cada um aparece. */
+export interface BeneficiarioPedido { nome: string; municipio: string | null; uf: string; linhas: string[]; unidades: string[]; itens: string[] }
+export const lerBeneficiariosPedidos = () => chamar<BeneficiarioPedido[]>('beneficiarios_pedidos_na_coleta');
+export const ligarBeneficiario = (p: { linhas: string[]; beneficiario: string }) => chamar<number>('ligar_beneficiario_da_coleta', { p_linhas: p.linhas, p_beneficiario: p.beneficiario });
 export const removerItem = (id: string) => chamar<void>('remover_item_demanda', { p_item: id });
 /** Devolve o nº do pedido. */
 export const pedirArea = (p: { demanda: string; pedido: NovoPedido }) => chamar<string>('pedir_area_demanda', { p_demanda: p.demanda, p_pedido: p.pedido });

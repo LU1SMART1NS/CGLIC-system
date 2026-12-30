@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActionButton, AppButton, AppInput, AppSelect, AppTextarea, DataTable, NoticeBar, useConfirmDialog, useToast } from '../../../design-system';
 import { useAcaoDaColeta } from '../../../hooks/useDemandasColeta';
 import { enviarDemanda, excluirDemanda, removerItem, salvarDemanda, type DemandaDaColeta, type TextoDaDemanda } from '../../../services/demandasColetaService';
+import { BeneficiariosDaDemanda } from './BeneficiariosDaDemanda';
 import { podeEditar } from './coleta';
 import { colunasDoItem } from './colunasDoItem';
 import { numeroCompleto, siglaDaUnidade, situacaoDaDemanda, type Demanda, type ItemDemanda } from './demandasEstado';
@@ -88,6 +89,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
           </div>
         ) : undefined} />
       <TotalDaDemanda itens={d.itens} />
+      <BeneficiariosDaDemanda itens={d.itens} />
     </Bloco>
   );
 
@@ -116,7 +118,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
               <>
                 <div style={gradeDeCampos}>
                   <AppInput label="Nome da política" maxLength={300} value={form.politica.nome} onChange={politica('nome')} />
-                  <AppInput label="Beneficiários" maxLength={500} value={form.politica.beneficiarios} onChange={politica('beneficiarios')} placeholder="Quem será atendido?" />
+                  <AppInput label="Público beneficiado" maxLength={500} value={form.politica.beneficiarios} onChange={politica('beneficiarios')} placeholder="Quem a política atende?" hint="Os órgãos que recebem os itens são informados em cada item." />
                 </div>
                 <div style={gradeDeCampos}>
                   <AppTextarea label="Objetivos" rows={3} maxLength={500} value={form.politica.objetivos} onChange={politica('objetivos')} hint={`${form.politica.objetivos.length}/500`} />
@@ -149,7 +151,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
             ]} />
           </Bloco>
           {itens}
-          <Bloco titulo="Histórico"><HistoricoDaDemanda id={d.id} /></Bloco>
+          <HistoricoDaDemanda id={d.id} />
         </>
       )}
       {incluindo && <ItemDaDemandaModal demanda={d} onClose={() => setIncluindo(false)} />}
