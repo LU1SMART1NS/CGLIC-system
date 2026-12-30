@@ -1,13 +1,13 @@
 /**
- * Coleta de demandas (docs/pca/plano-do-modulo.md, seção 8.1). As demandas e os pedidos já são gravados e as regras deles
- * estão no banco (migration 363). Aqui ficam os tipos e o que ainda é protótipo: DFDs e contratações, em
- * funções puras que recebem o estado e devolvem o novo, só na memória da tela.
+ * Coleta de demandas (docs/pca/plano-do-modulo.md, seção 8.1). As demandas, os pedidos (migration 363) e os DFDs (367) são
+ * gravados e as regras deles estão no banco. Aqui ficam os tipos, a montagem do pacote do DFD e o que ainda é protótipo:
+ * as contratações, em funções puras que recebem o estado e devolvem o novo, só na memória da tela.
  */
 export const SUFIXO_DEMANDA = '-CGLIC-DGFNSP';
 export const ANO_DO_PCA = 2028;
 
 export type SituacaoBase = 'Rascunho' | 'Enviada' | 'Devolvida' | 'Aceita';
-export type SituacaoDemanda = 'Rascunho' | 'Com o Requisitante' | 'Devolvida para ajuste' | 'Aceita' | 'Lançada no DFD' | 'Em contratação';
+export type SituacaoDemanda = 'Rascunho' | 'Com o Requisitante' | 'Devolvida para ajuste' | 'Aceita' | 'Lançada no DFD';
 export type Prioridade = 'Baixa' | 'Média' | 'Alta';
 export type TipoPedido = 'Área' | 'Finalidade' | 'Item na tabela' | 'Código no catálogo' | 'Classificar item';
 export type SituacaoPedido = 'Pendente' | 'Aprovado' | 'Recusado' | 'Cancelado';
@@ -33,6 +33,10 @@ export interface ItemDemanda {
   aviso?: string;
   pedido?: string;
   pedidoSituacao?: SituacaoPedido;
+  /** Id do DFD em que o item está; com ele, o item não muda nem sai da demanda. */
+  dfd?: string;
+  /** Nº no PGC, só depois do lançamento. */
+  dfdNumero?: string;
 }
 
 export interface Demanda {
@@ -64,6 +68,7 @@ export interface Pedido {
   resposta: string;
 }
 
+/** DFD do protótipo das contratações. O gravado é `DfdDaColeta`, em demandasColetaService. */
 export interface Dfd {
   id: string;
   dir: string;
@@ -71,8 +76,6 @@ export interface Dfd {
   numeros: Record<string, string>;
   numero: string;
   registrado: boolean;
-  reaberto?: boolean;
-  justificativa?: string;
   /** Quantidade lida na carga do CSV, por código; ausente até a próxima carga. */
   carga?: Record<string, number>;
 }
@@ -90,16 +93,11 @@ export interface Contratacao {
   confirmada?: boolean;
 }
 
-export interface PontoFocal { titular: string; email: string; substituto: string; emailSubstituto: string }
-
 export interface EstadoDemandas {
   demandas: Demanda[];
-  pedidos: Pedido[];
   dfds: Dfd[];
   doPgc: ItemDoPgc[];
   contratacoes: Contratacao[];
-  pontosFocais: Record<string, PontoFocal>;
-  pcaPublicado: boolean;
   seq: number;
 }
 
@@ -112,25 +110,16 @@ export const valorDoItem = (i: ItemDemanda) => i.quantidade * i.valorUnitario;
 export const mesBR = (m: string) => (m ? m.split('-').reverse().join('/') : '—');
 // Demandas -----------------------------------------------------------------------------------------------------------
 
-export function dfdDoItem(e: EstadoDemandas, id: string): Dfd | undefined {
-  return e.dfds.find((d) => d.itens.includes(id));
-}
-
-export const pedidoDoItem = (e: EstadoDemandas, i: ItemDemanda) => (i.pedido ? e.pedidos.find((p) => p.num === i.pedido) : undefined);
-
 export function contratacaoDoItem(e: EstadoDemandas, id: string): Contratacao | undefined {
   return e.contratacoes.find((c) => c.itens.includes(id));
 }
 
 export const ROTULO_DA_SITUACAO: Record<SituacaoBase, SituacaoDemanda> = { Rascunho: 'Rascunho', Enviada: 'Com o Requisitante', Devolvida: 'Devolvida para ajuste', Aceita: 'Aceita' };
 
-/** Depois de aceita, a situação vem do DFD registrado e da contratação registrada. */
-export function situacaoDaDemanda(e: EstadoDemandas, d: Demanda): SituacaoDemanda {
-  if (d.situacao !== 'Aceita') return ROTULO_DA_SITUACAO[d.situacao];
-  if (d.itens.some((i) => contratacaoDoItem(e, i.id)?.registrada)) return 'Em contratação';
-  if (d.itens.some((i) => dfdDoItem(e, i.id)?.registrado)) return 'Lançada no DFD';
-  return 'Aceita';
-}
+/** A aceita vira "Lançada no DFD" quando todos os itens dela estão em DFD com nº do PGC. */
+export const situacaoDaDemanda = (d: Pick<Demanda, 'situacao' | 'itens'>): SituacaoDemanda =>
+  d.situacao === 'Aceita' && d.itens.length > 0 && d.itens.every((i) => i.dfdNumero) ? 'Lançada no DFD' : ROTULO_DA_SITUACAO[d.situacao];
+export const SITUACOES_DA_DEMANDA: SituacaoDemanda[] = [...Object.values(ROTULO_DA_SITUACAO), 'Lançada no DFD'];
 
 export const quemPediu = (p: Pedido) => `${siglaDaUnidade(p.dir)} · ${p.coord}`;
 
@@ -142,7 +131,7 @@ export const pedeCodigo = (t: TipoPedido) => t === 'Código no catálogo' || t =
 
 // DFDs do Requisitante ------------------------------------------------------------------------------------------------
 
-export interface ItemComOrigem { item: ItemDemanda; demanda: Demanda }
+export interface ItemComOrigem { item: ItemDemanda; demanda: Pick<Demanda, 'num' | 'coord' | 'justificativa'> }
 
 export function acharItem(e: EstadoDemandas, id: string): ItemComOrigem | undefined {
   for (const demanda of e.demandas) {
@@ -152,59 +141,23 @@ export function acharItem(e: EstadoDemandas, id: string): ItemComOrigem | undefi
   return undefined;
 }
 
-/** Itens aceitos da Diretoria que ainda não estão em DFD. Sem código ou com pedido pendente, o item espera a CGLIC. */
-export function itensSemDfd(e: EstadoDemandas, dir: string): { prontos: ItemComOrigem[]; esperando: ItemComOrigem[] } {
-  const livres = e.demandas
-    .filter((d) => d.dir === dir && d.situacao === 'Aceita')
-    .flatMap((demanda) => demanda.itens.filter((i) => !dfdDoItem(e, i.id)).map((item) => ({ item, demanda })));
-  const espera = (x: ItemComOrigem) => !x.item.codigo || pedidoDoItem(e, x.item)?.situacao === 'Pendente';
+/** Itens aceitos que ainda não estão em DFD. Sem código, ou com pedido que a CGLIC não aprovou, o item espera (o banco confere). */
+export function itensSemDfd(demandas: Pick<Demanda, 'num' | 'coord' | 'justificativa' | 'situacao' | 'itens'>[]): { prontos: ItemComOrigem[]; esperando: ItemComOrigem[] } {
+  const livres = demandas.filter((d) => d.situacao === 'Aceita').flatMap((demanda) => demanda.itens.filter((i) => !i.dfd).map((item) => ({ item, demanda })));
+  const espera = ({ item: i }: ItemComOrigem) => !i.codigo || i.pedidoSituacao === 'Pendente' || i.pedidoSituacao === 'Recusado';
   return { prontos: livres.filter((x) => !espera(x)), esperando: livres.filter(espera) };
 }
 
-export function criarDfd(e: EstadoDemandas, dir: string, itens: string[]): { estado: EstadoDemandas; id: string } {
-  const id = `dfd${e.seq}`;
-  if (!itens.length) return { estado: e, id: '' };
-  return { estado: { ...e, seq: e.seq + 1, dfds: [...e.dfds, { id, dir, itens, numeros: {}, numero: '', registrado: false }] }, id };
-}
-
-const mudaDfd = (e: EstadoDemandas, id: string, muda: (d: Dfd) => Dfd): EstadoDemandas => ({ ...e, dfds: troca(e.dfds, (d) => d.id === id, muda) });
-
-export const alterarDfd = (e: EstadoDemandas, id: string, dados: Partial<Pick<Dfd, 'numero' | 'numeros' | 'justificativa'>>) =>
-  mudaDfd(e, id, (d) => (d.registrado ? d : { ...d, ...dados }));
-
-export const incluirNoDfd = (e: EstadoDemandas, id: string, itens: string[]) =>
-  mudaDfd(e, id, (d) => (d.registrado ? d : { ...d, itens: unicos([...d.itens, ...itens]) }));
-
-export const desfazerDfd = (e: EstadoDemandas, id: string): EstadoDemandas => ({ ...e, dfds: e.dfds.filter((d) => d.id !== id || d.registrado) });
-
-export function registrarDfd(e: EstadoDemandas, id: string): { estado: EstadoDemandas; erro?: string } {
-  const d = e.dfds.find((x) => x.id === id);
-  const numero = d?.numero.trim() ?? '';
-  if (!/^\d+\/\d{4}$/.test(numero)) return { estado: e, erro: 'Informe o nº do DFD que o PGC gerou, no formato 147/2027.' };
-  if (e.dfds.some((x) => x.id !== id && x.numero.trim() === numero)) return { estado: e, erro: `O DFD ${numero} já está registrado.` };
-  return { estado: mudaDfd(e, id, (x) => ({ ...x, numero, registrado: true, reaberto: false })) };
-}
-
-/** Por que o DFD não pode ser reaberto; vazio = pode (decisão 19). */
-export function impedimentoDaReabertura(e: EstadoDemandas, d: Dfd): string {
-  if (e.pcaPublicado) return 'O PCA foi publicado: mudanças agora só como alteração do PCA.';
-  if (d.itens.some((i) => contratacaoDoItem(e, i))) return 'A CGLIC já incluiu itens deste DFD numa contratação.';
-  return '';
-}
-
-export const reabrirDfd = (e: EstadoDemandas, id: string) =>
-  mudaDfd(e, id, (d) => (d.registrado && !impedimentoDaReabertura(e, d) ? { ...d, registrado: false, reaberto: true, carga: undefined } : d));
-
 export interface LinhaDoPacote { codigo: string; tipo: ItemDemanda['tipo']; descricao: string; quantidade: number; total: number; media: number; menor: number; maior: number; origens: string[]; numero: string; porFinalidade: [string, number][] }
 
+/** Material e serviço têm numeração própria: o nº do item é guardado por tipo e código. */
+export const chaveDoNumero = (l: Pick<ItemDemanda, 'tipo' | 'codigo'>) => `${l.tipo}|${l.codigo}`;
+
 /** Pacote para o PGC: itens iguais somados por código, com numeração própria para material e para serviço (decisão 18). */
-export function pacoteDoDfd(e: EstadoDemandas, d: Dfd): LinhaDoPacote[] {
+export function pacoteDoDfd(itens: ItemComOrigem[], numeros: Record<string, string>): LinhaDoPacote[] {
   const mapa = new Map<string, LinhaDoPacote>();
-  for (const id of d.itens) {
-    const achado = acharItem(e, id);
-    if (!achado) continue;
-    const { item, demanda } = achado;
-    const chave = `${item.tipo}|${item.codigo}`;
+  for (const { item, demanda } of itens) {
+    const chave = chaveDoNumero(item);
     const l = mapa.get(chave) ?? {
       codigo: item.codigo, tipo: item.tipo, descricao: item.descricao, quantidade: 0, total: 0, media: 0,
       menor: Infinity, maior: 0, origens: [], numero: '', porFinalidade: []
@@ -221,20 +174,16 @@ export function pacoteDoDfd(e: EstadoDemandas, d: Dfd): LinhaDoPacote[] {
   }
   const linhas = [...mapa.values()];
   return (['Material', 'Serviço'] as const).flatMap((tipo) =>
-    linhas.filter((l) => l.tipo === tipo).map((l, i) => ({ ...l, media: l.quantidade ? l.total / l.quantidade : 0, numero: d.numeros[`${tipo}|${l.codigo}`] ?? String(i + 1) }))
+    linhas.filter((l) => l.tipo === tipo).map((l, i) => ({ ...l, media: l.quantidade ? l.total / l.quantidade : 0, numero: numeros[chaveDoNumero(l)] ?? String(i + 1) }))
   );
 }
 
-export const justificativaPadrao = (e: EstadoDemandas, d: Dfd) =>
-  e.demandas.filter((x) => x.itens.some((i) => d.itens.includes(i.id))).map((x) => `Demanda ${x.num}: ${x.justificativa || '(sem justificativa)'}`).join('\n');
+/** As justificativas das demandas de origem, para o Requisitante resumir. */
+export const justificativaPadrao = (itens: ItemComOrigem[]) =>
+  [...new Map(itens.map(({ demanda: d }) => [d.num, `Demanda ${d.num}: ${d.justificativa || '(sem justificativa)'}`])).values()].join('\n');
 
-export type SituacaoDfd = 'A lançar' | 'Reaberto' | 'Lançado no PGC' | 'Confirmado pela carga' | 'Diferente na carga';
-
-export function situacaoDoDfd(e: EstadoDemandas, d: Dfd): SituacaoDfd {
-  if (!d.registrado) return d.reaberto ? 'Reaberto' : 'A lançar';
-  if (!d.carga) return 'Lançado no PGC';
-  return pacoteDoDfd(e, d).every((l) => d.carga?.[l.codigo] === l.quantidade) ? 'Confirmado pela carga' : 'Diferente na carga';
-}
+export type SituacaoDfd = 'A lançar' | 'Reaberto' | 'Lançado no PGC';
+export const situacaoDoDfd = (d: { registrado: boolean; reaberto: boolean }): SituacaoDfd => (d.registrado ? 'Lançado no PGC' : d.reaberto ? 'Reaberto' : 'A lançar');
 
 // Consolidação -------------------------------------------------------------------------------------------------------
 
@@ -243,7 +192,7 @@ export interface ItemAConsolidar { id: string; dir: string; dfd: string; item: I
 /** Tudo que está em DFD lançado: o que veio das demandas e o que chegou direto pela carga do CSV. */
 export function itensLancados(e: EstadoDemandas): ItemAConsolidar[] {
   const dasDemandas = e.dfds.filter((d) => d.registrado).flatMap((d) => {
-    const pacote = pacoteDoDfd(e, d);
+    const pacote = pacoteDoDfd(d.itens.flatMap((id) => acharItem(e, id) ?? []), d.numeros);
     return d.itens.flatMap((id) => {
       const achado = acharItem(e, id);
       if (!achado) return [];

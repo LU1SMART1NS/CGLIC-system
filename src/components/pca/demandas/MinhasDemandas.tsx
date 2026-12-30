@@ -5,14 +5,15 @@ import { criarDemanda, type Coleta, type DemandaDaColeta, type PedidoDaColeta } 
 import { AdminListShell } from '../../admin/shared/AdminListShell';
 import { CarteiraFilterBar, carteiraCounter } from '../../carteira/CarteiraFilterBar';
 import { CarteiraSegmentTabs } from '../../carteira/CarteiraSegmentTabs';
-import { ANO_DO_PCA, numeroCompleto, ROTULO_DA_SITUACAO, semAcento, siglaDaUnidade, type SituacaoBase } from './demandasEstado';
+import { ANO_DO_PCA, numeroCompleto, semAcento, siglaDaUnidade, SITUACOES_DA_DEMANDA, situacaoDaDemanda, type SituacaoDemanda } from './demandasEstado';
 import { podeEditar } from './coleta';
 import { DemandaDetalhe } from './DemandaDetalhe';
 import { linhaDeBotoes, texto } from './demandasEstilos';
 import { Detalhe, PedidoModal, SituacaoBadge } from './demandasUi';
 
-const PROXIMO_PASSO: Record<SituacaoBase, string> = {
-  Rascunho: 'Terminar e enviar', Enviada: 'Em análise com o Requisitante', Devolvida: 'Fazer o ajuste pedido', Aceita: 'O Requisitante vai lançar no DFD'
+const PROXIMO_PASSO: Record<SituacaoDemanda, string> = {
+  Rascunho: 'Terminar e enviar', 'Com o Requisitante': 'Em análise com o Requisitante', 'Devolvida para ajuste': 'Fazer o ajuste pedido', Aceita: 'O Requisitante vai lançar no DFD',
+  'Lançada no DFD': 'A CGLIC vai formar as contratações'
 };
 
 /** As demandas da unidade da pessoa, que todas as pessoas dela veem e editam, e os pedidos feitos à CGLIC. */
@@ -30,7 +31,7 @@ export const MinhasDemandas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   const meus = coleta.pedidos.filter((p) => p.coordId === unidade?.id);
   const diretoria = coleta.diretorias.find((d) => d.id === unidade?.diretoriaId);
   const q = semAcento(busca);
-  const demandas = minhas.filter((d) => (!situacao || ROTULO_DA_SITUACAO[d.situacao] === situacao) && (!q || semAcento(`${numeroCompleto(d.num)} ${d.itens.map((i) => i.pdm).join(' ')}`).includes(q)));
+  const demandas = minhas.filter((d) => (!situacao || situacaoDaDemanda(d) === situacao) && (!q || semAcento(`${numeroCompleto(d.num)} ${d.itens.map((i) => i.pdm).join(' ')}`).includes(q)));
   const pedidos = meus.filter((p) => (!situacao || p.situacao === situacao) && (!q || semAcento(`${p.num} ${p.item}`).includes(q)));
   const demanda = aberta && minhas.find((d) => d.id === aberta.id);
   const pedido = meus.find((p) => p.num === pedidoAberto);
@@ -48,8 +49,8 @@ export const MinhasDemandas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
   const colunasDemandas: Column<DemandaDaColeta>[] = [
     { key: 'num', header: 'Nº da demanda', priority: 'primary', nowrap: true, sortValue: (d) => d.num, render: (d) => <strong>{numeroCompleto(d.num)}</strong> },
     { key: 'itens', header: 'Itens', sortValue: (d) => d.itens.length, render: (d) => <>{d.itens.length || '—'}<Detalhe>{[...new Set(d.itens.map((i) => i.pdm))].join(', ')}</Detalhe></> },
-    { key: 'situacao', header: 'Situação', sortValue: (d) => ROTULO_DA_SITUACAO[d.situacao], render: (d) => <SituacaoBadge situacao={ROTULO_DA_SITUACAO[d.situacao]} /> },
-    { key: 'passo', header: 'Próximo passo', render: (d) => (d.situacao === 'Rascunho' && !coleta.aberta ? 'Não enviada: a coleta está fechada' : PROXIMO_PASSO[d.situacao]) }
+    { key: 'situacao', header: 'Situação', sortValue: (d) => situacaoDaDemanda(d), render: (d) => <SituacaoBadge situacao={situacaoDaDemanda(d)} /> },
+    { key: 'passo', header: 'Próximo passo', render: (d) => (d.situacao === 'Rascunho' && !coleta.aberta ? 'Não enviada: a coleta está fechada' : PROXIMO_PASSO[situacaoDaDemanda(d)]) }
   ];
   const colunasPedidos: Column<PedidoDaColeta>[] = [
     { key: 'num', header: 'Nº do pedido', priority: 'primary', nowrap: true, sortValue: (p) => p.num, render: (p) => <strong>{p.num}</strong> },
@@ -59,7 +60,7 @@ export const MinhasDemandas: React.FC<{ coleta: Coleta }> = ({ coleta }) => {
     { key: 'situacao', header: 'Situação', sortValue: (p) => p.situacao, render: (p) => <SituacaoBadge situacao={p.situacao} /> }
   ];
   const ehDemandas = lista === 'demandas';
-  const opcoes = ehDemandas ? Object.values(ROTULO_DA_SITUACAO) : ['Pendente', 'Aprovado', 'Recusado', 'Cancelado'];
+  const opcoes = ehDemandas ? SITUACOES_DA_DEMANDA : ['Pendente', 'Aprovado', 'Recusado', 'Cancelado'];
 
   return (
     <>

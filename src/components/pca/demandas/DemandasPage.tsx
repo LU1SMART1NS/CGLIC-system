@@ -9,10 +9,10 @@ import { AdminListShell } from '../../admin/shared/AdminListShell';
 import { AcompanhamentoDaColeta } from './AcompanhamentoDaColeta';
 import { textoDoPeriodo } from './coleta';
 import { ConsolidacaoDemandas } from './ConsolidacaoDemandas';
-import { DemandasDaDiretoria } from './DemandasDaDiretoria';
 import { ANO_DO_PCA } from './demandasEstado';
 import { estadoDeExemplo } from './demandasExemplo';
 import { DemandasRecebidas } from './DemandasRecebidas';
+import { DfdsDaColeta } from './DfdsDaColeta';
 import { FinalidadesInstituicoes } from './FinalidadesInstituicoes';
 import { MinhasDemandas } from './MinhasDemandas';
 import { PedidosDaColeta } from './PedidosDaColeta';
@@ -20,15 +20,15 @@ import { PedidosDaColeta } from './PedidosDaColeta';
 type Aba = 'coordenacao' | 'recebidas' | 'acompanhamento' | 'pedidos' | 'dfds' | 'contratacoes' | 'finalidades';
 const ROTULO: Record<Aba, string> = {
   coordenacao: 'Minhas demandas', recebidas: 'Demandas recebidas', acompanhamento: 'Acompanhamento', pedidos: 'Pedidos à CGLIC',
-  dfds: 'DFDs (protótipo)', contratacoes: 'Contratações (protótipo)', finalidades: 'Finalidades'
+  dfds: 'DFDs', contratacoes: 'Contratações (protótipo)', finalidades: 'Finalidades'
 };
 const DA_CGLIC: Aba[] = ['acompanhamento', 'pedidos', 'finalidades', 'dfds', 'contratacoes'];
-const PROTOTIPO: Aba[] = ['dfds', 'contratacoes'];
+const PROTOTIPO: Aba[] = ['contratacoes'];
 
 /**
  * Planejamento › Demandas: coleta de demandas do próximo PCA (docs/pca/plano-do-modulo.md, seção 8.1). Cada pessoa vê a parte
  * dela, pela unidade a que é ligada e com qualquer perfil: Minhas demandas e, na unidade requisitante, também Demandas recebidas
- * (migration 366); o coordenador e o gestor de PCA, tudo. As demandas, os pedidos (migration 363) e a tabela de finalidades (364) são gravados. DFDs e contratações ainda são
+ * (migration 366) e DFDs (367); o coordenador e o gestor de PCA, tudo. As demandas, os pedidos (migration 363), a tabela de finalidades (364) e os DFDs são gravados. As contratações ainda são
  * protótipo, com dados fictícios só na memória da tela, e por isso só a CGLIC vê.
  */
 export const DemandasPage: React.FC = () => {
@@ -39,7 +39,7 @@ export const DemandasPage: React.FC = () => {
   const [versao, setVersao] = useState(0);
   const confirm = useConfirmDialog();
   const ehCglic = role === 'admin' || role === 'gestor_pca';
-  const abas: Aba[] = [...(coleta.data?.coordenacao ? ['coordenacao' as const] : []), ...(coleta.data?.pontoFocalDe ? ['recebidas' as const] : []), ...(ehCglic ? DA_CGLIC : [])];
+  const abas: Aba[] = [...new Set<Aba>([...(coleta.data?.coordenacao ? ['coordenacao' as const] : []), ...(coleta.data?.pontoFocalDe ? ['recebidas' as const, 'dfds' as const] : []), ...(ehCglic ? DA_CGLIC : [])])];
   const padrao = ehCglic ? 'acompanhamento' : abas[0];
   const aba = abas.find((a) => a === params.get('aba')) ?? padrao;
   const prototipo = PROTOTIPO.includes(aba);
@@ -84,7 +84,7 @@ export const DemandasPage: React.FC = () => {
           {aba === 'recebidas' && comColeta((c) => <DemandasRecebidas coleta={c} />)}
           {aba === 'acompanhamento' && comColeta((c) => <AcompanhamentoDaColeta coleta={c} />)}
           {aba === 'pedidos' && comColeta((c) => <PedidosDaColeta coleta={c} />)}
-          {aba === 'dfds' && <DemandasDaDiretoria {...visao} />}
+          {aba === 'dfds' && comColeta((c) => <DfdsDaColeta coleta={c} />)}
           {aba === 'contratacoes' && <ConsolidacaoDemandas {...visao} />}
           {aba === 'finalidades' && <FinalidadesInstituicoes />}
         </div>

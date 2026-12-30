@@ -5,7 +5,7 @@ import { analisarDemanda, type Coleta, type DemandaDaColeta } from '../../../ser
 import { AdminListShell } from '../../admin/shared/AdminListShell';
 import { CarteiraFilterBar, carteiraCounter } from '../../carteira/CarteiraFilterBar';
 import { colunasDoItem } from './colunasDoItem';
-import { numeroCompleto, ROTULO_DA_SITUACAO, semAcento, siglaDaUnidade, type SituacaoBase } from './demandasEstado';
+import { numeroCompleto, semAcento, siglaDaUnidade, SITUACOES_DA_DEMANDA, situacaoDaDemanda, type SituacaoBase } from './demandasEstado';
 import { pilha, texto } from './demandasEstilos';
 import { Dados, Detalhe, HistoricoDaDemanda, SituacaoBadge } from './demandasUi';
 
@@ -40,7 +40,7 @@ export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: st
   const [aberta, setAberta] = useState<string | null>(null);
   const grupo = (d: DemandaDaColeta) => (comDiretoria ? siglaDaUnidade(d.dir) : d.coord);
   const q = semAcento(busca);
-  const filtradas = demandas.filter((d) => (!unidade || grupo(d) === unidade) && (!situacao || ROTULO_DA_SITUACAO[d.situacao] === situacao)
+  const filtradas = demandas.filter((d) => (!unidade || grupo(d) === unidade) && (!situacao || situacaoDaDemanda(d) === situacao)
     && (!q || semAcento(`${numeroCompleto(d.num)} ${d.coord} ${d.itens.map((i) => i.pdm).join(' ')}`).includes(q)));
   const temFiltro = Boolean(unidade || situacao || busca);
   const demanda = demandas.find((d) => d.id === aberta);
@@ -50,7 +50,7 @@ export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: st
     { key: 'coord', header: 'Unidade', sortValue: (d) => `${comDiretoria ? d.dir : ''}${d.coord}`, render: (d) => <>{comDiretoria && `${siglaDaUnidade(d.dir)} · `}{d.coord}</> },
     { key: 'itens', header: 'Itens', sortValue: (d) => d.itens.length, render: (d) => <>{d.itens.length || '—'}<Detalhe>{lista(d.itens.map((i) => i.pdm))}</Detalhe></> },
     { key: 'avisos', header: 'Avisos', render: (d) => lista(d.itens.flatMap((i) => [...(i.aviso ? [`${i.codigo}: ${i.aviso}`] : []), ...(i.pedidoSituacao === 'Pendente' ? [`${i.pdm}: aguarda a CGLIC`] : [])])) || '—' },
-    { key: 'sit', header: 'Situação', sortValue: (d) => ROTULO_DA_SITUACAO[d.situacao], render: (d) => <SituacaoBadge situacao={ROTULO_DA_SITUACAO[d.situacao]} /> }
+    { key: 'sit', header: 'Situação', sortValue: (d) => situacaoDaDemanda(d), render: (d) => <SituacaoBadge situacao={situacaoDaDemanda(d)} /> }
   ];
   return (
     <>
@@ -61,7 +61,7 @@ export const ListaDeDemandas: React.FC<{ demandas: DemandaDaColeta[]; testId: st
         </AppSelect>
         <AppSelect label="Situação" value={situacao} onChange={(e) => setSituacao(e.target.value)}>
           <option value="">Todas</option>
-          {Object.values(ROTULO_DA_SITUACAO).filter((o) => comDiretoria || o !== 'Rascunho').map((o) => <option key={o} value={o}>{o}</option>)}
+          {SITUACOES_DA_DEMANDA.filter((o) => comDiretoria || o !== 'Rascunho').map((o) => <option key={o} value={o}>{o}</option>)}
         </AppSelect>
       </div>
       <CarteiraFilterBar busca={busca} onChangeBusca={setBusca} hasActiveFilters={temFiltro} onResetFilters={limpar} testIdPrefix={testId} searchPlaceholder="Buscar por nº, unidade ou item..."
@@ -96,7 +96,7 @@ const DemandaModal: React.FC<{ demanda: DemandaDaColeta; analisa: boolean; onClo
         ? <><AppButton variant="outline" disabled={analisar.isPending} onClick={() => setMotivo('')} data-testid="demandas-devolver">Devolver à unidade</AppButton><AppButton disabled={analisar.isPending} onClick={() => gravar(true)} data-testid="demandas-aceitar">Aceitar a demanda</AppButton></>
         : <><ActionButton action="cancelar" onClick={() => { setMotivo(null); setErro(''); }} /><AppButton disabled={analisar.isPending} onClick={() => gravar(false)} data-testid="demandas-confirmar-devolucao">Confirmar devolução</AppButton></>}>
       <div style={pilha}>
-        <div><SituacaoBadge situacao={ROTULO_DA_SITUACAO[d.situacao]} /></div>
+        <div><SituacaoBadge situacao={situacaoDaDemanda(d)} /></div>
         <Dados pares={[
           ['Cadastro', d.porta === 'politica' ? `Por política: ${p.nome || 'a informar'}` : 'Por item'],
           ...(d.porta === 'politica' ? [['Beneficiários', p.beneficiarios || 'A informar'], ['Objetivos', p.objetivos || 'A informar'], ['Resultados esperados', p.resultados || 'A informar']] as [string, string][] : []),
