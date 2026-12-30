@@ -5,7 +5,7 @@ import { enviarDemanda, excluirDemanda, removerItem, salvarDemanda, type Demanda
 import { AjustarItemModal } from './AjustarItemModal';
 import { podeEditar } from './coleta';
 import { colunasDoItem, valorOuVazio } from './colunasDoItem';
-import { numeroCompleto, ROTULO_DA_SITUACAO, siglaDaUnidade, valorDoItem, type Demanda, type ItemDemanda } from './demandasEstado';
+import { numeroCompleto, siglaDaUnidade, situacaoDaDemanda, valorDoItem, type Demanda, type ItemDemanda } from './demandasEstado';
 import { ItemDaDemandaModal } from './ItemDaDemandaModal';
 import { gradeDeCampos, linhaDeBotoes, texto } from './demandasEstilos';
 import { Bloco, Dados, HistoricoDaDemanda, SituacaoBadge } from './demandasUi';
@@ -82,7 +82,7 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
   const itens = (
     <Bloco titulo="Itens da demanda" subtitulo={d.itens.length ? `Total estimado: ${valorOuVazio(total)}` : undefined} acoes={editando ? <ActionButton action="adicionar" size="sm" label="Adicionar item" onClick={() => setIncluindo(true)} data-testid="demandas-adicionar-item" /> : undefined}>
       <DataTable<ItemDemanda> testId="demandas-itens" data={d.itens} keyExtractor={(i) => i.id} columns={colunasDoItem((num) => void sair(() => onVerPedido(num)))} emptyMessage="Nenhum item cadastrado."
-        rowActions={editando ? (i) => (
+        rowActions={editando ? (i) => !i.dfd && (
           <div style={{ ...linhaDeBotoes, flexWrap: 'nowrap' }}>
             <ActionButton action="editar" size="sm" aria-label={`Editar ${i.pdm}`} disabled={ocupado} onClick={() => setAjustando(i)} />
             <ActionButton action="remover" size="sm" aria-label={`Remover ${i.pdm}`} disabled={ocupado} onClick={() => void aoRemover(i)} />
@@ -97,11 +97,12 @@ export const DemandaDetalhe: React.FC<Props> = ({ demanda: d, coletaAberta, pont
         <div style={linhaDeBotoes}>
           <ActionButton action="voltar" size="sm" onClick={() => void sair(onVoltar)} data-testid="demandas-voltar" />
           <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Demanda {numeroCompleto(d.num)}</h2>
-          <SituacaoBadge situacao={ROTULO_DA_SITUACAO[d.situacao]} />
+          <SituacaoBadge situacao={situacaoDaDemanda(d)} />
         </div>
         {!editando && podeEditar(d, coletaAberta) && <ActionButton action="editar" size="sm" label={d.situacao === 'Devolvida' ? 'Ajustar a demanda' : 'Editar'} onClick={onEditar} />}
       </div>
       {d.situacao === 'Devolvida' && <NoticeBar tone="warning" testId="demandas-ajuste"><strong>Ajuste pedido:</strong> {d.ajuste}</NoticeBar>}
+      {editando && d.itens.some((i) => i.dfd) && <NoticeBar tone="info" testId="demandas-itens-em-dfd">O item que já está em DFD não muda aqui. Se ele precisar de ajuste, peça ao Requisitante para retirá-lo do DFD.</NoticeBar>}
       {!podeEditar(d, coletaAberta) && <NoticeBar tone="info">{d.situacao === 'Rascunho' ? 'A coleta está fechada: só consulta.' : 'A demanda não está com a unidade: só consulta.'}</NoticeBar>}
 
       {editando ? (

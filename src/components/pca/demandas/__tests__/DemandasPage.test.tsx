@@ -23,6 +23,8 @@ const BRUTA = {
   demandas: [demanda('202700001', 'RASCUNHO'), demanda('202700002', 'ENVIADA'), demanda('202700003', 'DEVOLVIDA', 'Rever')],
   pedidos: [{ id: 'p1', num: '202700001-PED', tipo: 'Código no catálogo', item: 'Pistola', catalogo: '', dir: 'DIR1', coordId: 'c1', coord: 'Coordenação um', demanda: '202700001', pedido: 'Criar', uso: '', campos: [], situacao: 'PENDENTE', resposta: '' }]
 } as unknown as Coleta;
+const base = demanda('202700004', 'ACEITA');
+const ACEITA = { ...base, itens: [...base.itens, { ...base.itens[0], id: 'i-codigo', codigo: '111222', pedido: null, pedidoSituacao: null }] } as unknown as Coleta['demandas'][number];
 const COORD: Partial<Coleta> = { coordenacao: { ...C1, ativa: true, diretoriaId: 'd1' } };
 
 function html(role: string, dados: Partial<Coleta> | null = {}, aba = '') {
@@ -68,7 +70,17 @@ describe('Demandas para o Requisitante', () => {
     expect(t).toContain('202700002-CGLIC-DGFNSP');
     expect(t).not.toContain('202700001-CGLIC-DGFNSP');
     expect(t).toContain('Ainda não enviaram: Coordenação dois');
-    expect(t).not.toContain('demandas-abas');
+    expect(t).toContain('tab-dfds');
+    expect(t).not.toContain('tab-contratacoes');
+    expect(t).not.toContain('Minhas demandas');
+  });
+
+  it('monta os DFDs com os itens aceitos que têm código', () => {
+    const t = html('demandante', { pontoFocalDe: 'd1', demandas: [ACEITA] }, 'dfds');
+    expect(t).not.toContain('demandas-aviso-prototipo');
+    expect(t).toContain('demandas-criar-dfd');
+    expect(t).toContain('111222');
+    expect(t).toContain('1 item aceito espera');
   });
 
   it('na unidade requisitante, a mesma pessoa tem as duas abas', () => {
@@ -98,10 +110,19 @@ describe('Demandas para a CGLIC', () => {
     expect(html('admin', { cglic: true }, 'pedidos')).toContain('202700001-PED');
   });
 
-  it.each([['dfds', 'demandas-criar-dfd'], ['contratacoes', 'demandas-cglic']])('a aba %s avisa que é protótipo e funciona sem o banco', (aba, conteudo) => {
-    const t = html('admin', null, aba);
+  it('a aba Contratações avisa que é protótipo e funciona sem o banco', () => {
+    const t = html('admin', null, 'contratacoes');
     expect(t).toContain('demandas-aviso-prototipo');
-    expect(t).toContain(conteudo);
+    expect(t).toContain('demandas-cglic');
+  });
+
+  it('consulta os DFDs das unidades, sem montar', () => {
+    const dfds = [{ id: 'f1', unidadeId: 'd1', dir: 'DIR1', registrado: true, reaberto: false, numero: '147/2027', justificativa: 'x', numeros: {}, versao: 2 }];
+    const t = html('gestor_pca', { cglic: true, demandas: [ACEITA], dfds }, 'dfds');
+    expect(t).toContain('147/2027');
+    expect(t).toContain('Lançado no PGC');
+    expect(t).not.toContain('demandas-criar-dfd');
+    expect(t).not.toContain('demandas-aviso-prototipo');
   });
 });
 

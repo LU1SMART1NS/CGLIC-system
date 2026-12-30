@@ -1,67 +1,54 @@
 import { describe, expect, it } from 'vitest';
 import { estadoDeExemplo } from '../demandasExemplo';
 import {
-  alterarDfd, contratacaoDoItem, criarContratacao, criarDfd, impedimentoDaReabertura, itensAConsolidar, itensSemDfd, pacoteDoDfd, reabrirDfd,
-  registrarContratacao, registrarDfd, situacaoDaDemanda, situacaoDoDfd, sugestoesDeContratacao, type EstadoDemandas
+  contratacaoDoItem, criarContratacao, itensAConsolidar, itensSemDfd, justificativaPadrao, pacoteDoDfd, registrarContratacao, situacaoDaDemanda, situacaoDoDfd,
+  sugestoesDeContratacao, type ItemDemanda
 } from '../demandasEstado';
 
-const demanda = (e: EstadoDemandas, num: string) => e.demandas.find((d) => d.num === num)!;
-const situacao = (e: EstadoDemandas, num: string) => situacaoDaDemanda(e, demanda(e, num));
+const item = (id: string, codigo: string, extra: Partial<ItemDemanda> = {}): ItemDemanda => ({
+  id, tipo: 'Material', pdm: 'Pistola', area: 'PM', finalidade: 'Patrulha', codigo, descricao: 'Pistola', quantidade: 2, valorUnitario: 100, mes: '2028-06', prioridade: 'Média', adaptacoes: [], ...extra
+});
+const demanda = (num: string, itens: ItemDemanda[], situacao: 'Aceita' | 'Enviada' = 'Aceita') => ({ num, coord: 'Coordenação um', justificativa: `Porque ${num}`, situacao, itens });
 
-// As regras das demandas e dos pedidos estão no banco: supabase/tests/coleta_de_demandas_regression.sql (migration 363).
-describe('coleta de demandas: situação', () => {
-  it('a situação da demanda aceita vem do DFD e da contratação registrados', () => {
-    const e = estadoDeExemplo();
-    expect(situacao(e, '202700106')).toBe('Rascunho');
-    expect(situacao(e, '202700112')).toBe('Com o Requisitante');
-    expect(situacao(e, '202700105')).toBe('Devolvida para ajuste');
-    expect(situacao(e, '202700110')).toBe('Aceita');
-    expect(situacao(e, '202700104')).toBe('Lançada no DFD');
-    expect(situacao(e, '202700103')).toBe('Em contratação');
+// As regras das demandas, dos pedidos e dos DFDs estão no banco: supabase/tests/coleta_de_demandas_regression.sql e dfds_da_coleta_regression.sql.
+describe('DFDs da coleta', () => {
+  it('sem código, ou com pedido que a CGLIC não aprovou, o item espera fora do DFD', () => {
+    const r = itensSemDfd([
+      demanda('1', [item('a', '111'), item('b', ''), item('c', '222', { pedidoSituacao: 'Pendente' }), item('d', '333', { pedidoSituacao: 'Aprovado' }), item('e', '444', { dfd: 'x' }), item('g', '555', { pedidoSituacao: 'Recusado' })]),
+      demanda('2', [item('f', '111')], 'Enviada')
+    ]);
+    expect(r.prontos.map((x) => x.item.id)).toEqual(['a', 'd']);
+    expect(r.esperando.map((x) => x.item.id)).toEqual(['b', 'c', 'g']);
+  });
+
+  it('soma por código, com média ponderada, divisão por finalidade e numeração própria de serviço', () => {
+    const d1 = demanda('1', [item('a', '111'), item('s', '27', { tipo: 'Serviço' })]);
+    const d2 = demanda('2', [item('b', '111', { quantidade: 6, valorUnitario: 200, finalidade: 'Treino' }), item('c', '222')]);
+    const itens = [d1, d2].flatMap((x) => x.itens.map((i) => ({ item: i, demanda: x })));
+    const p = pacoteDoDfd(itens, { 'Material|222': '9' });
+    expect(p.map((l) => [l.tipo, l.numero, l.codigo, l.quantidade, l.media])).toEqual([['Material', '1', '111', 8, 175], ['Material', '9', '222', 2, 100], ['Serviço', '1', '27', 2, 100]]);
+    expect(p[0].porFinalidade).toEqual([['Patrulha', 2], ['Treino', 6]]);
+    expect(p[0].origens).toEqual(['1', '2']);
+    expect(justificativaPadrao(itens)).toBe('Demanda 1: Porque 1\nDemanda 2: Porque 2');
+  });
+
+  it('a demanda só aparece como lançada quando todos os itens têm nº de DFD', () => {
+    const lancado = item('a', '111', { dfd: 'x', dfdNumero: '147/2027' });
+    expect(situacaoDaDemanda(demanda('1', [lancado, item('b', '222', { dfd: 'y' })]))).toBe('Aceita');
+    expect(situacaoDaDemanda(demanda('1', [lancado]))).toBe('Lançada no DFD');
+    expect(situacaoDaDemanda(demanda('1', [lancado], 'Enviada'))).toBe('Com o Requisitante');
+    expect([situacaoDoDfd({ registrado: false, reaberto: false }), situacaoDoDfd({ registrado: false, reaberto: true }), situacaoDoDfd({ registrado: true, reaberto: false })]).toEqual(['A lançar', 'Reaberto', 'Lançado no PGC']);
   });
 });
 
-describe('coleta de demandas: DFDs e contratações', () => {
-  it('item sem código, ou com pedido pendente, espera fora do DFD', () => {
+describe('contratações (protótipo)', () => {
+  it('o item de DFD lançado vai para a consolidação e entra em uma contratação só', () => {
     const e = estadoDeExemplo();
-    const aceitas = { ...e, demandas: e.demandas.map((d) => (['202700106', '202700112'].includes(d.num) ? { ...d, situacao: 'Aceita' as const } : d)) };
-    const r = itensSemDfd(aceitas, 'DFNSP');
-    expect(r.esperando.map((x) => x.item.id)).toEqual(expect.arrayContaining(['r1', 'i6']));
-    expect(r.prontos.map((x) => x.item.id)).toEqual(expect.arrayContaining(['i1', 'i5']));
-    expect(r.prontos.every((x) => x.item.codigo)).toBe(true);
-  });
-
-  it('soma por código, com média ponderada e numeração própria de serviço', () => {
-    const r = criarDfd(estadoDeExemplo(), 'DFNSP', ['i1', 'i3', 'i2', 'i7']);
-    const p = pacoteDoDfd(r.estado, r.estado.dfds.at(-1)!);
-    expect(p.map((l) => [l.tipo, l.numero, l.codigo, l.quantidade])).toEqual([['Material', '1', '483232', 5], ['Material', '2', '249209', 10], ['Serviço', '1', '2704', 3]]);
-    expect(p[0].media).toBe(252000);
-    expect(p[0].origens).toEqual(['202700110', '202700111']);
-  });
-
-  it('registrar o DFD leva os itens à consolidação e, com a contratação, à Coordenação', () => {
-    const c = criarDfd(estadoDeExemplo(), 'DFNSP', ['i1', 'i2', 'i7']);
-    expect(registrarDfd(c.estado, c.id).erro).toBeTruthy();
-    expect(registrarDfd(alterarDfd(c.estado, c.id, { numero: '140/2027' }), c.id).erro).toContain('já está');
-    const reg = registrarDfd(alterarDfd(c.estado, c.id, { numero: '147/2027' }), c.id);
-    expect(reg.erro).toBeUndefined();
-    expect(situacao(reg.estado, '202700110')).toBe('Lançada no DFD');
-    expect(itensAConsolidar(reg.estado).some((i) => i.id === 'i1')).toBe(true);
-    const con = criarContratacao(reg.estado, ['i1']);
-    expect(contratacaoDoItem(con.estado, 'i1')?.id).toBe(con.id);
-    expect(situacao(con.estado, '202700110')).toBe('Lançada no DFD');
-    const numerada = { ...con.estado, contratacoes: con.estado.contratacoes.map((x) => (x.id === con.id ? { ...x, numero: '23/2028' } : x)) };
-    expect(situacao(registrarContratacao(numerada, con.id).estado, '202700110')).toBe('Em contratação');
-  });
-
-  it('o DFD só reabre antes da publicação e fora de contratação', () => {
-    const e = estadoDeExemplo();
-    const [a, b] = e.dfds;
-    expect([situacaoDoDfd(e, a), situacaoDoDfd(e, b)]).toEqual(['Diferente na carga', 'Confirmado pela carga']);
-    expect(impedimentoDaReabertura(e, a)).toBe('');
-    expect(impedimentoDaReabertura(e, b)).toContain('contratação');
-    expect(situacaoDoDfd(reabrirDfd(e, a.id), reabrirDfd(e, a.id).dfds[0])).toBe('Reaberto');
-    expect(reabrirDfd({ ...e, pcaPublicado: true }, a.id).dfds[0].registrado).toBe(true);
+    expect(itensAConsolidar(e).some((i) => i.id === 'e1')).toBe(true);
+    const con = criarContratacao(e, ['e1']);
+    expect(contratacaoDoItem(con.estado, 'e1')?.id).toBe(con.id);
+    expect(itensAConsolidar(con.estado).some((i) => i.id === 'e1')).toBe(false);
+    expect(registrarContratacao(con.estado, con.id).erro).toBeTruthy();
   });
 
   it('sugere juntar o item pedido por várias Diretorias ou finalidades', () => {

@@ -1,5 +1,4 @@
-import { ESTRUTURA_SENASP } from './estruturaSenasp';
-import type { Demanda, EstadoDemandas, ItemDemanda, Pedido } from './demandasEstado';
+import type { Demanda, EstadoDemandas, ItemDemanda } from './demandasEstado';
 
 /** Dados fictícios do protótipo: números, quantidades, valores e justificativas inventados. Nada vem do PCA real. */
 const PM = 'Polícias Militares';
@@ -76,35 +75,9 @@ const DEMANDAS: Demanda[] = [
   ])
 ];
 
-const pedido = (num: string, tipo: Pedido['tipo'], item_: string, catalogo: string, dir: string, coord: string, demanda_: string, texto: string, uso: string, campos: Pedido['campos'], extra: Partial<Pedido> = {}): Pedido => ({
-  num: `${num}-PED`, tipo, item: item_, catalogo, dir, coord, demanda: demanda_, pedido: texto, uso, campos, situacao: 'Pendente', resposta: '', ...extra
-});
-const FORA = 'Não encontrado na tabela nem no catálogo';
-const PDM_PICKUP = 'PDM 14419 · Classe 2320 Veículos sobre rodas';
-
-const PEDIDOS: Pedido[] = [
-  pedido('202700001', 'Área', COLETE, 'PDM 1431 · Classe 8470 Roupas de proteção contra projéteis', 'DSUSP', 'Coordenação de Articulação Interfederativa', '', `Incluir a área ${CBM}`,
-    'Atendimento em ocorrências com risco de agressão, em apoio às polícias.', [['Área pedida', CBM]]),
-  pedido('202700002', 'Finalidade', PICKUP, PDM_PICKUP, 'DFNSP', 'Coordenação de Aviação', '202700112', 'Nova finalidade: escolta de autoridades',
-    'Escolta em visitas oficiais, com veículo descaracterizado.', [['Área', PM], ['Código escolhido', '611520 · Pick-up diesel 4x4 automática, cabine dupla, preta'], ['Quantidade', '1 UN']]),
-  pedido('202700003', 'Item na tabela', 'Notebook', 'PDM 8435 · Classe 7010 Computadores · 100 códigos em uso', 'DGI', 'Coordenação de Análise de Dados', '202700118', 'Orientar o item: hoje não tem finalidade na tabela',
-    'Processamento de bases estatísticas.', [['Área', SSP], ['Código escolhido', '451899'], ['Quantidade', '12 UN']]),
-  pedido('202700004', 'Item na tabela', 'Rádio transceptor (PDM 15345)', 'PDM 15345 · Classe 5895 Equipamentos diversos para comunicações', 'DIOPI', 'Coordenação Regional do Arco Sul - Curitiba/PR', '202700121', 'Orientar o item e dizer qual dos dois PDMs de rádio usar',
-    'Rádio veicular para as bases regionais.', [['Área', PM], ['Código escolhido', '245992'], ['Observação do sistema', 'Existe outro PDM com o mesmo nome (1172), já orientado pela CGLIC'], ['Quantidade', '6 UN']]),
-  pedido('202700005', 'Código no catálogo', 'Pistola', 'PDM 10799 · Classe 1005 Armas de fogo · nenhum código em uso', 'DFNSP', LOG, '202700106', 'Pedir ao catálogo a criação do item',
-    'Reposição de armamento.', [['Área', PM], ['Quantidade', '50 UN']]),
-  pedido('202700006', 'Classificar item', 'Ração para cães de faro', FORA, 'DIOPI', 'Coordenação de Operações Integradas', '202700124', 'Achar o código do item descrito ou dizer se está fora do escopo',
-    'Alimentação dos cães do canil.', [['Descrição do item', 'Ração para cães adultos de faro, saco de 15 kg'], ['Área', PC], ['Quantidade', '600 KG']]),
-  pedido('202700007', 'Finalidade', PICKUP, PDM_PICKUP, 'DFNSP', LOG, '202700104', 'Nova finalidade: combate a incêndio florestal',
-    'Apoio às equipes de combate a incêndio em área rural.', [['Área', CBM], ['Código escolhido', '601832'], ['Quantidade', '2 UN']], { situacao: 'Aprovado', resposta: 'Finalidade incluída na tabela, com o código 601832 indicado.' }),
-  pedido('202700008', 'Classificar item', 'Suporte veicular para notebook', FORA, 'DFNSP', LOG, '202700106', 'Achar o código do item descrito ou dizer se está fora do escopo',
-    'Uso do notebook dentro da viatura.', [['Descrição do item', 'Suporte veicular para notebook, fixado no painel'], ['Área', PM], ['Quantidade', '3 UN']], { situacao: 'Recusado', resposta: 'Resposta de exemplo: peça o suporte como acessório da adaptação da viatura.' })
-];
-
 export function estadoDeExemplo(): EstadoDemandas {
   return {
     demandas: DEMANDAS,
-    pedidos: PEDIDOS,
     dfds: [
       { id: 'dfd-a', dir: 'DFNSP', itens: ['e1', 'e2', 'e3'], numeros: {}, numero: '140/2027', registrado: true, carga: { 249209: 8, 483232: 5 } },
       { id: 'dfd-b', dir: 'DFNSP', itens: ['c1', 'c2'], numeros: {}, numero: '145/2027', registrado: true, carga: { 361419: 3 } },
@@ -118,13 +91,6 @@ export function estadoDeExemplo(): EstadoDemandas {
       { id: 'p4', dir: 'DIOPI', dfd: '171/2027', item: item('p4', RADIO, '636606', 'Rádio satelital com PTT e alcance global', PM, 'Área sem cobertura', 4, 9000, '2028-06', { aviso: 'Exige plano de serviço satelital' }) }
     ],
     contratacoes: [{ id: 'con-a', itens: ['c1', 'c2'], titulo: 'Pick-ups para operações rurais e canil – PCA 2028', prazo: '2028-03-31', numero: '19/2028', registrada: true, confirmada: true }],
-    // Fictícios: os de verdade ficam em Ajustes › Pontos focais, gravados no banco (migration 362).
-    pontosFocais: {
-      ...Object.fromEntries(ESTRUTURA_SENASP.filter((u) => u.sigla !== 'DGI').map((u) => [u.sigla, { titular: 'Titular de exemplo', email: 'titular@exemplo.gov.br', substituto: 'Substituto de exemplo', emailSubstituto: 'substituto@exemplo.gov.br' }])),
-      DFNSP: { titular: 'Titular de exemplo', email: 'titular@exemplo.gov.br', substituto: '', emailSubstituto: '' },
-      DGFNSP: { titular: 'Titular de exemplo', email: 'titular@exemplo.gov.br', substituto: 'Substituto de exemplo', emailSubstituto: 'substituto@exemplo.gov.br' }
-    },
-    pcaPublicado: false,
     seq: 1
   };
 }

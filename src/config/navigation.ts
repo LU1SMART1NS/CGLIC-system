@@ -269,7 +269,7 @@ export const navigationConfig: NavItem[] = [
       },
       {
         // Coleta de demandas do próximo PCA (migration 363). Quem é ligado a uma unidade, com qualquer perfil, vê as
-        // dela; na unidade requisitante, também as recebidas (366). DFDs e contratações ainda são protótipo, só para a CGLIC.
+        // dela; na unidade requisitante, também as recebidas (366) e os DFDs (367). Contratações ainda é protótipo, só para a CGLIC.
         id: 'pca-demandas',
         label: 'Demandas',
         icon: ClipboardList,

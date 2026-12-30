@@ -10,6 +10,22 @@ export interface DemandaDaColeta extends Omit<Demanda, 'historico'> {
   versao: number;
 }
 export interface PedidoDaColeta extends Pedido { id: string; coordId: string }
+/** DFD montado pelo Requisitante (migration 367). Os itens dele são os que têm `dfd` igual ao id. */
+export interface DfdDaColeta {
+  id: string;
+  unidadeId: string;
+  dir: string;
+  /** Lançado no PGC: só muda se for reaberto. */
+  registrado: boolean;
+  reaberto: boolean;
+  /** Vazio até o primeiro lançamento. */
+  numero: string;
+  /** Nula enquanto vale o texto das demandas de origem. */
+  justificativa: string | null;
+  numeros: Record<string, string>;
+  /** Muda a cada gravação: quem grava com a versão antiga é recusado. */
+  versao: number;
+}
 export interface CoordenacaoDaColeta { id: string; sigla: string; nome: string }
 /** Unidade requisitante (o nome no banco ainda é o da Diretoria) e as unidades que enviam para ela. */
 export interface DiretoriaDaColeta extends CoordenacaoDaColeta { pontoFocal: string | null; coordenacoes: CoordenacaoDaColeta[] }
@@ -27,6 +43,10 @@ export interface Coleta {
   diretorias: DiretoriaDaColeta[];
   demandas: DemandaDaColeta[];
   pedidos: PedidoDaColeta[];
+  /** Só para a unidade requisitante e a CGLIC. */
+  dfds: DfdDaColeta[];
+  /** Depois da publicação, o DFD lançado não reabre. */
+  pcaPublicado: boolean;
 }
 
 const SITUACAO: Record<string, SituacaoBase> = { RASCUNHO: 'Rascunho', ENVIADA: 'Enviada', DEVOLVIDA: 'Devolvida', ACEITA: 'Aceita' };
@@ -41,9 +61,12 @@ export function mapearColeta(bruta: Coleta): Coleta {
       ajuste: d.ajuste ?? undefined,
       itens: d.itens.map((i) => ({
         ...i, aviso: i.aviso ?? undefined, motivoPrioridade: i.motivoPrioridade ?? undefined, pedido: i.pedido ?? undefined,
+        dfd: i.dfd ?? undefined, dfdNumero: i.dfdNumero ?? undefined,
         pedidoSituacao: i.pedidoSituacao ? SITUACAO_PEDIDO[i.pedidoSituacao] : undefined
       }))
     })),
+    dfds: bruta.dfds ?? [],
+    pcaPublicado: bruta.pcaPublicado ?? false,
     pedidos: bruta.pedidos.map((p) => ({ ...p, situacao: SITUACAO_PEDIDO[p.situacao] }))
   };
 }
@@ -76,3 +99,16 @@ export const excluirDemanda = (id: string) => chamar<void>('excluir_demanda', { 
 export const analisarDemanda = (p: { id: string; aceitar: boolean; motivo?: string }) => chamar<void>('analisar_demanda', { p_demanda: p.id, p_aceitar: p.aceitar, p_motivo: p.motivo ?? null });
 export const decidirPedido = (p: { id: string; aprovar: boolean; resposta: string; codigo: string }) =>
   chamar<void>('decidir_pedido_demanda', { p_pedido: p.id, p_aprovar: p.aprovar, p_resposta: p.resposta, p_codigo: p.codigo });
+
+export const criarDfd = (p: { ano: number; itens: string[] }) => chamar<string>('criar_dfd_da_coleta', { p_ano: p.ano, p_itens: p.itens });
+export const incluirNoDfd = (p: { dfd: string; itens: string[] }) => chamar<void>('incluir_itens_no_dfd', { p_dfd: p.dfd, p_itens: p.itens });
+export const retirarDoDfd = (p: { dfd: string; item: string }) => chamar<void>('retirar_item_do_dfd', { p_dfd: p.dfd, p_item: p.item });
+export type TextoDoDfd = Pick<DfdDaColeta, 'justificativa' | 'numeros'>;
+/** Devolve a versão nova. */
+export const salvarDfd = (p: { id: string; versao: number; texto: TextoDoDfd }) =>
+  chamar<number>('salvar_dfd_da_coleta', { p_dfd: p.id, p_justificativa: p.texto.justificativa, p_numeros: p.texto.numeros, p_versao: p.versao });
+/** Registra o nº que o PGC deu, com o texto e os números como foram lançados. */
+export const lancarDfd = (p: { id: string; numero: string; versao: number; texto: TextoDoDfd }) =>
+  chamar<void>('lancar_dfd_da_coleta', { p_dfd: p.id, p_numero: p.numero, p_justificativa: p.texto.justificativa, p_numeros: p.texto.numeros, p_versao: p.versao });
+export const reabrirDfd = (id: string) => chamar<void>('reabrir_dfd_da_coleta', { p_dfd: id });
+export const desfazerDfd = (id: string) => chamar<void>('desfazer_dfd_da_coleta', { p_dfd: id });

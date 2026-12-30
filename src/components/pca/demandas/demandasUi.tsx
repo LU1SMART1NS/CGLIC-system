@@ -7,15 +7,15 @@ import { gradeDeCampos, pilha, texto } from './demandasEstilos';
 
 const dataHoraBR = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 
-/** O estado do protótipo (DFDs e contratações) e como mudá-lo. */
+/** O estado do protótipo (contratações) e como mudá-lo. */
 export interface VisaoProps {
   estado: EstadoDemandas;
   mudar: (novo: EstadoDemandas) => void;
 }
 
 const COR: Record<string, StatusBadgeVariant> = {
-  Rascunho: 'neutral', 'Com o Requisitante': 'info', 'Devolvida para ajuste': 'warning', Aceita: 'success', 'Lançada no DFD': 'purple', 'Em contratação': 'success',
-  'A lançar': 'neutral', Reaberto: 'warning', 'Lançado no PGC': 'purple', 'Confirmado pela carga': 'success', 'Diferente na carga': 'warning',
+  Rascunho: 'neutral', 'Com o Requisitante': 'info', 'Devolvida para ajuste': 'warning', Aceita: 'success', 'Lançada no DFD': 'purple',
+  'A lançar': 'neutral', Reaberto: 'warning', 'Lançado no PGC': 'purple',
   'A registrar': 'neutral', 'Registrada no PGC': 'info', 'Confirmada pela carga': 'success',
   Pendente: 'info', Aprovado: 'success', Recusado: 'danger', Cancelado: 'neutral',
   Indicado: 'success', Alternativa: 'info', Atenção: 'warning', 'Código em avaliação': 'neutral', 'Outra finalidade': 'neutral', 'Sem avaliação': 'neutral'
